@@ -113,6 +113,7 @@
         "inventory",
         "fixtures",
         "scripts",
+        "report",
         "user",
         "slurm",
         "jupyter",
