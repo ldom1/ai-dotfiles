@@ -167,15 +167,16 @@ def test_timeout_message_becomes_system_message(tmp_path):
 USER_HOOKS = REPO / ".vibe" / "user-hooks.toml"
 
 
-def test_hooks_toml_wires_the_three_sensors():
+def test_hooks_toml_wires_the_four_sensors():
     hooks = {h["name"]: h for h in tomllib.loads(USER_HOOKS.read_text())["hooks"]}
-    assert set(hooks) == {"hardline", "commit-scope", "stop-check"}
-    for name, script in [("hardline", "hardline-check.py"), ("commit-scope", "git-commit-check.sh")]:
+    assert set(hooks) == {"hardline", "new-repo-guard", "commit-scope", "stop-check"}
+    for name, script in [("hardline", "hardline-check.py"), ("new-repo-guard", "new-repo-guard.py"),
+                         ("commit-scope", "git-commit-check.sh")]:
         assert hooks[name]["type"] == "pre_tool" and hooks[name]["match"] == "bash" and hooks[name]["strict"] is True
         assert hooks[name]["command"].endswith(f"vibe-claude-hook.py ~/ai-dotfiles/.claude/hooks/{script}")
     assert hooks["stop-check"]["type"] == "post_agent" and hooks["stop-check"]["timeout"] == 180.0
     assert hooks["stop-check"]["command"].endswith("vibe-claude-hook.py ~/ai-dotfiles/.claude/hooks/stop-check.sh")
-    assert list(hooks) == ["hardline", "commit-scope", "stop-check"]  # hardline runs first
+    assert list(hooks) == ["hardline", "new-repo-guard", "commit-scope", "stop-check"]  # hardline runs first
     assert not (REPO / ".vibe" / "hooks.toml").exists()
 
 

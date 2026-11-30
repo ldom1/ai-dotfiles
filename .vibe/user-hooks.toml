@@ -11,6 +11,13 @@ strict = true
 command = "python3 ~/ai-dotfiles/scripts/vibe-claude-hook.py ~/ai-dotfiles/.claude/hooks/hardline-check.py"
 
 [[hooks]]
+name = "new-repo-guard"
+type = "pre_tool"
+match = "bash"
+strict = true
+command = "python3 ~/ai-dotfiles/scripts/vibe-claude-hook.py ~/ai-dotfiles/.claude/hooks/new-repo-guard.py"
+
+[[hooks]]
 name = "commit-scope"
 type = "pre_tool"
 match = "bash"

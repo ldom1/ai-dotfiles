@@ -84,6 +84,24 @@
         "hooks": [
           {
             "type": "command",
+            "command": "__HOME__/.claude/hooks/new-repo-guard.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.claude/hooks/new-repo-guard.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
             "command": "__HOME__/.claude/hooks/local-ci-merge-guard.py"
           }
         ]
