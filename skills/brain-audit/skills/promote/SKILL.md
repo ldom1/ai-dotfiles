@@ -3,7 +3,7 @@ name: promote
 description: >-
   Counts how often each pitfall rule was hit in recent session logs and drafts
   a sensor (hook, stop check, lint rule or test) for each rule hit in two or
-  more sessions. It also groups `fix`/`Revert` commits of the repos in `config/brain-projects.tsv` into mistake classes, and drafts a sensor only for a class with a proof. Step 1c proposes verdicts (helped, hurt, no observed effect, confounded, inconclusive) for harness changes logged by /capture. A last step asks the owner to install or reject each open draft. Writes drafts to inbox/sensors/ and never installs anything.
+  more sessions. It also groups `fix`/`Revert` commits of the repos in `config/brain-projects.tsv` into mistake classes, and drafts a sensor only for a class with a proof. Step 1c proposes verdicts (helped, hurt, no observed effect, confounded, inconclusive) for harness changes logged by /capture. Step 1d proposes to archive rules with no hit in 90 days, and to restore archived rules hit again. A last step asks the owner to install or reject each open draft. Writes drafts to inbox/sensors/ and never installs anything.
   Use when: "draft sensors", "turn recurring pitfalls into hooks", "which rules keep recurring", or
   after compile in a full brain-audit.
 user-invocable: true
@@ -78,7 +78,48 @@ Never write `no observed effect` on a thin sample. A before/after contrast shows
 
 Show the proposals to the user. Write only after approval. For each approved row, append ` · verdict: <word> (<numbers>, <today>)` to its line in the session log. Never edit the rest of the row. Skip a rejected row. It stays pending.
 
-If step 1, step 1b and step 1c found nothing, go to step 3 and report the counts, then do step 4. If only step 1c found rows, skip step 2.
+
+
+## 1d — Unused rules
+
+A rule with no hit for 90 days may cost injected bytes for nothing. Archive it, with the user's approval: it leaves the injected file but stays searchable, and it comes back when a session hits it again. List the candidates:
+
+```bash
+python3 ~/ai-dotfiles/skills/brain-audit/scripts/count-pitfall-hits.py "$BRAIN_PATH" --unused --days 90
+```
+
+The script reads only `pitfalls.md` and `pitfalls-archive.md`. Each line is one of these:
+
+- `^<id> 0 sessions -- added <date|unknown>`: an archive candidate. `has sensor` means a sensor already checks the rule.
+- `... -- too new`: the rule is younger than the window. Skip it.
+- `^<id> N sessions: <logs> -- restore candidate`: an archived rule that a session hit again.
+
+Ask the user about each candidate, one rule per question, with its text, its added date and its tags. The answers are `archive` or `keep` (`restore` or `leave` for a restore candidate). Change nothing without an answer.
+
+To archive a rule (format in `~/ai-dotfiles/skills/brain-audit/reference/pitfall-rules.md`):
+
+1. Move its line from `pitfalls.md` to `resources/operational/ai-agents/pitfalls-archive.md`, under the same `## <section>` heading. Add the heading if it is missing.
+2. Insert ` (archived YYYY-MM-DD)` just before the id.
+3. Append ` ^<id>→archive` to the line under `## Retired ids` in `pitfalls.md`.
+4. If `pitfalls-archive.md` does not exist, create it with the header below.
+
+```markdown
+---
+title: Archived pitfalls
+tags: [ai-agents, pitfalls, archive]
+---
+
+Rules moved out of [[pitfalls]] after 90 days with no hit. Never injected. Search here when a failure looks familiar; cite a hit as `[[pitfalls-archive#^id]]`. `/brain-audit` (promote step 1d) restores a rule hit again.
+```
+
+To restore a rule:
+
+1. Move its line back under its section in `pitfalls.md`, without the `(archived …)` part.
+2. Remove ` ^<id>→archive` from `## Retired ids`.
+
+After any change, run `bash ~/ai-dotfiles/scripts/check-pitfalls-budget.sh`. It must print `ok`: an id still listed in `## Retired ids` fails as `retired id reused`.
+
+If steps 1 to 1d found nothing, go to step 3 and report the counts, then do step 4. If only step 1c or 1d found rows, skip step 2.
 
 ## 2 — Draft
 
@@ -129,6 +170,7 @@ brain-audit:promote complete
   Candidates: N · drafts written: N · skipped (draft or sensor exists, classes included): N
   Repo classes: N · with proof: N · without proof: N
   Harness changes: pending N · verdicts written N · malformed N
+  Unused: N · archived N · kept N · restore candidates N · restored N
   Drafts: [[YYYY-MM-DD-<slug>]], …
   Candidates without proof: <class> (<sha>, …)
   Open drafts (no decision): N

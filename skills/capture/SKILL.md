@@ -125,7 +125,7 @@ uv run --script ~/ai-dotfiles/scripts/ontologie.py check
 
   A **lesson** needs an observed contrast. The same task failed or cost more without the approach, and passed with it, in this session. A success seen once is confounded. A success that followed several changes at once is also confounded. Keep it in the session log with verdict **Drop**.
 - Write the bullet, its id and the budget check as in `~/ai-dotfiles/skills/brain-audit/reference/pitfall-rules.md`. Do not leave step 4 while the budget check fails.
-- For each Absorb or Improve verdict, add `**Pitfall hit:** [[pitfalls#^g6]]` to today's session log (step 2), with the id of the rule hit. For a rule that moved to a pattern note, link that note: `[[git-patterns#^g6]]`. `/brain-audit` counts these lines to find rules worth a sensor.
+- For each Absorb or Improve verdict, add `**Pitfall hit:** [[pitfalls#^g6]]` to today's session log (step 2), with the id of the rule hit. For a rule that moved to a pattern note, link that note: `[[git-patterns#^g6]]`. For a rule found in the archive, link it there: `[[pitfalls-archive#^v9]]`; `/brain-audit` then proposes to restore it. `/brain-audit` counts these lines to find rules worth a sensor.
 
 ## 5. Sync and hand off
 
