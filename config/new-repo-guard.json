@@ -1,0 +1,7 @@
+{
+  "_doc": "Rules for .claude/hooks/new-repo-guard.py. dir_glob matches a direct child of $LAB_ROOT. A rule exists because the owner decided against that kind of repo; why says where the work goes instead.",
+  "rules": [
+    {"id": "lab-deployment-repo", "dir_glob": "*-deployment",
+     "why": "no new *-deployment repo (owner decision 2026-11-30). A public vhost on vps-ovh is one entry in server-setup group_vars/vps_ovh/vars.yml (role edge_vhosts, playbook deploy-vps-ovh-edge.yml)."}
+  ]
+}

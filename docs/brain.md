@@ -138,6 +138,7 @@ All hooks are declared in `.claude/settings.json.tpl` and always on:
   - Tier 2 (`ask`): force push to `main`/`master`, `git clean -x`/`-d` on the whole tree, `docker system|volume prune`, `docker volume rm`, `chmod -R 777`, a download piped to a shell. A tier-1 shape with a `$` or backtick target also asks.
   - Rules: `.claude/hooks/hardline-rules.json`. The hook header lists the known bypasses, and the tests assert that they pass.
   - `scripts/replay-bash-rules.py --days 14` replays past Bash calls through the rules and the template `ask` list. It prints the prompts per rule, session and day, and every prompt with an empty TP/FP label column.
+- **PreToolUse (Bash, Write, Edit)** `new-repo-guard.py`: denies creating a repo that an owner decision forbids. Rules: `config/new-repo-guard.json` (`dir_glob` under `$LAB_ROOT`, reason). The only rule today: no new `$LAB_ROOT/*-deployment` repo; a public vhost on vps-ovh is one entry in server-setup `edge_vhosts`. It denies a Bash word or a Write/Edit path inside a matching dir that does not exist yet, and `gh repo create` of a matching name or from a matching cwd. Existing matching dirs stay usable. Replay on 2026-11-30: 4,961 calls over 22 active days, 2 denies, both real (`gh repo create` of `calendar-deployment` and `wud-deployment`).
 - **PreToolUse (Bash)** `rtk-rewrite.sh`: rewrites commands to shrink their output.
 - **PreToolUse (Bash)** `git-commit-check.sh`: rejects an off-list `type(scope)` in a `git commit -m` message. A heredoc or file message only gets a reminder.
 - **PreToolUse (Skill)** `log-skill-usage.sh`: appends to `~/.claude/skill-usage.log`.
@@ -250,12 +251,13 @@ Vibe has no session-start hook. `bin/vibe-brain` (linked into `~/.local/bin` by 
 
 ### Mistral Vibe hooks
 
-`install.sh` links `~/.vibe/hooks.toml` to `.vibe/user-hooks.toml`. Vibe then runs three Claude Code sensors:
+`install.sh` links `~/.vibe/hooks.toml` to `.vibe/user-hooks.toml`. Vibe then runs four Claude Code sensors:
 
 | Vibe hook | Type | Claude Code hook |
 |-----------|------|------------------|
 | `hardline` | `pre_tool` (bash), `strict` | `hardline-check.py` |
 | `commit-scope` | `pre_tool` (bash), `strict` | `git-commit-check.sh` |
+| `new-repo-guard` | `pre_tool` (bash), `strict` | `new-repo-guard.py` |
 | `stop-check` | `post_agent`, 180 s | `stop-check.sh` |
 
 `scripts/vibe-claude-hook.py <hook>` runs each one and translates the protocol:

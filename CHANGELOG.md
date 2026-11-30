@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- PreToolUse hook `new-repo-guard.py` (Bash, Write, Edit; Vibe `pre_tool` bash): denies creating a repo that an owner decision forbids, from `config/new-repo-guard.json`. First rule: no new `$LAB_ROOT/*-deployment` repo (vps-ovh vhosts go to server-setup `edge_vhosts`, decision 2026-11-30). A path inside a matching dir that does not exist yet, or `gh repo create` of a matching name or cwd, is denied; existing dirs stay usable. Replay of 30 days (4,961 calls): 2 denies, both real. Tests: `.claude/hooks/tests/test_new_repo_guard.py`.
+
 ### Changed
 - `capture`: the Ontologie step runs at every capture. The session log needs a non-empty `**Ontologie:**` line after `**Follow-ups:**` (elements added and proposed, or `none (checked: ...)`); `check_log.py` fails without it.
 - SessionStart hook: exports `LAB_ROOT` from `config/brain.env` into the Claude Code session, next to `BRAIN_PATH`. Before, `pattern-drift.py scan` run from Claude never saw it and fell back to `~/lab_perso`. `config/brain-projects.tsv`: `politics`, `notion-pilot` and `prosper` point at `~/lab/` (their `~/lab_perso/` paths no longer exist, so `sync-project.sh` skipped them).

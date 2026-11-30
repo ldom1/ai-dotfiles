@@ -86,6 +86,7 @@ ai-dotfiles/
 │       ├── brain-session-end.sh     # SessionEnd: vault commit + push, session-log warning
 │       ├── hardline-check.py        # PreToolUse: deny/ask tripwire for destructive commands
 │       ├── hardline-rules.json      # Rules for hardline-check.py
+│       ├── new-repo-guard.py        # PreToolUse: deny a repo an owner decision forbids (config/new-repo-guard.json)
 │       ├── rtk-rewrite.sh           # PreToolUse: rtk rewrite + tail cap on noisy output
 │       ├── git-commit-check.sh      # PreToolUse: reject off-list commit scopes
 │       ├── log-skill-usage.sh       # PreToolUse (Skill): append to ~/.claude/skill-usage.log
@@ -100,7 +101,7 @@ ai-dotfiles/
 ├── .vibe/
 │   ├── AGENTS.md                    # generated: bootstrap.md + AGENTS.md (~/.vibe/AGENTS.md links here)
 │   ├── bootstrap.md                 # Vibe-only sync/load steps (Vibe has no session-start hook)
-│   ├── user-hooks.toml              # Vibe hooks (~/.vibe/hooks.toml links here): hardline, commit-scope, stop-check
+│   ├── user-hooks.toml              # Vibe hooks (~/.vibe/hooks.toml links here): hardline, commit-scope, new-repo-guard, stop-check
 │   ├── README.md                    # Vibe skill discovery and trust
 │   └── skills/                      # symlinks → skills/* (Mistral Vibe, coe-* excluded)
 ├── skills/
