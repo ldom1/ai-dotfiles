@@ -108,18 +108,22 @@ def rule_ids(path: Path) -> list:
 
 
 def rule_added(vault: Path, rid: str) -> str | None:
-    """Date of the first vault commit adding a pitfalls.md rule line ("- ...") that ends with ^rid."""
+    """Date of the first vault commit adding a pitfalls.md rule line ("- ...") that ends with ^rid.
+    Today when git works but no commit holds the rule yet; None when git cannot answer."""
     try:
         out = subprocess.run(
             ["git", "-C", str(vault), "log", "--reverse", "--format=%as",
              "-G", rf"^- .*\^{rid}[[:space:]]*$", "--", f"{OPS}/pitfalls.md"],
             capture_output=True, text=True, check=True).stdout.split()
     except (OSError, subprocess.CalledProcessError):
-        return None
-    return out[0] if out else None
+        return None  # no git, or not a repo: age unknown
+    return out[0] if out else date.today().isoformat()  # not committed yet: added today
 
 
 def unused(vault: Path, days: int) -> int:
+    if not (vault / OPS / "pitfalls.md").exists():
+        print(f"no such file: {vault / OPS / 'pitfalls.md'} (is BRAIN_PATH set?)", file=sys.stderr)
+        return 2
     cutoff = (date.today() - timedelta(days=days)).isoformat()
     sessions = hit_sessions(vault, days)
     rules = load_rules(vault)

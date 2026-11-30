@@ -167,3 +167,22 @@ def test_sensor_rule_is_tagged(tmp_path):
     p = vault / PITFALLS
     p.write_text(p.read_text().replace("Pin the branch. ^g2", "Pin the branch. (sensor: x.py) ^g2"))
     assert "^g2 0 sessions -- added unknown -- has sensor" in run(vault, "--unused", "--days", "30")
+
+
+def test_uncommitted_rule_is_too_new(tmp_path):
+    # compile or /capture can add a rule in the same session; the vault commits only at SessionEnd.
+    vault = make_vault(tmp_path)
+    git_commit(vault, "2026-01-05")
+    p = vault / PITFALLS
+    p.write_text(p.read_text().replace("- Pin the branch. ^g2\n", "- Pin the branch. ^g2\n- Fresh rule. ^g7\n"))
+    out = run(vault, "--unused", "--days", "30")
+    assert f"^g7 0 sessions -- added {TODAY.isoformat()} -- too new" in out
+    assert "^g2 0 sessions -- added 2026-01-05" in out
+    assert out.strip().endswith("1 unused · 0 restore candidates")
+
+
+def test_unused_without_pitfalls_file_fails(tmp_path):
+    # An empty BRAIN_PATH reads as '.', where no pitfalls.md exists: never report '0 unused'.
+    r = subprocess.run(["python3", str(SCRIPT), str(tmp_path), "--unused"], capture_output=True, text=True)
+    assert r.returncode == 2
+    assert "pitfalls.md" in r.stderr

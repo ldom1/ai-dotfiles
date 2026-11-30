@@ -31,7 +31,7 @@ Stop and tell the user if `BRAIN_PATH` is missing.
 
 For each notable mistake, decision or working approach:
 
-- **Cross-project and cross-stack** (would recur in a different project on a different stack) → search `pitfalls.md`; sharpen the rule that already covers it, otherwise add one bullet under the matching `## <Topic>`, as in `reference/pitfall-rules.md`.
+- **Cross-project and cross-stack** (would recur in a different project on a different stack) → search `pitfalls.md`, then `pitfalls-archive.md`; sharpen the rule that already covers it. If an archived rule covers it, add no bullet: write `**Pitfall hit:** [[pitfalls-archive#^<id>]]` in the source session log, so `promote` step 1d proposes the restore. Otherwise add one bullet under the matching `## <Topic>`, as in `reference/pitfall-rules.md`.
 - **Stack-specific** (one tool or platform: Docker/Coolify, Python/Postgres/pandas, Ansible/network, Prometheus) → add it to the `## Rules` list of the matching `resources/knowledge/patterns/*-patterns.md`, not to `pitfalls.md` (step 3). With no matching note and fewer than 2 projects, keep it in the session log; do not create a note.
 - **Project-specific** → skip; it belongs in that project's `.claude/memory/CONTEXT.md` Gotchas or DECISIONS.
 - **Ambiguous** → ask before moving on:

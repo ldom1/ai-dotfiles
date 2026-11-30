@@ -85,8 +85,11 @@ Show the proposals to the user. Write only after approval. For each approved row
 A rule with no hit for 90 days may cost injected bytes for nothing. Archive it, with the user's approval: it leaves the injected file but stays searchable, and it comes back when a session hits it again. List the candidates:
 
 ```bash
+source ~/ai-dotfiles/skills/brain-audit/scripts/_brain_env.sh
 python3 ~/ai-dotfiles/skills/brain-audit/scripts/count-pitfall-hits.py "$BRAIN_PATH" --unused --days 90
 ```
+
+Exit 2 means `pitfalls.md` was not found: fix `BRAIN_PATH` and run it again. A rule not committed to the vault yet counts as added today.
 
 The script reads only `pitfalls.md` and `pitfalls-archive.md`. Each line is one of these:
 
