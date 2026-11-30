@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `scripts/domain.py map|check [DOMAIN] [--vault V]`: the `## Carte` of a vault domain (`resources/knowledge/<d>/index.md`) is generated from the `map:` header (`topic`, `question`, `notes`) between `<!-- BEGIN GENERATED -->` markers. `check` fails on a note with no file in the vault (`archive/` excluded) and on a block that differs from the header. The homelab domain uses it (owner exception to the phase 2 gate, 2026-11-30). Tests: `.claude/hooks/tests/test_domain.py`.
 - PreToolUse hook `new-repo-guard.py` (Bash, Write, Edit; Vibe `pre_tool` bash): denies creating a repo that an owner decision forbids, from `config/new-repo-guard.json`. First rule: no new `$LAB_ROOT/*-deployment` repo (vps-ovh vhosts go to server-setup `edge_vhosts`, decision 2026-11-30). A path inside a matching dir that does not exist yet, or `gh repo create` of a matching name or cwd, is denied; existing dirs stay usable. Replay of 30 days (4,961 calls): 2 denies, both real. Tests: `.claude/hooks/tests/test_new_repo_guard.py`.
 
 ### Changed
