@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `count-pitfall-hits.py --unused [--days N]` (read-only): lists the active `pitfalls.md` ids with 0 hits in the window, as `^<id> 0 sessions -- added <date|unknown>`, tagged `too new` when the rule was added inside the window and `has sensor` when it has one. The added date is the first vault commit that adds a rule line ending with that id. It also lists the ids of `pitfalls-archive.md` hit again, as `restore candidate`. Last line: `<N> unused · <M> restore candidates`. On the vault on 2026-11-30 with `--days 90`: 6 ids with 0 hits, all `too new` (ids added 2026-10-06). Tests: `.claude/hooks/tests/test_count_pitfall_hits.py`.
 - PreToolUse hook `new-repo-guard.py` (Bash, Write, Edit; Vibe `pre_tool` bash): denies creating a repo that an owner decision forbids, from `config/new-repo-guard.json`. First rule: no new `$LAB_ROOT/*-deployment` repo (vps-ovh vhosts go to server-setup `edge_vhosts`, decision 2026-11-30). A path inside a matching dir that does not exist yet, or `gh repo create` of a matching name or cwd, is denied; existing dirs stay usable. Replay of 30 days (4,961 calls): 2 denies, both real. Tests: `.claude/hooks/tests/test_new_repo_guard.py`.
 
 ### Changed

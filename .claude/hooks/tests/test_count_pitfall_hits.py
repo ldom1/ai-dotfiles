@@ -101,3 +101,69 @@ def test_open_drafts_skip_closed_ones_and_label_the_rest(tmp_path):
 
 def test_open_drafts_without_a_sensors_folder(tmp_path):
     assert run(make_vault(tmp_path), "--open-drafts").strip() == "0 open drafts"
+
+
+# --unused: active pitfalls.md ids with no hit, and archived ids hit again.
+
+PITFALLS = "resources/operational/ai-agents/pitfalls.md"
+
+
+def git_commit(vault: Path, iso_date: str) -> None:
+    env = {"GIT_AUTHOR_DATE": f"{iso_date}T12:00:00", "GIT_COMMITTER_DATE": f"{iso_date}T12:00:00",
+           "HOME": str(vault), "PATH": "/usr/bin:/bin"}
+    for cmd in (["git", "init", "-q"], ["git", "add", "-A"],
+                ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+        subprocess.run(cmd, cwd=vault, env=env, check=True, capture_output=True)
+
+
+def test_unused_lists_active_ids_without_hits(tmp_path):
+    out = run(make_vault(tmp_path), "--unused", "--days", "30")
+    assert "^g2 0 sessions -- added unknown" in out
+    assert "^v1 0" not in out and "^v3 0" not in out  # hit in the window
+    assert "^v2" not in out and "^g6" not in out  # retired id; pattern note
+    assert out.strip().endswith("1 unused · 0 restore candidates")
+
+
+def test_unused_takes_added_date_from_vault_git(tmp_path):
+    vault = make_vault(tmp_path)
+    git_commit(vault, "2026-01-05")
+    assert "^g2 0 sessions -- added 2026-01-05" in run(vault, "--unused", "--days", "30")
+
+
+def test_rule_added_inside_window_is_too_new(tmp_path):
+    vault = make_vault(tmp_path)
+    git_commit(vault, day(5))
+    out = run(vault, "--unused", "--days", "30")
+    assert f"^g2 0 sessions -- added {day(5)} -- too new" in out
+    assert out.strip().endswith("0 unused · 0 restore candidates")
+
+
+def test_id_age_is_not_taken_from_a_longer_id(tmp_path):
+    vault = make_vault(tmp_path)
+    p = vault / PITFALLS
+    full = p.read_text()
+    p.write_text(full.replace("- Pin the branch. ^g2\n", "- Other. ^g20\n"))
+    git_commit(vault, "2026-01-05")
+    p.write_text(full.replace("- Pin the branch. ^g2\n", "- Other. ^g20\n- Pin the branch. ^g2\n"))
+    git_commit(vault, "2026-02-01")
+    out = run(vault, "--unused", "--days", "30")
+    assert "^g2 0 sessions -- added 2026-02-01" in out
+    assert "^g20 0 sessions -- added 2026-01-05" in out
+
+
+def test_archived_id_hit_again_is_restore_candidate(tmp_path):
+    vault = make_vault(tmp_path)
+    p = vault / PITFALLS
+    p.write_text(p.read_text().replace("^g4→^g2", "^g4→^g2 ^v9→archive"))
+    (p.parent / "pitfalls-archive.md").write_text("## Verification\n- Old rule. (archived 2026-11-30) ^v9\n")
+    log(vault, f"{day(4)}-d", "[[pitfalls-archive#^v9]]")
+    out = run(vault, "--unused", "--days", "30")
+    assert f"^v9 1 session: {day(4)}-d -- restore candidate" in out
+    assert out.strip().endswith("1 unused · 1 restore candidates")
+
+
+def test_sensor_rule_is_tagged(tmp_path):
+    vault = make_vault(tmp_path)
+    p = vault / PITFALLS
+    p.write_text(p.read_text().replace("Pin the branch. ^g2", "Pin the branch. (sensor: x.py) ^g2"))
+    assert "^g2 0 sessions -- added unknown -- has sensor" in run(vault, "--unused", "--days", "30")
