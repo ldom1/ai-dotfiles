@@ -76,7 +76,7 @@ Rules for every code change, and for a session that creates a project, a compone
 - Before editing nginx/Docker/Tailscale/Authelia config, find every config location and which one is live (`nginx -T` or equivalent).
 
 ## FinOps
-When delegating to a subagent in a multi-step task, state the model and why.
+When delegating to a subagent in a multi-step task, state the model and why. The brief also states the expected effort (number of sources or tool calls) and the only folder it may write to.
 - Claude Code: delegation models are set in `.claude/agents/` and `CLAUDE_CODE_SUBAGENT_MODEL`.
 - Cursor / Vibe, when delegating: Haiku for grep/rename/format/lookups, Sonnet for implementation/tests/review (default), Opus for architecture, multi-file refactors, hard debugging.
 

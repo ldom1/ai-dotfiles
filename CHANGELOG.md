@@ -9,6 +9,7 @@
 
 ### Changed
 - `git-commit` registry: the `harness` project type also detects `tools/harness.py` (harnesses made from harness-template) and `template/tools/harness.py` (the harness-template repo itself).
+- `AGENTS.md` FinOps: a subagent brief also states the expected effort (number of sources or tool calls) and the only folder the subagent may write to. Source: veille 2026-11-30 ("The Harness is the Product", p.10: "you have to tell sub-agents how much effort a task deserves"). In that session, subagents briefed without it made 31 to 40 tool calls each and left 27 MB of page renders outside the scratchpad.
 - `capture`: the Ontologie step runs at every capture. The session log needs a non-empty `**Ontologie:**` line after `**Follow-ups:**` (elements added and proposed, or `none (checked: ...)`); `check_log.py` fails without it.
 - SessionStart hook: exports `LAB_ROOT` from `config/brain.env` into the Claude Code session, next to `BRAIN_PATH`. Before, `pattern-drift.py scan` run from Claude never saw it and fell back to `~/lab_perso`. `config/brain-projects.tsv`: `politics`, `notion-pilot` and `prosper` point at `~/lab/` (their `~/lab_perso/` paths no longer exist, so `sync-project.sh` skipped them).
 - `install.sh` installs `ast-grep-cli==0.51.3` with `uv tool install` (binary `ast-grep`, used by `pattern-drift.py`); without `uv` it prints the command to run.
