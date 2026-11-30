@@ -85,7 +85,9 @@
         "skills/brain-sync",
         ".claude-plugin/marketplace.json",
         ".ai-dotfiles-private",
-        "tools/coe_harness.py"
+        "tools/coe_harness.py",
+        "tools/harness.py",
+        "template/tools/harness.py"
       ],
       "scopes": [
         "skill",
