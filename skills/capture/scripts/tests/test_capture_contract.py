@@ -170,3 +170,12 @@ def test_agents_python_ids_are_active():
         assert ids, f"no (^pN) at end of: {bullet[:60]}"
         assert ids[0] in active, f"{ids[0]} not in python-patterns.md"
         assert ids[0] not in superseded, f"{ids[0]} is superseded"
+
+
+def test_capture_and_compile_search_the_pitfall_archive_before_adding_a_rule():
+    # An archived rule that recurs must be cited from the archive (so promote step 1d restores it),
+    # not re-added as a duplicate with a new id.
+    compile_text = (REPO / "skills/brain-audit/skills/compile/SKILL.md").read_text(encoding="utf-8")
+    for text in (skill_text(), compile_text):
+        assert "pitfalls-archive.md" in text
+        assert "[[pitfalls-archive#^" in text

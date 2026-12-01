@@ -72,3 +72,12 @@ def test_crlf_file_is_checked_like_lf(tmp_path):
 
 def test_missing_file_exits_2(tmp_path):
     assert run(tmp_path / "nope.md", 10).returncode == 2
+
+
+def test_archived_id_stays_reserved(tmp_path):
+    # promote step 1d archives a rule as '^v9→archive' in '## Retired ids'; restoring it
+    # without removing that entry must fail, so an archived id is never reused.
+    f = write(tmp_path, "## Verification\n- Back again. ^v9\n\n## Retired ids\n^v9→archive\n")
+    r = run(f, 6000)
+    assert r.returncode == 1
+    assert "retired id reused ^v9" in r.stdout
