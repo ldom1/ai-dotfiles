@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- `config/brain-projects.tsv`: registers `achpc-harness`, so `sync-project.sh` and `pattern-drift.py scan` reach it.
+
 ## [0.25.1] - 2026-12-01
 
 ### Fixed
