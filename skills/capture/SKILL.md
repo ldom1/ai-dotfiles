@@ -114,7 +114,7 @@ uv run --script ~/ai-dotfiles/scripts/ontologie.py check
 
 `$BRAIN_PATH/resources/operational/ai-agents/pitfalls.md` is injected into every session, so it holds rules, not incidents. It has a 6,000 B cap. It covers both kinds: a **pitfall** (mistake to avoid) and a **lesson** (approach that worked, worth repeating). Add one only if it would apply in a *different* project on any stack. A rule tied to one tool or platform goes to the `## Rules` list of the matching `resources/knowledge/patterns/*-patterns.md`; a rule tied to this project is a Gotcha or Decision (step 3).
 
-- Search the file first. Before writing, pick one verdict and state it to the user:
+- Search the file first, then `pitfalls-archive.md` next to it. An archived rule that covers it gets **Absorb**: cite it as `[[pitfalls-archive#^<id>]]` and do not add a new rule; `/brain-audit` then proposes to restore it. Before writing, pick one verdict and state it to the user:
   - **Absorb into <existing rule>** — a rule already covers it: sharpen that rule. This is the default.
   - **Improve** — the existing rule is wrong or too vague: rewrite it.
   - **Supersede** — the old way became wrong and existing code lags. Improve sharpens a rule that is still true; Supersede replaces a rule that is no longer true. Give the new rule a new id. Move the old rule to the `<name>-superseded.md` note with date, reason, replacing id and a `detect:` block when a reliable pattern exists (format in `~/ai-dotfiles/skills/brain-audit/reference/pitfall-rules.md`). Then run `uv run --script ~/ai-dotfiles/scripts/pattern-drift.py check` and fix each `FAIL`. Then run `uv run --script ~/ai-dotfiles/scripts/pattern-drift.py scan` and tell the user its summary line. Never edit code or commit in the scanned repos: the task waits for the owner. If `AGENTS.md` cites the replaced rule, rewrite that line in the same change and run `bash ~/ai-dotfiles/scripts/build-agent-rules.sh`.
@@ -125,7 +125,7 @@ uv run --script ~/ai-dotfiles/scripts/ontologie.py check
 
   A **lesson** needs an observed contrast. The same task failed or cost more without the approach, and passed with it, in this session. A success seen once is confounded. A success that followed several changes at once is also confounded. Keep it in the session log with verdict **Drop**.
 - Write the bullet, its id and the budget check as in `~/ai-dotfiles/skills/brain-audit/reference/pitfall-rules.md`. Do not leave step 4 while the budget check fails.
-- For each Absorb or Improve verdict, add `**Pitfall hit:** [[pitfalls#^g6]]` to today's session log (step 2), with the id of the rule hit. For a rule that moved to a pattern note, link that note: `[[git-patterns#^g6]]`. `/brain-audit` counts these lines to find rules worth a sensor.
+- For each Absorb or Improve verdict, add `**Pitfall hit:** [[pitfalls#^g6]]` to today's session log (step 2), with the id of the rule hit. For a rule that moved to a pattern note, link that note: `[[git-patterns#^g6]]`. For a rule found in the archive, link it there: `[[pitfalls-archive#^v9]]`; `/brain-audit` then proposes to restore it. `/brain-audit` counts these lines to find rules worth a sensor.
 
 ## 5. Sync and hand off
 

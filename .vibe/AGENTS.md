@@ -42,7 +42,7 @@ Rules for every code change, and for a session that creates a project, a compone
 ## Local Brain (Obsidian vault)
 `$BRAIN_PATH` comes from `~/ai-dotfiles/config/brain.env`. `~/ai-dotfiles/LocalBrain.md` is the one vault map: paths, order of truth, vault access per tool.
 
-- Pitfalls are constraints. Read `pitfalls.md` if no hook injected it. A correction that would recur elsewhere becomes one rule there (`capture`). Stack rules go to `resources/knowledge/patterns/*-patterns.md`. Project gotchas go to `.claude/memory/CONTEXT.md`.
+- Pitfalls are constraints. Read `pitfalls.md` if no hook injected it. A correction that would recur elsewhere becomes one rule there (`capture`). Archived rules live in `pitfalls-archive.md`, never injected: search it (`brain-search` or `grep`) when a failure looks familiar. Stack rules go to `resources/knowledge/patterns/*-patterns.md`. Project gotchas go to `.claude/memory/CONTEXT.md`.
 - Write specs, plans and session logs in the vault, never in the repo `docs/`. Move a misplaced one and tell the user.
 - Every spec starts with a `## TL;DR` section, before `## Context`: 5 to 8 bullets the owner reads instead of the whole spec — the problem, the decision, what changes, what is out, the open choice. This also applies to specs written by a plugin skill (superpowers:brainstorming).
 - History lives only in session logs. Vault `projects/<slug>.md` and repo `.claude/memory/*` are snapshots: rewrite them in place. Never add a journal, changelog or dated section.
@@ -91,7 +91,7 @@ Rules for every code change, and for a session that creates a project, a compone
 - Before editing nginx/Docker/Tailscale/Authelia config, find every config location and which one is live (`nginx -T` or equivalent).
 
 ## FinOps
-When delegating to a subagent in a multi-step task, state the model and why.
+When delegating to a subagent in a multi-step task, state the model and why. The brief also states the expected effort (number of sources or tool calls) and the only folder it may write to.
 - Claude Code: delegation models are set in `.claude/agents/` and `CLAUDE_CODE_SUBAGENT_MODEL`.
 - Cursor / Vibe, when delegating: Haiku for grep/rename/format/lookups, Sonnet for implementation/tests/review (default), Opus for architecture, multi-file refactors, hard debugging.
 

@@ -16,6 +16,7 @@ Obsidian vault, git repo. Path: `$BRAIN_PATH` from `~/ai-dotfiles/config/brain.e
 | `TASKS_REVIEW.base` · `VEILLE.base` | Obsidian views: open review items · tech-watch notes | user |
 | `projects/<slug>.md` | Project one-pager: idea, objectives, how it works, where (printed at session start) | `ai-dotfiles init`/`upgrade` (skeleton), `/brain-init-project` |
 | `resources/operational/ai-agents/pitfalls.md` | Cross-project rules, injected every session (≤ 6,000 B and one id per rule, enforced at write time by `scripts/check-pitfalls-budget.sh`) | `/capture`, `/brain-audit` |
+| `resources/operational/ai-agents/pitfalls-archive.md` | Pitfall rules archived after 90 days with no hit; not injected, searched on demand; restored when a session hits one again | `/brain-audit` (promote step 1d) |
 | `resources/operational/ai-agents/archive/` | Frozen incident logs (pre-2026-09-29 pitfalls/lessons) | — |
 | `resources/knowledge/{sops,patterns,homelab,operational}/` (homelab is a domain, see below) | SOPs, infra docs; `patterns/*-patterns.md` `## Rules` hold stack-specific rules (Docker, Python, deployment, observability) | `/brain-audit`, as needed |
 | `resources/knowledge/<domain>/index.md` · `resources/knowledge/<domain>/{hosts,apps,sops}/` | Domain registry (repos, apps, secrets, local paths under `$LAB_ROOT`), topic map and authority order · domain notes anchored on repos, one per host, per app and per procedure (`source_repos`, `commits`, `last_verified`, `live:`). Read by `domain-brief` | user, `/capture` (Coverage) |
