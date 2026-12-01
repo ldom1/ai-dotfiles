@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-01
+
 ### Fixed
 - `brain-sync` `sync.sh`: a conflicting `stash pop` after the pre-pull stash no longer leaves conflict markers in the tree. The conflicted files go back to the upstream version, the rest is unstaged, and the stash is kept (the warning names `stash@{0}`). `commit_push_repo` refuses to commit staged `<<<<<<< ` lines and unstages them. Before, markers reached the vault twice (2026-11-26 and 2026-11-30, `projects/ai-dotfiles.md`, `CONTEXT.md`, `DECISIONS.md`). Tests: `skills/brain-sync/scripts/tests/test_sync_stash_conflict.py`.
 
