@@ -15,7 +15,7 @@ Spec : `$BRAIN_PATH/inbox/daily/specs/homelab/2026-11-24-harness-domaine-design.
 
 1. Domaine = `--domain <d>` s'il est donné, sinon le champ `domain:` de la note projet courante (`bash ~/ai-dotfiles/skills/brain-load/scripts/load.sh --slug-only` donne `note=`). Sans domaine : dis-le et arrête.
 2. `source ~/ai-dotfiles/config/brain.env; : "${LAB_ROOT:=$HOME/lab_perso}"` : il fixe `BRAIN_PATH` et `LAB_ROOT` (défaut si un vieux `brain.env` ne le définit pas).
-3. Lis `$BRAIN_PATH/resources/knowledge/<d>/index.md` : frontmatter `repos`, `apps`, `secrets` (le registre), sections `Ordre d'autorité` et `Carte`.
+3. Lis `$BRAIN_PATH/resources/knowledge/<d>/index.md` : frontmatter `repos`, `apps`, `secrets` (le registre) et `map` (source de la `Carte`), sections `Ordre d'autorité` et `Carte`. Si `uv run ~/ai-dotfiles/scripts/domain.py check <d>` échoue, mets ses lignes `FAIL` en tête du brief.
 
 ## 1. Choisir les notes
 
