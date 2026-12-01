@@ -115,7 +115,14 @@ pull_repo() {
 
   if $stashed; then
     if ! git -C "$path" stash pop &>/dev/null; then
-      _warn "$label" "stash pop had conflicts — changes are in git stash"
+      # A failed pop keeps the stash: put conflicted files back to upstream so no marker
+      # reaches a commit, and unstage the rest so it stays a plain local change.
+      local conflicted
+      conflicted="$(git -C "$path" diff --name-only --diff-filter=U)"
+      [[ -n "$conflicted" ]] && printf '%s\n' "$conflicted" | git -C "$path" checkout HEAD --pathspec-from-file=- &>/dev/null
+      git -C "$path" reset -q &>/dev/null || true
+      _warn "$label" "stash pop conflicted — kept upstream for: $(echo $conflicted)"
+      _warn "$label" "your version is in stash@{0}: git -C $path stash show -p stash@{0}"
     fi
   fi
 
@@ -149,6 +156,11 @@ commit_push_repo() {
     local changed
     changed="$(git -C "$path" status --short | wc -l | tr -d ' ')"
     git -C "$path" add -A
+    if git -C "$path" diff --cached -U0 | grep -q '^+<<<<<<< '; then
+      git -C "$path" reset -q
+      _err "$label" "conflict markers in staged files, not committing: $(git -C "$path" grep -l '^<<<<<<< ' | tr '\n' ' ')"
+      return 1
+    fi
     git -C "$path" commit -m "$commit_msg" &>/dev/null
     _ok "$label" "committed · ${changed} file(s) changed"
   fi
