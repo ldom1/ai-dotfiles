@@ -24,7 +24,7 @@ created: YYYY-MM-DD
 tags: [project]
 caps: "[[<cap-id>]]"
 status: active
-path: <repo path>
+path: "$LAB_ROOT/<dir>"   # or ~/<dir>; never a machine-specific absolute path (the vault is shared by several machines)
 prod: <live URL or empty>
 ---
 ```

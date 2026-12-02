@@ -447,8 +447,10 @@ def active_repos(vault: Path, lab_root: Path, days: int, dormant: list[Repo] | N
         if front.get("status") != "active":
             continue
         if front.get("path"):
-            path = Path(front["path"]).expanduser()
-            if not path.is_dir():  # the note may name a clone path of another machine
+            # `$LAB_ROOT/<dir>` is portable across machines; `~/` and absolute paths still work
+            raw = str(front["path"]).replace("${LAB_ROOT}", str(lab_root)).replace("$LAB_ROOT", str(lab_root))
+            path = Path(raw).expanduser()
+            if not path.is_dir():  # an absolute path may name a clone of another machine
                 found = next((c for c in (lab_root / path.name, lab_root / slug) if c.is_dir()), None)
                 # a folder with the same name may be another repo: when the note has `repo:`, `origin` must match it
                 if found and (not front.get("repo") or _same_remote(found, front["repo"])):

@@ -2,7 +2,7 @@
 # brain-load/load.sh — resolve project slug, locate vault note, print content
 # Usage: load.sh [--list-caps] [--slug-only] [--max-bytes N]
 #   --list-caps    print cap ids (basenames of caps/*.md), then exit 0
-#   --slug-only    print slug, note path, mode, template paths; then exit 0
+#   --slug-only    print slug, note path, mode, domain, template paths; then exit 0
 #   --max-bytes N  print the note cut at the last full line within N bytes,
 #                  then "[brain-load] note truncated: <kept> of <total> B"
 set -euo pipefail
@@ -92,10 +92,18 @@ else
   NOTE_MODE="legacy_missing"
 fi
 
+# `domain:` from the note frontmatter only (CRLF and quotes handled). The SessionStart hook
+# domain-map.sh injects that domain's map.md; this script never prints the map.
+DOMAIN=""
+if [[ -f "$NOTE_PATH" ]]; then
+  DOMAIN="$(awk '{ sub(/\r$/, "") } NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 && /^domain:/ { sub(/^domain:[[:space:]]*/, ""); gsub(/^["\047]|["\047]?[[:space:]]*$/, ""); print; exit }' "$NOTE_PATH")"
+fi
+
 if (( SLUG_ONLY )); then
   echo "slug=$SLUG"
   echo "note=$NOTE_PATH"
   echo "mode=$NOTE_MODE"
+  echo "domain=$DOMAIN"
   echo "template_vault=$TEMPLATE_VAULT"
   echo "template_skill=$SKILL_BRIEF_TEMPLATE"
   echo "caps_dir=$CAPS_DIR"
@@ -123,11 +131,6 @@ if [[ "$NOTE_MODE" == "para" || "$NOTE_MODE" == "legacy" ]]; then
     cat "$NOTE_PATH"
   fi
   echo "--- END NOTE ---"
-  # Domain pointer: one line, never the map (SessionStart budget). `domain:` is read from the frontmatter only.
-  DOMAIN="$(awk '{ sub(/\r$/, "") } NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 && /^domain:/ { sub(/^domain:[[:space:]]*/, ""); gsub(/^["\047]|["\047]?[[:space:]]*$/, ""); print; exit }' "$NOTE_PATH")"
-  if [[ -n "$DOMAIN" ]]; then
-    echo "[domain] $DOMAIN: /domain-brief <sujet>"
-  fi
 fi
 
 # ── Load .claude/memory session files (if present) ────────────────────────────

@@ -437,6 +437,14 @@ def point_note_at(vault, text):
     (vault / "projects/proj.md").write_text(f"---\nstatus: active\npath: {text}\n---\n")
 
 
+def test_lab_root_path_resolves_per_machine(tmp_path):
+    vault, lab, repo = world(tmp_path)
+    (lab / "poc").mkdir()
+    repo = repo.rename(lab / "poc" / "nested")  # no basename or slug fallback can find it
+    point_note_at(vault, '"$LAB_ROOT/poc/nested"')
+    assert [r.path for r in pd.active_repos(vault, lab, 60)[0]] == [repo]
+
+
 def test_fallback_by_basename(tmp_path):
     vault, lab, repo = world(tmp_path)
     repo.rename(lab / "other")
