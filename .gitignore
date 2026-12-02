@@ -107,3 +107,6 @@ articles/
 
 # securitypowers audit reports (attack-surface detail, never committed)
 .agents/security-reports/
+
+# Claude Code agent-team runtime state (per session, per machine)
+.claude/teams/

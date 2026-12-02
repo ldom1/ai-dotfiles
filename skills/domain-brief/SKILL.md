@@ -1,6 +1,6 @@
 ---
 name: domain-brief
-description: Brief court sur un sujet d'un domaine du vault (homelab d'abord) avant une tâche — faits sourcés, notes périmées contre git, écarts entre état observé (live) et état attendu, trous. Lecture seule. Use for "brief me on X", "que dit le vault sur X", "avant de toucher X", "domain-brief", ou quand SessionStart affiche une ligne `[domain] <d>: /domain-brief <sujet>`.
+description: Brief court sur un sujet d'un domaine du vault (homelab d'abord) avant une tâche — faits sourcés, notes périmées contre git, écarts entre état observé (live) et état attendu, trous. Lecture seule. Use for "brief me on X", "que dit le vault sur X", "avant de toucher X", "domain-brief", ou quand SessionStart affiche un bloc `--- DOMAIN MAP: <d> ---`.
 argument-hint: "<sujet> [--domain <domaine>]"
 user-invocable: true
 ---
@@ -13,13 +13,13 @@ Spec : `$BRAIN_PATH/inbox/daily/specs/homelab/2026-11-24-harness-domaine-design.
 
 ## 0. Trouver le domaine
 
-1. Domaine = `--domain <d>` s'il est donné, sinon le champ `domain:` de la note projet courante (`bash ~/ai-dotfiles/skills/brain-load/scripts/load.sh --slug-only` donne `note=`). Sans domaine : dis-le et arrête.
+1. Domaine = `--domain <d>` s'il est donné, sinon la ligne `domain=` de `bash ~/ai-dotfiles/skills/brain-load/scripts/load.sh --slug-only` (champ `domain:` de la note projet). Sans domaine : dis-le et arrête.
 2. `source ~/ai-dotfiles/config/brain.env; : "${LAB_ROOT:=$HOME/lab_perso}"` : il fixe `BRAIN_PATH` et `LAB_ROOT` (défaut si un vieux `brain.env` ne le définit pas).
-3. Lis `$BRAIN_PATH/resources/knowledge/<d>/index.md` : frontmatter `repos`, `apps`, `secrets` (le registre) et `map` (source de la `Carte`), sections `Ordre d'autorité` et `Carte`. Si `uv run ~/ai-dotfiles/scripts/domain.py check <d>` échoue, mets ses lignes `FAIL` en tête du brief.
+3. La carte est `$BRAIN_PATH/resources/knowledge/<d>/map.md`, déjà injectée au SessionStart (bloc `DOMAIN MAP`) ; relis-la si le bloc manque. Lis ensuite `index.md` : frontmatter `repos`, `apps`, `secrets` (le registre), section `Ordre d'autorité`. Si `uv run ~/ai-dotfiles/scripts/domain.py check <d>` échoue, mets ses lignes `FAIL` en tête du brief.
 
 ## 1. Choisir les notes
 
-1. Cherche le sujet (`$ARGUMENTS`) dans la `Carte`. Retiens ses 2 à 4 notes.
+1. Cherche le sujet (`$ARGUMENTS`) dans la carte (`map.md`). Retiens ses 2 à 4 notes.
 2. Si la carte ne couvre pas le sujet : `mcp__qmd__query` (ou `bash ~/ai-dotfiles/skills/brain-search/scripts/search.sh`) sur `resources/knowledge/<d>/` et les SOPs. Garde 2 à 6 notes au total.
 3. Écris les questions de la tâche, tirées du sujet et de la conversation.
 

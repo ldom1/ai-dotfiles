@@ -2,7 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+- SessionStart hook `domain-map.sh`: when the project note has `domain: <d>`, it injects `resources/knowledge/<d>/map.md` (cap `DOMAIN_MAP_MAX_BYTES`, 4,000 B, cut at a full line) and the machine's `LAB_ROOT`. Its own hook, so the 9.5 KB budget of `brain-session-start.sh` stays unchanged. Before, only a pointer line reached the model and the map stayed unread. Run `scripts/install.sh` on each machine to register it. Tests: `.claude/hooks/tests/test_domain_map_hook.py`.
+
 ### Changed
+- `scripts/domain.py map` writes `resources/knowledge/<d>/map.md` instead of a `<!-- BEGIN GENERATED -->` block inside `index.md`; `check` fails when `map.md` is missing or differs from the `map:` header. Same layout as harness-template (`map.yaml` → `map.md`).
+- `brain-load` `load.sh`: `--slug-only` prints `domain=<d>`; the `[domain] <d>: /domain-brief <sujet>` line is gone (the map block replaces it). `domain-brief` reads `map.md`.
+- Portable repo paths: one vault serves several machines (WSL, native Ubuntu), each with its own `LAB_ROOT` in `config/brain.env`. `instantiate.sh` writes a project `path:` as `$LAB_ROOT/<dir>` or `~/<dir>`. `pattern-drift.py` expands `$LAB_ROOT` in `path:`, so a nested clone (`$LAB_ROOT/poc/x`) resolves on every machine. Test: `test_lab_root_path_resolves_per_machine`.
 - `config/brain-projects.tsv`: registers `achpc-harness`, so `sync-project.sh` and `pattern-drift.py scan` reach it.
 
 ## [0.25.1] - 2026-12-01
