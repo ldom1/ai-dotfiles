@@ -404,7 +404,7 @@ REPO = Path(__file__).resolve().parents[3]
 
 def test_capture_skill_names_the_commands_and_the_two_bans():
     text = (REPO / "skills/capture/SKILL.md").read_text(encoding="utf-8")
-    section = text.split("### Ontologie", 1)[1].split("\n## ", 1)[0]
+    section = text.split("## 3a. Ontologie (MANDATORY", 1)[1].split("\n## ", 1)[0]
     assert "uv run --script ~/ai-dotfiles/scripts/ontologie.py activity" in section
     assert "uv run --script ~/ai-dotfiles/scripts/ontologie.py check" in section
     assert "Never create a note in `ontologie/`" in section and "Never write `level`" in section
