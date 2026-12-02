@@ -18,16 +18,7 @@ map:
 
 # homelab
 
-Text above the map.
-
-## Carte
-
-<!-- BEGIN GENERATED -->
-<!-- END GENERATED -->
-
-## Trous du registre
-
-Text below the map.
+Registry text.
 """
 
 
@@ -49,18 +40,21 @@ def index_text(vault: Path) -> str:
     return (vault / "resources/knowledge/homelab/index.md").read_text(encoding="utf-8")
 
 
-def test_map_writes_one_carte_line_per_topic_from_the_header(tmp_path):
+def map_text(vault: Path) -> str:
+    return (vault / "resources/knowledge/homelab/map.md").read_text(encoding="utf-8")
+
+
+def test_map_writes_one_line_per_topic_to_map_md(tmp_path):
     vault = vault_with(tmp_path)
     assert domain.write_map(vault, "homelab") == 0
-    assert "- **Host** : Disks and mounts? → [[hp-elite-server]], [[s3-backups]]\n" in index_text(vault)
+    assert "- **Host** : Disks and mounts? → [[hp-elite-server]], [[s3-backups]]\n" in map_text(vault)
+    assert "Ne pas éditer" in map_text(vault)
 
 
-def test_map_keeps_the_text_outside_the_markers(tmp_path):
+def test_map_leaves_the_index_untouched(tmp_path):
     vault = vault_with(tmp_path)
     domain.write_map(vault, "homelab")
-    text = index_text(vault)
-    assert "Text above the map." in text and "Text below the map." in text
-    assert text.count("<!-- BEGIN GENERATED -->") == 1
+    assert index_text(vault) == INDEX
 
 
 def test_check_is_ok_after_map(tmp_path, capsys):
@@ -70,10 +64,18 @@ def test_check_is_ok_after_map(tmp_path, capsys):
     assert "OK homelab: 1 topics" in capsys.readouterr().out
 
 
-def test_check_fails_when_the_carte_block_differs_from_the_map(tmp_path, capsys):
+def test_check_fails_without_map_md(tmp_path, capsys):
     vault = vault_with(tmp_path)
     assert domain.check(vault, "homelab") == 1
-    assert "carte block differs from map: run domain.py map homelab" in capsys.readouterr().out
+    assert "no map.md: run domain.py map homelab" in capsys.readouterr().out
+
+
+def test_check_fails_when_map_md_differs_from_the_header(tmp_path, capsys):
+    vault = vault_with(tmp_path)
+    domain.write_map(vault, "homelab")
+    write(tmp_path, "resources/knowledge/homelab/map.md", map_text(vault) + "- hand edit\n")
+    assert domain.check(vault, "homelab") == 1
+    assert "map.md differs from the map: header: run domain.py map homelab" in capsys.readouterr().out
 
 
 def test_check_fails_on_a_map_note_that_is_not_in_the_vault(tmp_path, capsys):
@@ -95,19 +97,6 @@ def test_check_fails_on_a_topic_without_notes(tmp_path, capsys):
     vault = vault_with(tmp_path, INDEX.replace("notes: [hp-elite-server, s3-backups]", "notes: []"))
     assert domain.check(vault, "homelab") == 1
     assert "topic 'Host': needs topic, question and at least one note" in capsys.readouterr().out
-
-
-def test_check_fails_when_the_index_has_no_markers(tmp_path, capsys):
-    vault = vault_with(tmp_path, INDEX.replace("<!-- BEGIN GENERATED -->\n<!-- END GENERATED -->\n", ""))
-    assert domain.check(vault, "homelab") == 1
-    assert "no <!-- BEGIN GENERATED --> / <!-- END GENERATED --> block" in capsys.readouterr().out
-
-
-def test_map_refuses_an_index_without_markers(tmp_path):
-    vault = vault_with(tmp_path, INDEX.replace("<!-- BEGIN GENERATED -->\n<!-- END GENERATED -->\n", ""))
-    before = index_text(vault)
-    assert domain.write_map(vault, "homelab") == 1
-    assert index_text(vault) == before
 
 
 def test_domains_lists_only_the_indexes_with_a_map(tmp_path):

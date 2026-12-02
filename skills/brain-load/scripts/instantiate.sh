@@ -60,6 +60,15 @@ if [[ -f "$OUT" ]]; then
   exit 0
 fi
 
+# The vault is shared by several machines: store the path relative to $LAB_ROOT (set per machine
+# in config/brain.env) or to ~, never a machine-specific absolute path.
+LAB_ROOT="${LAB_ROOT:-$HOME/lab_perso}"
+# shellcheck disable=SC2088  # literal ~ on purpose: the note stays portable
+case "$PROJ_PATH" in
+  "$LAB_ROOT"/*) PROJ_PATH="\$LAB_ROOT/${PROJ_PATH#"$LAB_ROOT"/}" ;;
+  "$HOME"/*) PROJ_PATH="~/${PROJ_PATH#"$HOME"/}" ;;
+esac
+
 TODAY="$(date +%Y-%m-%d)"
 CAPS_LINE='caps: ""'
 [[ -n "$CAP" ]] && CAPS_LINE="caps: \"[[$CAP]]\""

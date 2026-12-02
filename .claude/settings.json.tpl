@@ -43,6 +43,15 @@
         "hooks": [
           {
             "type": "command",
+            "command": "__HOME__/.claude/hooks/domain-map.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
             "command": "__HOME__/.local/bin/aif-agent-hook",
             "timeout": 5
           }

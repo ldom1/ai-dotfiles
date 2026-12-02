@@ -1,9 +1,9 @@
-"""load.sh prints one `[domain]` pointer line when the project note has `domain:`."""
+"""load.sh --slug-only prints `domain=<d>` from the project note frontmatter; the note output carries no domain line."""
 import subprocess
 from pathlib import Path
 
 LOAD = Path(__file__).resolve().parents[1] / "load.sh"
-POINTER = "[domain] homelab: /domain-brief <sujet>"
+POINTER = "domain=homelab"
 
 
 def run_load(tmp_path: Path, frontmatter: str, *args: str, extra: str = "") -> str:
@@ -29,21 +29,21 @@ def run_load(tmp_path: Path, frontmatter: str, *args: str, extra: str = "") -> s
 
 
 def test_pointer_printed(tmp_path):
-    assert POINTER in run_load(tmp_path, "domain: homelab\n").splitlines()
+    assert POINTER in run_load(tmp_path, "domain: homelab\n", "--slug-only").splitlines()
 
 
-def test_no_pointer_without_domain(tmp_path):
-    assert "[domain]" not in run_load(tmp_path, "")
+def test_empty_domain_without_frontmatter_key(tmp_path):
+    assert "domain=" in run_load(tmp_path, "", "--slug-only").splitlines()
 
 
-def test_pointer_with_max_bytes(tmp_path):
+def test_note_output_has_no_domain_line(tmp_path):
     out = run_load(tmp_path, "domain: homelab\n", "--max-bytes", "200")
     assert "note truncated" in out
-    assert POINTER in out.splitlines()
+    assert "[domain]" not in out and POINTER not in out.splitlines()
 
 
 def test_domain_in_body_is_ignored(tmp_path):
-    assert "[domain]" not in run_load(tmp_path, "", extra="domain: homelab\n")
+    assert "domain=" in run_load(tmp_path, "", "--slug-only", extra="domain: homelab\n").splitlines()
 
 
 def test_pointer_with_crlf_note(tmp_path):
@@ -51,7 +51,7 @@ def test_pointer_with_crlf_note(tmp_path):
     vault_note = tmp_path / "vault/projects/homelab.md"
     vault_note.write_bytes(vault_note.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     out = subprocess.run(
-        ["bash", str(LOAD)], cwd=tmp_path / "repo",
+        ["bash", str(LOAD), "--slug-only"], cwd=tmp_path / "repo",
         env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "BRAIN_ENV_FILE": str(tmp_path / "brain.env"), "BRAIN_LOAD_SKIP_MEMORY": "1"},
         capture_output=True, text=True, check=True,
     ).stdout
@@ -59,4 +59,4 @@ def test_pointer_with_crlf_note(tmp_path):
 
 
 def test_pointer_with_quoted_domain(tmp_path):
-    assert POINTER in run_load(tmp_path, 'domain: "homelab"  \n').splitlines()
+    assert POINTER in run_load(tmp_path, 'domain: "homelab"  \n', "--slug-only").splitlines()
