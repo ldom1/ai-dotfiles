@@ -26,7 +26,7 @@ The marketplace publishes these plugins (`.claude-plugin/marketplace.json`). The
 | [brain-load](https://github.com/ldom1/ai-dotfiles/wiki/Skills/Brain-Load) | Load / instantiate project notes from vault |
 | [brain-search](https://github.com/ldom1/ai-dotfiles/wiki/Skills/Brain-Search) | Semantic + keyword search over vault via qmd (`scripts/search.sh`) |
 | [brain-audit](https://github.com/ldom1/ai-dotfiles/wiki/Skills/Brain-Audit) | Four-phase vault maintenance (raw → digest) |
-| capture | End-of-session workflow: session log, project memory snapshot, cross-project pitfall rules, sync |
+| capture | End-of-session workflow: session log, project memory snapshot, mandatory ontology step, harness save (`harness-save` or repo `AGENTS.md`), cross-project pitfall rules, sync |
 | grill-me | Stress-test plans through one-question-at-a-time design interrogation |
 | veille-technique | Router over two sub-skills: `veille` (external sources vs a target project; Adopter / Adapter / Surveiller / Ignorer) and `audit` (the target's own skills, hooks and rules; Garder / Réviser / Fusionner / Retirer). `audit` on one layer can run first as the exact baseline of a `veille`. Output: a reviewed French artifact, a ledger row per component in the vault, an optional integration plan |
 | why | Before changing code: history of a range (`git log -L`, `git blame`, merged PRs via `gh`, vault notes) → `Préserver` / `Changer` / `Éviter` / `Risque`, each bullet cited by commit, PR or note (`/why <file>:<range>`). Idea from pstack `why`, MIT |

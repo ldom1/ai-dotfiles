@@ -1,6 +1,6 @@
 ---
 name: capture
-description: End-of-session workflow — write the session log, refresh the project memory, add cross-project pitfalls, sync the brain vault. Invoke when user types /capture or asks to end the session.
+description: End-of-session workflow — write the session log, refresh the project memory, run the mandatory ontology step, save the session into the harness (`/harness-save` when the workspace has one, else the repo `AGENTS.md`), add cross-project pitfalls, sync the brain vault. Invoke when user types /capture or asks to end the session.
 user-invocable: true
 ---
 
@@ -93,9 +93,9 @@ Where a fact goes, by its reach:
 
 A project note with `domain: <d>` sends every durable fact to the domain, including a fact about one repo or one app: one note per app in `resources/knowledge/<d>/apps/` (create it from an existing app note); hosts go to `hosts/`, procedures to `sops/`. Its repo memory keeps only state and decisions (`Live now`, `In flight`, `Blockers`, `DECISIONS.md`); its `Gotchas` holds one pointer line to the domain notes. Without `domain:`, project-specific traps discovered this session go to `CONTEXT.md` → `Gotchas` (one line each). Ask the user before reversing a decision, removing an architecture claim, or changing roadmap direction.
 
-### Ontologie (every capture, never skipped)
+## 3a. Ontologie (MANDATORY, every capture)
 
-Run this step at every capture, also when you think nothing applies: list the technologies and sujets the session used, compare with the `## Ontologie` line of the project note, then write the result in the `**Ontologie:**` line of the log. `check_log.py` fails when that line is missing or empty.
+This step is mandatory. Never skip it, also when you think nothing applies (only a lookup-only log, one line, has no ontology line). Run it at every capture: list the technologies and sujets the session used, compare with the `## Ontologie` line of the project note, then write the result in the `**Ontologie:**` line of the log. `check_log.py` fails when that line is missing or empty.
 
 `$BRAIN_PATH/ontologie/` holds what the owner handles on three levels: `concepts/`, `sujets/` (questions to solve) and `technologies/`. A project note links its elements in its last section `## Ontologie`, one line of `[[slug]]` links.
 
@@ -109,6 +109,34 @@ Run this step at every capture, also when you think nothing applies: list the te
 uv run --script ~/ai-dotfiles/scripts/ontologie.py activity
 uv run --script ~/ai-dotfiles/scripts/ontologie.py check
 ```
+
+## 3b. Harness (always check)
+
+A session can have up to three harnesses. Check each one in this order.
+
+**1. Workspace harness** (built from `harness-template`, for example `achpc-harness`, `coe-harness`):
+
+```bash
+bash ~/ai-dotfiles/skills/capture/scripts/find_harness.sh
+```
+
+It prints each root that holds `harness.yaml` and `.claude/skills/harness-save/SKILL.md`, at the git root of the session or in a sibling folder.
+- One root: invoke `harness-save` if it is in the skill list. Else read `<root>/.claude/skills/harness-save/SKILL.md` and follow it from `<root>`. It stages without a commit. Do not copy its content into the vault: add one `**Changes:**` bullet that names the staged files. Send its memory candidates to step 3.
+- Several roots: ask the user which one, in one question.
+- No root: go on.
+
+**2. Vault domain harness** (the project note has `domain: <d>`, for example `homelab`, `lenovo-workstation`): step 3 already wrote the durable facts to `resources/knowledge/<d>/`. If this capture created, renamed or removed a domain note, update the `map:` header of `resources/knowledge/<d>/index.md`. Then run both commands and fix each `FAIL`:
+
+```bash
+uv run --script ~/ai-dotfiles/scripts/domain.py map <d>
+uv run --script ~/ai-dotfiles/scripts/domain.py check <d>
+```
+
+**3. Repo files** (always, also with a harness above): update the files that agents read at start when this session made them stale:
+- `AGENTS.md` `## Description` and `## Key Files`: a folder, script or command added, renamed or removed.
+- The repo index or README that lists them (for example `HOMELAB.md`).
+
+Rewrite in place, keep `AGENTS.md` under 60 lines, and add a `CHANGELOG.md` line. If nothing is stale, write nothing.
 
 ## 4. Pitfalls & lessons (only if cross-project)
 
