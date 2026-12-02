@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-02
+
 ### Added
 - SessionStart hook `domain-map.sh`: when the project note has `domain: <d>`, it injects `resources/knowledge/<d>/map.md` (cap `DOMAIN_MAP_MAX_BYTES`, 4,000 B, cut at a full line) and the machine's `LAB_ROOT`. Its own hook, so the 9.5 KB budget of `brain-session-start.sh` stays unchanged. Before, only a pointer line reached the model and the map stayed unread. Run `scripts/install.sh` on each machine to register it. Tests: `.claude/hooks/tests/test_domain_map_hook.py`.
 
