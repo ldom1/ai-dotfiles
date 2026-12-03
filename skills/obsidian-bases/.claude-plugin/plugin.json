@@ -1,7 +1,7 @@
 {
   "name": "obsidian-bases",
-  "version": "1.1.0",
-  "description": "Create and edit Obsidian Bases (.base files) with views, filters, formulas and summaries. Vendored verbatim from obsidianmd/obsidian-skills 1.1.0",
+  "version": "1.2.3",
+  "description": "Create and edit Obsidian Bases (.base files) with views, filters, formulas and summaries. Vendored verbatim from obsidianmd/obsidian-skills 1.2.3",
   "author": {
     "name": "Steph Ango",
     "github": "kepano"
