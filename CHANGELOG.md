@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- `securitypowers`: the "Offensive work" line now names what stays out of scope (exploitation, EDR/AV evasion, reverse engineering, autonomous attack chains) and where it goes: a dedicated offensive framework such as ARTEX, in a disposable VM, never against production. Strix stays the one dynamic step, gated by `external_data_allowed`. From the ARTEX tech watch of 2026-12-02: its 12 skills add only offensive capabilities, no defensive gap.
+
 ## [0.26.0] - 2026-12-02
 
 ### Added

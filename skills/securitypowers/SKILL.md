@@ -98,7 +98,7 @@ The sub-skills live one level below this file, at `skills/<name>/SKILL.md` relat
 
 - **Service health** ("is the container up?", "why is nginx 502?") → `server-audit`.
 - **Quick pass on pending changes in Claude Code** → the built-in `/security-review` is fine; use this router when you need the profile, scans or a report.
-- **Offensive work** (exploitation of third-party systems, CTF, bug bounty) → out of scope here.
+- **Offensive work** → out of scope here. This router reviews, scans and hardens; it never exploits. Active exploitation (RCE, LFI→shell), EDR/AV evasion, reverse engineering of binaries, and autonomous multi-step attack chains belong to a dedicated offensive framework (e.g. ARTEX), run in a disposable VM against your own authorized targets or a deliberately-vulnerable lab, never your production. `find-security-vulnerabilities-in-code` (Strix) is the one dynamic-with-PoC step kept here, gated by `external_data_allowed`.
 - **Detection engineering** (YARA, Sigma, SOC) → not vendored.
 
 ## Growth
