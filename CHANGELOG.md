@@ -3,10 +3,10 @@
 ## [Unreleased]
 
 ### Removed
-- graphify is no longer an MCP server: the central templates drop it, and `ai-dotfiles mcp-sync` deletes the `graphify` entry from `~/.claude.json` and `~/.cursor/mcp.json`. The skill's local Step 8.5 (auto MCP wiring on every build, `--no-mcp`) and `skills/graphify/scripts/setup_agent_mcp.py` are removed. `/graphify` stays, run on demand. Run `ai-dotfiles mcp-sync` once to clean the configs.
+- graphify is removed: the `graphify` skill and plugin (`skills/graphify/`, its `.claude`/`.cursor`/`.vibe` links, the marketplace entry), the vendored-skill update check, the central MCP server, `config/graphify.env(.example)` and its `install.sh` step, `GRAPHIFY_NO_AUTO_REFRESH`, and the AGENTS.md rule on `graphify-out*`. `ai-dotfiles mcp-sync` deletes the `graphify` entry from `~/.claude.json` and `~/.cursor/mcp.json`. After pulling: run `ai-dotfiles mcp-sync`, then `/plugin uninstall graphify@ldom1-ai-dotfiles` if you installed the plugin.
 
 ### Changed
-- Vendored skills re-synced to upstream: `graphify` 0.9.91 → 0.9.125 (local `GRAPHIFY_PROJECT` fallback and `reference/` links kept by a three-way merge), `marketingskills` v2.11.37 → v2.14.30 (new `directory-submissions` references `agent-registry-files.md` and `listing-kit.md`), `obsidian-skills` 1.1.0 → 1.2.3 (Bases kanban view, WSL note), `asd-ste100` 3944283c183e → b390edb3521d (`ste-lint.py` fence and list fixes, skill version under `metadata`), `ponytail` v5.3.1 → v5.3.3 (pin only: `SKILL.md` unchanged). Plugin versions bumped: `graphify` 1.2.0, `marketingpowers` 1.2.0, `asd-ste100` 0.6.0, `obsidian-cli`/`obsidian-bases` 1.2.3.
+- Vendored skills re-synced to upstream: `marketingskills` v2.11.37 → v2.14.30 (new `directory-submissions` references `agent-registry-files.md` and `listing-kit.md`), `obsidian-skills` 1.1.0 → 1.2.3 (Bases kanban view, WSL note), `asd-ste100` 3944283c183e → b390edb3521d (`ste-lint.py` fence and list fixes, skill version under `metadata`), `ponytail` v5.3.1 → v5.3.3 (pin only: `SKILL.md` unchanged). Plugin versions bumped: `marketingpowers` 1.2.0, `asd-ste100` 0.6.0, `obsidian-cli`/`obsidian-bases` 1.2.3.
 - local-ci runner manifest follows `ubuntu24/20261122.23`: Node 22.23.5, Git 2.56.1, Git LFS 3.8.1, gh 2.105.0. Rebuild with `scripts/build-ci-runner.sh`.
 
 ## [0.26.0] - 2026-12-02

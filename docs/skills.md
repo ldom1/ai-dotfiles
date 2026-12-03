@@ -13,7 +13,6 @@ The marketplace publishes these plugins (`.claude-plugin/marketplace.json`). The
 /plugin install grill-me@ldom1-ai-dotfiles
 /plugin install veille-technique@ldom1-ai-dotfiles
 /plugin install finops-audit@ldom1-ai-dotfiles
-/plugin install graphify@ldom1-ai-dotfiles
 /plugin install git-promotion@ldom1-ai-dotfiles
 /plugin install python-tests@ldom1-ai-dotfiles
 /plugin install search-console@ldom1-ai-dotfiles
@@ -42,14 +41,11 @@ The marketplace publishes these plugins (`.claude-plugin/marketplace.json`). The
 | yt-dlp | Read a video URL (Instagram reel, YouTube, TikTok): caption and metadata first, then the file, a contact sheet of frames, the audio track and a transcript. Runs `uvx yt-dlp@latest`, `ffmpeg` and Whisper large-v3-turbo on `sherpa-onnx` (CPU, language forced). Needs `uv` and `ffmpeg`; the first transcript downloads about 1 GB of models |
 | python-tests | Test-first Python playbook: red, green, full suite, lint, then `mutate.py` checks that each new test kills a mutant |
 | [server-audit](https://github.com/ldom1/ai-dotfiles/wiki/Skills/Server-Audit) | Infra audit: parallel checks and JSON reports |
-| [graphify](https://github.com/ldom1/ai-dotfiles/wiki/Skills/Graphify) | `/graphify` — folder → knowledge graph; also [graphify.net](https://graphify.net/) |
 | [finops-audit](https://github.com/ldom1/ai-dotfiles/wiki/Skills/FinOps-Audit) | Weekly token spend review → vault |
 | search-console | Read-only Google Search Console: queries, pages, CTR, position (TSV), URL inspection, sitemaps. Stdlib script `scripts/gsc.py`, your own OAuth client in `~/.config/gsc/` |
 | marketingpowers | `/marketingpowers` — router over six marketing sub-skills; enforces `product-marketing` first and the order the rest run in |
 | securitypowers | `/securitypowers` — router over security sub-skills; enforces the project security profile first, keeps scans inside authorized targets, ends every run with a French teaching report |
 | orca-cli / orca-computer-use / orchestration | Stubs that load the version-matched guide from the local Orca CLI (`orca skills get <name>`): worktrees and terminals, GUI control of a visible window, Orca worker agents. Need the [Orca](https://github.com/stablyai/orca) app installed |
-
-`graphify` is vendored from [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) (the `SKILL.md` + `reference/` files, adapted with one local addition: the `GRAPHIFY_PROJECT` local-clone fallback; it registers no MCP server, run it on demand). The synced upstream release is tracked in `skills/graphify/.graphify_version` — re-diff against that tag before syncing again to isolate local customizations from upstream changes.
 
 `marketingpowers` is a **router plugin**: `skills/marketingpowers/SKILL.md` decides which marketing sub-skill to run and in what order, and `references/campaign-sequence.md` holds the ordered full-campaign playbook. Both are local, not upstream.
 
@@ -88,7 +84,7 @@ Pins: `skills/securitypowers/.trailofbits_version` and `.owasp_version` (commit 
 
 **Pitfall archive.** Step 1d of `promote` lists the `pitfalls.md` rules with no hit in 90 days (`count-pitfall-hits.py BRAIN_PATH --unused --days 90`). A rule younger than the window is tagged `too new` and skipped. You answer `archive` or `keep` for each rule. An archived rule moves to `resources/operational/ai-agents/pitfalls-archive.md`, which is never injected but stays searchable (`brain-search`, `grep`). Its id goes to `## Retired ids` as `^<id>→archive`, so it is never reused. A session that uses an archived rule cites it as `[[pitfalls-archive#^<id>]]`, and the next `/brain-audit` proposes to restore it.
 
-`ponytail` is vendored from [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (`skills/ponytail/SKILL.md` only — on-demand skill, not the upstream alwaysApply Cursor rule). Pin: `skills/ponytail/.ponytail_version`. Re-sync: diff against the pinned tag, apply upstream, bump the pin (same pattern as graphify; no local patches today). The upstream `ponytail-review` / `-audit` / `-debt` / `-gain` / `-help` sub-skills are not vendored.
+`ponytail` is vendored from [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (`skills/ponytail/SKILL.md` only — on-demand skill, not the upstream alwaysApply Cursor rule). Pin: `skills/ponytail/.ponytail_version`. Re-sync: diff against the pinned tag, apply upstream, bump the pin (no local patches today). The upstream `ponytail-review` / `-audit` / `-debt` / `-gain` / `-help` sub-skills are not vendored.
 
 `asd-ste100` is vendored from [danyuchn/asd-ste100-skill](https://github.com/danyuchn/asd-ste100-skill) (MIT): `SKILL.md`, `references/`, `examples/`, `scripts/ste-lint.py`, `LICENSE`. It ships no copy of ASD's dictionary (not redistributable). Upstream has no releases, so the pin `skills/asd-ste100/.ste100_version` is a commit SHA and `config/vendored-skills.json` tracks `"branch": "master"`: the update check compares the pin to the branch head. The always-on part of the docs style is the `## Docs style (ASD-STE100 inspired)` block in `AGENTS.md`; this skill is the on-demand rewrite pass.
 
