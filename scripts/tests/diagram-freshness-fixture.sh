@@ -25,8 +25,11 @@ anchor=$(git rev-parse --short=12 HEAD)
 {
   printf -- '---\ntype: architecture\nupdated: 2026-12-03\nlast_verified: 2026-12-03\n'
   printf 'source_repos: [fixture]\nkey_files:\n  fixture: [app/, compose.yaml]\n'
-  printf 'commits:\n  fixture: "%s"\n---\n\n# Architecture\n' "$anchor"
-  if [ "$scenario" != S6 ]; then
+  if [ "$scenario" = S6 ]; then
+    # the state init and `ai-dotfiles upgrade` leave: empty heading, no anchor
+    printf 'commits: {}\n---\n\n# Architecture\n\n## Diagram\n<!-- added by ai-dotfiles upgrade -->\n'
+  else
+    printf 'commits:\n  fixture: "%s"\n---\n\n# Architecture\n' "$anchor"
     printf '\n## Diagram\n```mermaid\nflowchart LR\n  user([User]) --> app[app/main.py]\n```\n'
   fi
 } > .claude/memory/ARCHITECTURE.md

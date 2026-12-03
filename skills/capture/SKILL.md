@@ -84,12 +84,14 @@ Files: `<repo>/.claude/memory/` (fallback `$BRAIN_PATH/projects/<slug>/`). Base 
 
 ### Diagram freshness
 
-For an `ARCHITECTURE.md` with a `## Diagram` section, run these checks for each slug in `source_repos`, in that repo:
+First, S6: the file has no `## Diagram` section, or no ```mermaid block under it (the state `init` and `ai-dotfiles upgrade` leave). Then skip the checks below and go to row S6.
+
+Otherwise run these checks for each slug in `source_repos`, in that repo:
 
 1. Anchor: `commits[<slug>]` exists and resolves: `git cat-file -e <sha>^{commit}`. Otherwise report `inconnue (ancre)` and stop.
 2. Git hint: `git log --oneline <sha>..HEAD -- <key_files>`. Use the local `HEAD`, never the remote branch: `/capture` runs on local work, sometimes unpushed. A failure reports `inconnue (git log)` and stops.
 3. Uncommitted changes: `git status --porcelain -- <key_files>`.
-4. Session diff: the files this session changed, also outside `key_files`.
+4. Structural changes: the files this session changed, plus `git diff --name-only <sha>..HEAD` and `git status --porcelain --untracked-files=all` (no pathspec), also outside `key_files`. This catches a folder an earlier session added without `/capture`.
 5. Re-read: read the diagram against the commits of 2, the changes of 3 and the files of 4. Rewrite it as soon as it is no longer faithful, even without an obvious new component (a moved boundary, a reversed flow).
 6. A structural file found in 4 and absent from `key_files` is added to `key_files`.
 
@@ -102,7 +104,7 @@ The result of 2 and 3 is a hint (`à jour`, `périmée (n commits)`), not a proo
 | S3 | stale | still faithful | Update `commits` and `last_verified` only. Report `diagramme : ancre déplacée`. |
 | S4 | up to date | no longer faithful (file outside `key_files`) | Rewrite and add the file to `key_files`. Report `diagramme : réécrit, key_files complété`. |
 | S5 | unknown | — | Change nothing. Report `diagramme : inconnue (<raison>)`. |
-| S6 | no `## Diagram` | — | Offer to create one; never impose it. Report `diagramme : absent (proposer d'en créer un)`. |
+| S6 | no `## Diagram`, or no ```mermaid block under it | — | Offer to create one; never impose it. Report `diagramme : absent (proposer d'en créer un)`. |
 
 Uncommitted change (S2 through check 3): rewrite the diagram, but move `commits` only once a commit exists. Until then keep the old anchor and report `diagramme : réécrit, ancre à poser après commit`. Put the report line in the session log and in the final message. Any rewrite of the file also sets `updated` to today; `last_verified` changes only when the diagram was checked.
 

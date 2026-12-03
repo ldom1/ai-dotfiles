@@ -72,28 +72,52 @@ def test_capture_has_the_six_scenario_freshness_contract():
     assert "hint" in text and "not a proof" in text
 
 
+def _freshness_section() -> str:
+    text = (ROOT / "skills/capture/SKILL.md").read_text()
+    return text.split("### Diagram freshness", 1)[1].split("\n## ", 1)[0]
+
+
+def test_capture_checks_for_an_empty_diagram_before_the_anchor():
+    section = _freshness_section()
+    assert "no ```mermaid block" in section
+    assert section.index("no ```mermaid block") < section.index("1. Anchor")
+
+
+def test_capture_structure_check_covers_commits_since_the_anchor():
+    section = _freshness_section()
+    assert "git diff --name-only <sha>..HEAD" in section
+    assert "git status --porcelain --untracked-files=all" in section
+
+
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
 
 
-def anchor_of(repo: Path) -> str:
+def anchor_of(repo: Path) -> str | None:
     head = _frontmatter((repo / ".claude/memory/ARCHITECTURE.md").read_text())
-    return re.search(r'^\s+fixture: "([0-9a-f]+)"', head, re.M).group(1)
+    found = re.search(r'^\s+fixture: "([0-9a-f]+)"', head, re.M)
+    return found.group(1) if found else None
 
 
-@pytest.mark.parametrize("scenario,commits_on_keys,dirty_keys,anchor_ok,has_diagram,token", [
+@pytest.mark.parametrize("scenario,commits_on_keys,dirty_keys,anchor_ok,has_mermaid,token", [
     ("S1", 0, False, True, True, "diagramme : à jour"),
     ("S2", 1, False, True, True, "diagramme : réécrit"),
     ("S2-local", 0, True, True, True, "diagramme : réécrit, ancre à poser après commit"),
     ("S3", 1, False, True, True, "diagramme : ancre déplacée"),
     ("S4", 0, False, True, True, "diagramme : réécrit, key_files complété"),
     ("S5", 0, False, False, True, "diagramme : inconnue (ancre)"),
-    ("S6", 0, False, True, False, "diagramme : absent (proposer d'en créer un)")])
-def test_fixture_builds_the_scenario(tmp_path, scenario, commits_on_keys, dirty_keys, anchor_ok, has_diagram, token):
+    ("S6", 0, False, None, False, "diagramme : absent (proposer d'en créer un)")])
+def test_fixture_builds_the_scenario(tmp_path, scenario, commits_on_keys, dirty_keys, anchor_ok, has_mermaid, token):
     repo = tmp_path / "r"
     out = subprocess.run(["bash", str(FIXTURE), str(repo), scenario], capture_output=True, text=True, check=True)
     assert out.stdout.strip().splitlines()[-1] == token
+    text = (repo / ".claude/memory/ARCHITECTURE.md").read_text()
+    assert "\n## Diagram\n" in text  # S6 is the state init/upgrade leave: heading present, no block
+    assert ("```mermaid" in text) == has_mermaid
     sha = anchor_of(repo)
+    if anchor_ok is None:
+        assert sha is None and "commits: {}" in _frontmatter(text)
+        return
     assert len(sha) == 12
     ok = git(repo, "cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
     assert ok == anchor_ok
@@ -101,7 +125,6 @@ def test_fixture_builds_the_scenario(tmp_path, scenario, commits_on_keys, dirty_
         log = git(repo, "log", "--oneline", f"{sha}..HEAD", "--", "app/", "compose.yaml").stdout.splitlines()
         assert len(log) == commits_on_keys
     assert bool(git(repo, "status", "--porcelain", "--", "app/", "compose.yaml").stdout) == dirty_keys
-    assert ("## Diagram" in (repo / ".claude/memory/ARCHITECTURE.md").read_text()) == has_diagram
 
 
 def test_fixture_s4_adds_a_folder_outside_key_files(tmp_path):
