@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- `brain-init-project` step 3b (plugin 1.1.0): for a project with `pyproject.toml` and no `.claude/stop-check`, `scripts/stop_check_command.py` builds the Stop check command, and the skill writes it on the user's yes. The command runs `ruff check --extend-select C901` (complexity, off by default in Ruff) on the `.py` files changed since `HEAD` and the untracked ones, so untouched legacy code never blocks. It uses `uv run` when Ruff is declared, else `uvx`, and appends `uv run pytest -x -q` only when pytest is declared and `tests/` exists. The user approves it with `! stop-check-trust`. Before, 0 of the 10 registered repos present locally had a stop-check (2026-12-03), so the Stop hook checked nothing in Python repos. Tests: `skills/brain-init-project/scripts/tests/test_stop_check_command.py`.
+
 ## [0.26.0] - 2026-12-02
 
 ### Added
