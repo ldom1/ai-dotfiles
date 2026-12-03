@@ -48,3 +48,11 @@ def test_upgrade_is_idempotent_on_backfilled_architecture(tmp_path):
     out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout.strip()
     assert out == "unchanged"
     assert old.read_text() == once
+
+
+def test_brain_init_project_asks_for_the_diagram():
+    text = (ROOT / "skills/brain-init-project/SKILL.md").read_text()
+    assert "Mermaid flowchart" in text
+    assert "git rev-parse --short=12 HEAD" in text
+    for key in ("source_repos", "key_files", "commits", "last_verified"):
+        assert key in text
