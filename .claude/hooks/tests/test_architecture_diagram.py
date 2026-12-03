@@ -56,3 +56,13 @@ def test_brain_init_project_asks_for_the_diagram():
     assert "git rev-parse --short=12 HEAD" in text
     for key in ("source_repos", "key_files", "commits", "last_verified"):
         assert key in text
+
+
+def test_capture_has_the_six_scenario_freshness_contract():
+    text = (ROOT / "skills/capture/SKILL.md").read_text()
+    for token in ("git cat-file -e", "..HEAD -- <key_files>", "git status --porcelain -- <key_files>",
+                  "S1", "S2", "S3", "S4", "S5", "S6", "ancre déplacée", "key_files complété",
+                  "ancre à poser après commit"):
+        assert token in text
+    assert "origin/<branch>" not in text.split("Diagram freshness", 1)[1].split("\n## ", 1)[0]
+    assert "hint" in text and "not a proof" in text
