@@ -102,7 +102,7 @@ The result of 2 and 3 is a hint (`à jour`, `périmée (n commits)`), not a proo
 | S3 | stale | still faithful | Update `commits` and `last_verified` only. Report `diagramme : ancre déplacée`. |
 | S4 | up to date | no longer faithful (file outside `key_files`) | Rewrite and add the file to `key_files`. Report `diagramme : réécrit, key_files complété`. |
 | S5 | unknown | — | Change nothing. Report `diagramme : inconnue (<raison>)`. |
-| S6 | no `## Diagram` | — | Offer to create one; never impose it. |
+| S6 | no `## Diagram` | — | Offer to create one; never impose it. Report `diagramme : absent (proposer d'en créer un)`. |
 
 Uncommitted change (S2 through check 3): rewrite the diagram, but move `commits` only once a commit exists. Until then keep the old anchor and report `diagramme : réécrit, ancre à poser après commit`. Put the report line in the session log and in the final message. Any rewrite of the file also sets `updated` to today; `last_verified` changes only when the diagram was checked.
 

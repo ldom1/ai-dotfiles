@@ -1,9 +1,13 @@
 """Dated Mermaid diagram in .claude/memory/ARCHITECTURE.md: template, upgrade backfill, skill contracts."""
+import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 TEMPLATE = ROOT / "config/memory-templates/ARCHITECTURE.md"
+FIXTURE = ROOT / "scripts/tests/diagram-freshness-fixture.sh"
 
 
 def _frontmatter(text: str) -> str:
@@ -66,3 +70,48 @@ def test_capture_has_the_six_scenario_freshness_contract():
         assert token in text
     assert "origin/<branch>" not in text.split("Diagram freshness", 1)[1].split("\n## ", 1)[0]
     assert "hint" in text and "not a proof" in text
+
+
+def git(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+
+
+def anchor_of(repo: Path) -> str:
+    head = _frontmatter((repo / ".claude/memory/ARCHITECTURE.md").read_text())
+    return re.search(r'^\s+fixture: "([0-9a-f]+)"', head, re.M).group(1)
+
+
+@pytest.mark.parametrize("scenario,commits_on_keys,dirty_keys,anchor_ok,has_diagram,token", [
+    ("S1", 0, False, True, True, "diagramme : à jour"),
+    ("S2", 1, False, True, True, "diagramme : réécrit"),
+    ("S2-local", 0, True, True, True, "diagramme : réécrit, ancre à poser après commit"),
+    ("S3", 1, False, True, True, "diagramme : ancre déplacée"),
+    ("S4", 0, False, True, True, "diagramme : réécrit, key_files complété"),
+    ("S5", 0, False, False, True, "diagramme : inconnue (ancre)"),
+    ("S6", 0, False, True, False, "diagramme : absent (proposer d'en créer un)")])
+def test_fixture_builds_the_scenario(tmp_path, scenario, commits_on_keys, dirty_keys, anchor_ok, has_diagram, token):
+    repo = tmp_path / "r"
+    out = subprocess.run(["bash", str(FIXTURE), str(repo), scenario], capture_output=True, text=True, check=True)
+    assert out.stdout.strip().splitlines()[-1] == token
+    sha = anchor_of(repo)
+    assert len(sha) == 12
+    ok = git(repo, "cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
+    assert ok == anchor_ok
+    if ok:
+        log = git(repo, "log", "--oneline", f"{sha}..HEAD", "--", "app/", "compose.yaml").stdout.splitlines()
+        assert len(log) == commits_on_keys
+    assert bool(git(repo, "status", "--porcelain", "--", "app/", "compose.yaml").stdout) == dirty_keys
+    assert ("## Diagram" in (repo / ".claude/memory/ARCHITECTURE.md").read_text()) == has_diagram
+
+
+def test_fixture_s4_adds_a_folder_outside_key_files(tmp_path):
+    repo = tmp_path / "r"
+    subprocess.run(["bash", str(FIXTURE), str(repo), "S4"], capture_output=True, check=True)
+    sha = anchor_of(repo)
+    changed = git(repo, "diff", "--name-only", f"{sha}..HEAD").stdout.split()
+    assert [f for f in changed if not f.startswith(".claude/")] == ["worker/main.py"]
+
+
+def test_fixture_rejects_unknown_scenario(tmp_path):
+    r = subprocess.run(["bash", str(FIXTURE), str(tmp_path / "r"), "S9"], capture_output=True)
+    assert r.returncode == 2
