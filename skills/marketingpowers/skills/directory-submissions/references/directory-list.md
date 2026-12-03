@@ -49,6 +49,7 @@ Domains verified live on 2026-10-02. Re-check before submitting (see the safety 
 | **Tinyshelf** | tinyshelf.co | ~73 | ~0 | Google login, reviewed listings. Not `tinyshelf.com` |
 | **Launch Llama** | tools.launchllama.co | ~73 | — | Free listing in the directory of a newsletter (claims ~55k readers) |
 | **ScrollLaunch** | scrolllaunch.com | ~71 | — | Free, dofollow only while their badge stays up; $19/$39 premium |
+| **TheSaaSDir** | thesaasdir.com | ~71 | ~6k/mo all sources, ~0.3k/mo from search | Free, dofollow only while their badge stays up; $19 featured without a badge. Submission terms and agent instructions at `/llms.txt` |
 | **Acid Tools** | acidtools.com | ~68 | ~0 | Login required; terms unverified |
 | **Better Launch** | betterlaunch.co | ~63 | ~0 | Free listing; sells $149–$199 submission packages |
 | **LaunchPanda** | launchpanda.dev | ~61 | — | Free, dofollow with their badge. **Never `launchpanda.com` (for sale)** |
@@ -58,6 +59,8 @@ Domains verified live on 2026-10-02. Re-check before submitting (see the safety 
 | **Launch Streak** | launchstreak.dev | ~51 | — | Free account, dofollow claimed. **Never `launchstreak.com` (for sale)** |
 | **ConfettiSaaS** | confettisaas.com | ~47 | — | Appears free; email approval |
 | **IndieTool** | indietool.io | ~46 | — | Submit flow unverified |
+| **DiscoverLaunches** | discoverlaunches.com | ~27 | — | Free weekly launch after upvoting 3 launches and one comment; dofollow while their badge stays up, or $9 one-time |
+| **Launchator** | launchator.com | — | — | Free listing with a dofollow link, kept as long as your homepage links back to launchator.com (a site-wide footer link works). Agents can submit through its remote MCP server (`launchator.com/api/mcp`) instead of a web form. Launched 2026-10 |
 
 ---
 
@@ -70,8 +73,8 @@ Submit during launch week and continue rolling submissions thereafter.
 | **AlternativeTo** | 79 | Nofollow | Free | Massive SEO value despite nofollow. Submit as alternative to your top 4 competitors. |
 | **SaaSHub** | 77 | Yes | Free | Ranks well for "[tool] alternatives" queries. High intent. |
 | **G2** | 92 | Yes | Free listing | 10 reviews required for Grid appearance. Paid badges start at $2,999/yr. |
-| **Capterra** | 93 | Yes | Free listing | Owned by G2 (acquired Feb 2026). Reviews drive everything. |
-| **GetApp** | 78 | Yes | Free | Auto-syncs from Capterra in some cases. Owned by G2. |
+| **Capterra** | 93 | Yes | Free listing | G2 agreed to buy it from Gartner (announced Jan 2026). Reviews drive everything. |
+| **GetApp** | 78 | Yes | Free | Auto-syncs from Capterra in some cases. Part of the same G2 deal. |
 | **SourceForge** | 92 | Yes | Free | Legacy but still high DR. Trivial to list. |
 | **Slashdot** | ~88 | Yes | Free | Legacy but high DR. Company profile submission. |
 | **Startup Stash** | ~50 | Yes | Free | Curated, organized by startup need. |
@@ -82,7 +85,7 @@ Submit during launch week and continue rolling submissions thereafter.
 | **Shipybara** | ~30 | Yes | Free | Shows which companies use your tool. |
 | **TrustRadius** | 72 | Yes | Free | Smaller but respected B2B review platform. |
 | **Crozdesk** | ~55 | Yes | Free | Feeds into Gartner ecosystem. |
-| **Software Advice** | 88 | Yes | Free | Gartner property. Auto-syncs with Capterra in some categories. |
+| **Software Advice** | 88 | Yes | Free | Part of the G2 deal for Gartner's review sites (announced Jan 2026). Auto-syncs with Capterra in some categories. |
 | **TheSaaSDirectory** | 88 | Yes | Free | SaaS-specific directory. Good categorization. |
 | **Tech.co** | 80 | Yes | Free | Startup/SaaS directory + media. |
 | **Taalk** | 80 | Yes | Free | Startup directory. |
@@ -203,6 +206,7 @@ Source: [modelcontextprotocol/registry](https://github.com/modelcontextprotocol/
 | **AllMCPs** | allmcps.com | ~36 | Low value. Not `allmcp.com` (unrelated business) |
 | **MCP Repository** | mcprepository.com | ~21 | Free form, low value |
 | **AI Indigo** | aiindigo.com | ~12 | Has an MCP section, low value |
+| **Launchator** | launchator.com/mcp-servers | — | Lists MCP servers and agent skills with install commands for each client. Same terms as its Tier 1B entry; agents can submit through its MCP server. Launched 2026-10 |
 
 ### Tier 4C — Agent directories
 
@@ -288,7 +292,7 @@ Only relevant once the product has integrations. These are the highest-DR backli
 | **HubSpot App Marketplace** | 93 | Requires HubSpot app. |
 | **Slack App Directory** | 89 | Requires Slack integration. |
 | **Airtable Marketplace** | 82 | Requires Airtable integration. |
-| **Notion Integrations Gallery** | 88 | Requires Notion integration. |
+| **Notion Marketplace** | 88 | Requires a public Notion connection with the "Any workspace" installation scope, which is set at creation and can't be changed. Submit the listing for review (includes a security review); approved listings get a page at notion.com/connections/<name>. A simple use case, like sending your app's data into a Notion database, is enough. |
 | **Make (Integromat)** | ~70 | Requires Make module. |
 | **Pipedream** | ~70 | Requires Pipedream action. |
 

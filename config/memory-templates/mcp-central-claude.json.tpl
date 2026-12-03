@@ -10,14 +10,6 @@
     "code-index": {
       "command": "uvx",
       "args": ["code-index-mcp", "--project-path", "${CLAUDE_PROJECT_DIR:-.}"]
-    },
-    "graphify": {
-      "command": "uvx",
-      "args": [
-        "--from", "graphifyy[mcp]==0.9.91",
-        "python", "-m", "graphify.serve",
-        "${CLAUDE_PROJECT_DIR:-.}/graphify-out/graph.json"
-      ]
     }
   }
 }

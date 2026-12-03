@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# mcp-sync.sh — (re)apply the centrally-managed MCP servers (qmd, code-index,
-# graphify) to the user's global Claude Code (~/.claude.json) and Cursor
-# (~/.cursor/mcp.json) configs. Safe to re-run any time.
+# mcp-sync.sh — (re)apply the centrally-managed MCP servers (qmd, code-index)
+# to the user's global Claude Code (~/.claude.json) and Cursor
+# (~/.cursor/mcp.json) configs, and remove retired ones. Safe to re-run any time.
 # Usage: mcp-sync.sh
 set -euo pipefail
 
