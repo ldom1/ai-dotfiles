@@ -62,7 +62,7 @@ graphify export graphml
 
 ### Step 7d - MCP server (only if --mcp flag)
 
-Note: agent MCP access (Cursor / Claude Code) is already wired automatically by default — see "Step 8.5" in `SKILL.md`. This foreground server is only for manual debugging or a non-agent MCP client (e.g. Claude Desktop).
+Note: ai-dotfiles does not register graphify as an agent MCP server. This foreground server is only for manual debugging or a non-agent MCP client (e.g. Claude Desktop).
 
 ```bash
 $(cat graphify-out/.graphify_python) -m graphify.serve graphify-out/graph.json

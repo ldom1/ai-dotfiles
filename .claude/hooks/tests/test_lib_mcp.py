@@ -1,4 +1,4 @@
-"""qmd index wiring: brain.env exports INDEX_PATH, lib-mcp defaults to brain.db, search.sh honours BRAIN_ENV_FILE."""
+"""qmd index wiring: brain.env exports INDEX_PATH, lib-mcp defaults to brain.db and drops retired servers, search.sh honours BRAIN_ENV_FILE."""
 import json
 import os
 import shutil
@@ -42,6 +42,28 @@ def test_lib_mcp_default_is_brain_db(tmp_path):
     assert "vault-qmd/brain.db" in claude
     assert "index.sqlite" not in claude
     assert "unconfirmed" not in r.stdout
+
+
+def test_lib_mcp_drops_retired_graphify(tmp_path):
+    dot = tmp_path / "dot"
+    (dot / "scripts").mkdir(parents=True)
+    shutil.copy(ROOT / "scripts/lib-mcp.sh", dot / "scripts/lib-mcp.sh")
+    shutil.copytree(ROOT / "config/memory-templates", dot / "config/memory-templates")
+    home = tmp_path / "home"
+    (home / ".cursor").mkdir(parents=True)
+    old = {"mcpServers": {"graphify": {"command": "uvx"}, "mine": {"command": "x"}}}
+    for target in (home / ".claude.json", home / ".cursor/mcp.json"):
+        target.write_text(json.dumps(old))
+    r = subprocess.run(
+        ["bash", "-c", f'source "{dot}/scripts/lib-mcp.sh"; setup_central_mcp'],
+        env=_clean_env(HOME=str(home)), capture_output=True, text=True,
+    )
+    assert r.returncode == 0, r.stderr
+    for target in (home / ".claude.json", home / ".cursor/mcp.json"):
+        servers = json.loads(target.read_text())["mcpServers"]
+        assert "graphify" not in servers
+        assert servers["mine"] == {"command": "x"}
+        assert "qmd" in servers
 
 
 def test_search_sh_honours_brain_env_file(tmp_path):

@@ -49,7 +49,7 @@ The marketplace publishes these plugins (`.claude-plugin/marketplace.json`). The
 | securitypowers | `/securitypowers` — router over security sub-skills; enforces the project security profile first, keeps scans inside authorized targets, ends every run with a French teaching report |
 | orca-cli / orca-computer-use / orchestration | Stubs that load the version-matched guide from the local Orca CLI (`orca skills get <name>`): worktrees and terminals, GUI control of a visible window, Orca worker agents. Need the [Orca](https://github.com/stablyai/orca) app installed |
 
-`graphify` is vendored from [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) (the `SKILL.md` + `reference/` files, adapted with two local additions: the `GRAPHIFY_PROJECT` local-clone fallback and default-on agent-MCP auto-wiring via `scripts/setup_agent_mcp.py`). The synced upstream release is tracked in `skills/graphify/.graphify_version` — re-diff against that tag before syncing again to isolate local customizations from upstream changes.
+`graphify` is vendored from [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) (the `SKILL.md` + `reference/` files, adapted with one local addition: the `GRAPHIFY_PROJECT` local-clone fallback; it registers no MCP server, run it on demand). The synced upstream release is tracked in `skills/graphify/.graphify_version` — re-diff against that tag before syncing again to isolate local customizations from upstream changes.
 
 `marketingpowers` is a **router plugin**: `skills/marketingpowers/SKILL.md` decides which marketing sub-skill to run and in what order, and `references/campaign-sequence.md` holds the ordered full-campaign playbook. Both are local, not upstream.
 
