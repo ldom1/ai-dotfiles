@@ -80,7 +80,7 @@ per project; there's no Cursor entry for `code-index-mcp` at all.
 |------|---------|----------------|
 | `OBJECTIVES.md` | Goals, scope, non-goals | Written once, refined rarely |
 | `DESIGN.md` *(on demand)* | Original application intent, UX, and durable product workflows | When product/design intent changes |
-| `ARCHITECTURE.md` | Stack decisions, key modules | When architecture changes |
+| `ARCHITECTURE.md` | Stack decisions, key modules; `## Diagram`: one dated Mermaid flowchart (`last_verified`, `key_files`, `commits` anchor) | When architecture changes; `/capture` checks the diagram |
 | `DECISIONS.md` | Append-only ADR log | After every significant decision |
 | `CONTEXT.md` | Current state: done / in-progress / open questions | At session end |
 | `ROADMAP.md` | Feature backlog and priorities | When priorities shift |

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+- Dated architecture diagram: the `ARCHITECTURE.md` memory template has a `## Diagram` section (one Mermaid flowchart per view, portable syntax only, ≤ 15 nodes as a guideline) and four frontmatter keys: `last_verified`, `source_repos`, `key_files`, `commits` (12-char sha from `git rev-parse --short=12`, quoted). `brain-init-project` writes the first diagram and anchors it on `HEAD`. Tests: `.claude/hooks/tests/test_architecture_diagram.py`.
+- `capture` step 3, "Diagram freshness": resolves the anchor (`git cat-file -e`), reads `git log <sha>..HEAD -- <key_files>` and `git status --porcelain` as a hint, then re-reads the diagram against the session diff. Six scenarios (S1-S6), each with one report line (`diagramme : à jour`, `réécrit`, `ancre déplacée`, `réécrit, key_files complété`, `inconnue (<raison>)`, `absent`). It never reports `à jour` without a resolved anchor.
+- `scripts/tests/diagram-freshness-fixture.sh <dir> <S1|S2|S2-local|S3|S4|S5|S6>`: builds a git repo for one scenario and prints the report line `/capture` should give, to replay the contract by hand.
+- `AGENTS.md` (Development): read `ARCHITECTURE.md` `## Diagram` before inferring the architecture from the file tree.
+
+### Changed
+- `scripts/merge-memory-md.py` (`ai-dotfiles upgrade`): also appends the top-level frontmatter keys of the template that an existing memory file lacks. Existing lines stay unchanged. Before, only missing `## ` sections were added, so old `ARCHITECTURE.md` files never got the diagram keys.
+
 ## [0.26.0] - 2026-12-02
 
 ### Added

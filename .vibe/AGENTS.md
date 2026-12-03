@@ -55,6 +55,7 @@ Rules for every code change, and for a session that creates a project, a compone
 - Skill placement: a skill used across projects or in claude.ai lives in `~/ai-dotfiles/skills/`, or in `~/ai-dotfiles/private/skills/` (repo `ai-dotfiles-private`) when it names people, accounts or private IDs. A skill used by one project stays in that project's repo.
 - Use the `ponytail` skill on coding tasks. Ponytail's dependency step (4) is overridden: apply the established-package rule.
 - Don't read files unrelated to the task.
+- For architecture, read `.claude/memory/ARCHITECTURE.md` `## Diagram` before inferring from the file tree.
 - When behavior, setup, commands or visible output change, update `CHANGELOG.md` in the same change (small infra/skill changes included). Update `README.md` when user-facing usage or structure changed.
 - If the repo root has `graphify-out*` (`graphify-out.md`/`.json`, `graphify-out/graph.json`), read it for architecture before inferring from the file tree. Never modify it: Graphify regenerates it.
 - For a Python bug fix or new Python behaviour, run `/python-tests` explicitly: its auto-trigger missed 1 run in 4.
