@@ -8,6 +8,8 @@
 - `scripts/tests/diagram-freshness-fixture.sh <dir> <S1|S2|S2-local|S3|S4|S5|S6>`: builds a git repo for one scenario and prints the report line `/capture` should give, to replay the contract by hand.
 - `AGENTS.md` (Development): read `ARCHITECTURE.md` `## Diagram` before inferring the architecture from the file tree.
 
+- `AGENTS.md` § Vanilla harness: keep the Claude setup as close to vanilla as possible; custom harness work only for vault↔Claude interaction and project documentation; no complex dependency (graphify as the example). Cursor and Vibe copies regenerated.
+
 ### Changed
 - `scripts/merge-memory-md.py` (`ai-dotfiles upgrade`): also appends the top-level frontmatter keys of the template that an existing memory file lacks. Existing lines stay unchanged. Before, only missing `## ` sections were added, so old `ARCHITECTURE.md` files never got the diagram keys.
 
