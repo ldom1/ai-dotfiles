@@ -1,7 +1,9 @@
 ---
 type: architecture
 updated:          # last rewrite of this file (any section)
-last_verified:    # last check of the diagram against the code
+last_verified:    # last check of the views against the code
+views:            # folder of the views: architecture, or vault:resources/knowledge/<domain>/architecture
+refresh:          # command run from the repo root, or vault:<path>.md runbook Claude follows; empty for hand-written views
 source_repos: []  # vault slugs (config/brain-projects.tsv); a cross-repo view lists its peers too
 key_files: {}     # per slug: files or folders/ that define the diagram, e.g. {my-repo: [compose.yaml, app/]}
 commits: {}       # per slug: 12-char sha from `git rev-parse --short=12 HEAD`, quoted, e.g. {my-repo: "12070d2a4f1e"}
@@ -27,6 +29,13 @@ commits: {}       # per slug: 12-char sha from `git rev-parse --short=12 HEAD`, 
 <!-- What must stay true (contracts, ordering, security boundaries) -->
 
 ## Diagram
-<!-- One Mermaid flowchart per view. Portable syntax only: flowchart, subgraph, [], ([]), [()], |label|.
-     No @{ shape }, icons, architecture-beta or C4. Aim for ≤ 15 nodes; split into views beyond.
-     The block does not count toward the ~300-word budget. -->
+<!-- The views are Mermaid files in `views:`: the source Claude reads. The SVGs drawn from them are the docs.
+     <view>.mmd: portable syntax only: flowchart, subgraph, [], ([]), [()], |label|, classDef focus on 1-2 nodes.
+     No @{ shape }, icons, architecture-beta, C4 or versions (versions go to tables).
+     overview.mmd: ≤ 9 nodes. A detail view: ≤ 24 nodes, a hard limit per file; beyond, split it by subgraph into two files, no node lost.
+     <view>.svg: drawn by diagram-design in /capture; never edit it by hand.
+     List one line per view, then embed the overview SVG. In the vault, the SVG is <slug>-<view>.svg, embedded as ![[<slug>-overview.svg]].
+     This section does not count toward the ~300-word budget. -->
+- [overview](../../architecture/overview.mmd): <what the view shows>
+
+![overview](../../architecture/overview.svg)

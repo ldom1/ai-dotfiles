@@ -24,7 +24,7 @@ For each file: summarise what you already know, then ask only for the gaps. One 
 |---|---|---|
 | `OBJECTIVES.md` | one-sentence goal, measurable success, explicit non-goals | — |
 | `DESIGN.md` | original product intent, primary user, core workflows, durable constraints | pure library/infra |
-| `ARCHITECTURE.md` | stack, top-level components and their job, data flow, invariants; the main flow as one Mermaid flowchart, and the 2-6 files or folders that define it (entry point, config, compose/deploy file) | — |
+| `ARCHITECTURE.md` | stack, top-level components and their job, data flow, invariants; the overview as one Mermaid flowchart of ≤ 9 nodes, and the 2-6 files or folders that define it (entry point, config, compose/deploy file); a command or runbook that regenerates the views, if any | — |
 | `DECISIONS.md` | decisions already made and why | nothing decided yet |
 | `CONTEXT.md` | what is live, in flight, blocked; open questions | — |
 | `ROADMAP.md` | planned work in priority order | — |
@@ -37,7 +37,9 @@ Base structure: `~/ai-dotfiles/config/memory-templates/`. `init` copies every te
 - `CONTEXT.md` sections: `Live now`, `In flight`, `Blockers / open questions`, `Gotchas`, `Recent history` (≤ 5 `[[session-log]]` links).
 - `DECISIONS.md`: one line per live decision, `- **<decision>** — <why> (<date>)`; a superseded decision is replaced, not appended to.
 - `ROADMAP.md`: `Now` / `Next` / `Later` / `Open debt`.
-- `ARCHITECTURE.md` `## Diagram`: one Mermaid flowchart, written with the syntax rule in the template comment. Fill the frontmatter keys as the template shows: `source_repos` = `[<slug>]`; `key_files[<slug>]` = the 2-6 files or folders from the interview (a trailing `/` covers a folder); `commits[<slug>]` = `git rev-parse --short=12 HEAD`, quoted, set only after you check that the diagram describes that state; `last_verified` = today.
+- `ARCHITECTURE.md` views: write the overview to `architecture/overview.mmd`, with the syntax and size rules of the template's `## Diagram` comment. Set `views: architecture`, and `refresh:` only when the interview named a command or runbook. Fill `## Diagram` as the template shows (one line per view, the SVG embed). Fill the frontmatter keys as the template shows: `source_repos` = `[<slug>]`; `key_files[<slug>]` = the 2-6 files or folders from the interview (a trailing `/` covers a folder); `commits[<slug>]` = `git rev-parse --short=12 HEAD`, quoted, set only after you check that the view describes that state; `last_verified` = today.
+- Claude context: add one line `@architecture/overview.mmd` to the root `CLAUDE.md` if it is not there, so every session loads the overview. When `CLAUDE.md` is a symlink to `AGENTS.md`, write the line into `AGENTS.md`. Claude Code resolves an `@` path from the file that holds it: from `.claude/CLAUDE.md` the line is `@../architecture/overview.mmd`. Add no import when `architecture/overview.mmd` does not exist.
+- SVG: run the `capture` step `### Architecture views` (in `~/ai-dotfiles/skills/capture/SKILL.md`). It draws `architecture/overview.svg` with `diagram-design`, or reports that the plugin is absent.
 - Link between memory files with relative markdown links (`[Key Modules](ARCHITECTURE.md#key-modules)`) rather than repeating content.
 
 Ask before overwriting a file that already has real content (not just placeholders).

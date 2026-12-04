@@ -1,4 +1,4 @@
-"""Dated Mermaid diagram in .claude/memory/ARCHITECTURE.md: template, upgrade backfill, skill contracts."""
+"""Architecture views (Mermaid source, diagram-design SVG) and their dated anchor: template, upgrade, skill contracts."""
 import re
 import subprocess
 from pathlib import Path
@@ -24,6 +24,18 @@ def test_template_has_diagram_and_freshness_keys():
     assert "--short=12" in text
 
 
+def test_template_declares_views_and_refresh():
+    text = TEMPLATE.read_text()
+    head = _frontmatter(text)
+    assert "\nviews:" in head and "\nrefresh:" in head
+    diagram = text.split("\n## Diagram\n", 1)[1]
+    for token in ("overview.mmd", "≤ 9 nodes", "≤ 24", "![overview](../../architecture/overview.svg)",
+                  "<slug>-<view>.svg", "classDef focus"):
+        assert token in diagram
+    assert "Aim for ≤ 15 nodes" not in text
+    assert "```mermaid" not in text
+
+
 def test_upgrade_backfills_diagram_into_old_architecture(tmp_path):
     old = tmp_path / "ARCHITECTURE.md"
     old.write_text("---\ntype: architecture\nupdated: 2026-01-01\n---\n\n# Architecture\n\n## Stack\n- Python\n")
@@ -35,7 +47,7 @@ def test_upgrade_backfills_diagram_into_old_architecture(tmp_path):
     assert out == "changed"
     new = old.read_text()
     head = _frontmatter(new)
-    for key in ("last_verified:", "source_repos: []", "key_files: {}", "commits: {}"):
+    for key in ("last_verified:", "views:", "refresh:", "source_repos: []", "key_files: {}", "commits: {}"):
         assert key in head
     assert "updated: 2026-01-01" in new
     assert head.count("updated:") == 1
@@ -62,6 +74,43 @@ def test_brain_init_project_asks_for_the_diagram():
         assert key in text
 
 
+def test_brain_init_project_adds_overview_import():
+    text = (ROOT / "skills/brain-init-project/SKILL.md").read_text()
+    for token in ("architecture/overview.mmd", "@architecture/overview.mmd", "@../architecture/overview.mmd",
+                  "CLAUDE.md", "AGENTS.md", "symlink", "views: architecture", "### Architecture views"):
+        assert token in text
+
+
+def _views_section() -> str:
+    text = (ROOT / "skills/capture/SKILL.md").read_text()
+    return text.split("### Architecture views", 1)[1].split("### Diagram freshness", 1)[0]
+
+
+VIEW_REPORT_LINES = (
+    "relevé : <taken_at>", "relevé : commande OK", "relevé : session",
+    "source : <n> vues modifiées", "source : inchangée",
+    "doc : <n> à jour, <m> redessinées, <k> indéterminées, <o> orphelines",
+    "vues : rafraîchissement en échec (<code>)", "vues : écart possible (<fichier>)",
+    "vues : fidélité incomplète (<vue>)", "vues : <n> SVG à redessiner (plugin diagram-design absent)",
+    "vues : aucune",
+)
+
+
+def test_capture_has_architecture_views_step():
+    section = _views_section()
+    steps = ["1. **Refresh the source", "2. **Update the .mmd", "3. **Redraw stale SVGs", "4. **Report"]
+    positions = [section.index(s) for s in steps]
+    assert positions == sorted(positions)
+    for token in ("session diff", "git merge-base --is-ancestor", "git status --porcelain", "undetermined",
+                  "orphan", "fidelity ledger", "focus", "never commits", "export_svg.py --system-fonts",
+                  "/diagram-design:import-mermaid", "--size=doc-wide", "--svg-only", "<slug>-<view>.svg",
+                  "never edit an SVG by hand", "DIAGRAM_DESIGN_AUTO_REPORT", "Diagram freshness",
+                  *VIEW_REPORT_LINES):
+        assert token in section, token
+    # the freshness rule tests a dirty SVG before the commit order, so a dirty SVG is never "up to date"
+    assert section.index("undetermined") < section.index("git merge-base --is-ancestor")
+
+
 def test_capture_has_the_six_scenario_freshness_contract():
     text = (ROOT / "skills/capture/SKILL.md").read_text()
     for token in ("git cat-file -e", "..HEAD -- <key_files>", "git status --porcelain -- <key_files>",
@@ -77,10 +126,11 @@ def _freshness_section() -> str:
     return text.split("### Diagram freshness", 1)[1].split("\n## ", 1)[0]
 
 
-def test_capture_checks_for_an_empty_diagram_before_the_anchor():
+def test_capture_checks_for_missing_views_before_the_anchor():
     section = _freshness_section()
-    assert "no ```mermaid block" in section
-    assert section.index("no ```mermaid block") < section.index("1. Anchor")
+    assert "no `.mmd`" in section
+    assert section.index("no `.mmd`") < section.index("1. Anchor")
+    assert "```mermaid" not in section
 
 
 def test_capture_structure_check_covers_commits_since_the_anchor():
@@ -99,21 +149,22 @@ def anchor_of(repo: Path) -> str | None:
     return found.group(1) if found else None
 
 
-@pytest.mark.parametrize("scenario,commits_on_keys,dirty_keys,anchor_ok,has_mermaid,token", [
+@pytest.mark.parametrize("scenario,commits_on_keys,dirty_keys,anchor_ok,has_view,token", [
     ("S1", 0, False, True, True, "diagramme : à jour"),
     ("S2", 1, False, True, True, "diagramme : réécrit"),
     ("S2-local", 0, True, True, True, "diagramme : réécrit, ancre à poser après commit"),
     ("S3", 1, False, True, True, "diagramme : ancre déplacée"),
     ("S4", 0, False, True, True, "diagramme : réécrit, key_files complété"),
     ("S5", 0, False, False, True, "diagramme : inconnue (ancre)"),
-    ("S6", 0, False, None, False, "diagramme : absent (proposer d'en créer un)")])
-def test_fixture_builds_the_scenario(tmp_path, scenario, commits_on_keys, dirty_keys, anchor_ok, has_mermaid, token):
+    ("S6", 0, False, None, False, "vues : aucune")])
+def test_fixture_builds_the_scenario(tmp_path, scenario, commits_on_keys, dirty_keys, anchor_ok, has_view, token):
     repo = tmp_path / "r"
     out = subprocess.run(["bash", str(FIXTURE), str(repo), scenario], capture_output=True, text=True, check=True)
     assert out.stdout.strip().splitlines()[-1] == token
     text = (repo / ".claude/memory/ARCHITECTURE.md").read_text()
-    assert "\n## Diagram\n" in text  # S6 is the state init/upgrade leave: heading present, no block
-    assert ("```mermaid" in text) == has_mermaid
+    assert "\n## Diagram\n" in text  # S6 is the state init/upgrade leave: heading present, no view
+    assert (repo / "architecture/overview.mmd").exists() == has_view
+    assert ("\nviews: architecture\n" in _frontmatter(text)) == has_view
     sha = anchor_of(repo)
     if anchor_ok is None:
         assert sha is None and "commits: {}" in _frontmatter(text)

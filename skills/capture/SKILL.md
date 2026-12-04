@@ -80,11 +80,45 @@ Files: `<repo>/.claude/memory/` (fallback `$BRAIN_PATH/projects/<slug>/`). Base 
 | `CONTEXT.md` | Snapshot — **rewrite in place**: `Live now`, `In flight`, `Blockers / open questions`, `Gotchas`, `Recent history` (≤ 5 `[[session-log]]` links). Drop what is no longer true; never prepend dated banners. |
 | `DECISIONS.md` | One line per live decision: `- **<decision>** — <why> (<date>)`. Replace a superseded line instead of adding a contradicting one. |
 | `ROADMAP.md` | Keep every line with `<!-- pattern-drift:` (a migration task from `pattern-drift.py scan`): never remove or reword one, or the scan recreates it. Move finished items out (they belong in CHANGELOG); add new follow-ups under `Now` / `Next` / `Later` / `Open debt`. An item waiting on an event goes to `Gates`. A dropped item goes to `Rejected` with its reason. Never delete a `Rejected` line without the user. |
-| `ARCHITECTURE.md` | Only durable structure: stack, modules, data flow, invariants. Plus `## Diagram`: run Diagram freshness below. |
+| `ARCHITECTURE.md` | Only durable structure: stack, modules, data flow, invariants. Plus the views: run Architecture views below. |
+
+### Architecture views
+
+The views are the `<view>.mmd` files in the `views:` folder of `ARCHITECTURE.md` (`vault:<path>` is under `$BRAIN_PATH`): the source Claude reads. The `<view>.svg` next to each one is the doc, drawn by the `diagram-design` plugin; in the vault it is `<slug>-<view>.svg` (Obsidian resolves embeds by file name). Running `/capture` is consent for steps 1-3. This step never commits in the repo; the vault gets its usual commit in step 5.
+
+First, S6: no `views:`, or no `.mmd` in its folder. Report `vues : aucune`, offer to create `overview.mmd` (row S6 below) and skip the steps.
+
+1. **Refresh the source.**
+   - `refresh:` is a command: run it from the repo root. On a failure, report `vues : rafraîchissement en échec (<code>)` and stop this step: redraw nothing.
+   - `refresh:` is a `vault:<path>.md` runbook: follow it. It writes the snapshot (`live.yaml`, `taken_at`).
+   - No `refresh:`: read the session diff (this session's commits and `git status`). Find the structural changes: a new service, module, external dependency or flow, a removal, a rename.
+2. **Update the .mmd.**
+   - With `refresh:`: the command or the runbook rewrites the views.
+   - Without `refresh:`: run Diagram freshness below on the views. Add, remove or rename the touched nodes and edges, with the syntax and size rules of the template's `## Diagram` comment. No structural change: leave the views byte-identical.
+   - A structural change outside the `refresh:` source (a service added with no registry entry): report `vues : écart possible (<fichier>)`.
+3. **Redraw stale SVGs.** Classify each SVG with the freshness rule below, then for each stale one:
+   - Run `/diagram-design:import-mermaid <view>.mmd --size=doc-wide --detail=balanced` (`--detail=faithful` above 12 nodes), audience `engineer`, system fonts.
+   - Export the HTML with the plugin's `scripts/export_svg.py --system-fonts <html> <view>.svg` (next to its `SKILL.md`), else `/diagram-design:export-diagram <html> --svg-only`.
+   - Compare the plugin's fidelity ledger with the `.mmd`. A missing node, edge, label or `focus` accent: redraw once, then report `vues : fidélité incomplète (<vue>)`.
+   - Plugin absent (Cursor, Vibe, fresh machine): report `vues : <n> SVG à redessiner (plugin diagram-design absent)` and go on.
+   - Keep the plugin output as is: never edit an SVG by hand, never set `DIAGRAM_DESIGN_AUTO_REPORT`.
+4. **Report** one line per state, then the alerts of steps 1-3, then show the `.mmd` diff for the owner to review. Put the lines in the session log and in the final message.
+   - `relevé : <taken_at>` (runbook), `relevé : commande OK` (command) or `relevé : session` (no `refresh:`).
+   - `source : <n> vues modifiées` or `source : inchangée`.
+   - `doc : <n> à jour, <m> redessinées, <k> indéterminées, <o> orphelines`.
+
+Freshness rule of an SVG. Run git from the root of the repo that holds the views (the vault for `vault:`). The first match wins:
+- `<view>.svg` missing: stale.
+- `git status --porcelain -- <view>.mmd` not empty (modified or untracked): stale.
+- `<view>.svg` untracked or modified: undetermined; propose a redraw.
+- Both clean: `M=$(git log -1 --format=%H -- <view>.mmd)`, `S=$(git log -1 --format=%H -- <view>.svg)`. `git merge-base --is-ancestor $M $S` succeeds: up to date (same commit included); fails: stale.
+- `<view>.svg` with no `<view>.mmd`: orphan; propose its deletion.
 
 ### Diagram freshness
 
-First, S6: the file has no `## Diagram` section, or no ```mermaid block under it (the state `init` and `ai-dotfiles upgrade` leave). Then skip the checks below and go to row S6.
+The S1-S6 contract for hand-written views: "the diagram" is the set of `.mmd` views; the anchor lives in `ARCHITECTURE.md`.
+
+First, S6: `views:` is empty, or its folder has no `.mmd` (the state `init` and `ai-dotfiles upgrade` leave). Then skip the checks below and go to row S6.
 
 Otherwise run these checks for each slug in `source_repos`, in that repo:
 
@@ -104,9 +138,9 @@ The result of 2 and 3 is a hint (`à jour`, `périmée (n commits)`), not a proo
 | S3 | stale | still faithful | Update `commits` and `last_verified` only. Report `diagramme : ancre déplacée`. |
 | S4 | up to date | no longer faithful (file outside `key_files`) | Rewrite and add the file to `key_files`. Report `diagramme : réécrit, key_files complété`. |
 | S5 | unknown | — | Change nothing. Report `diagramme : inconnue (<raison>)`. |
-| S6 | no `## Diagram`, or no ```mermaid block under it | — | Offer to create one; never impose it. Report `diagramme : absent (proposer d'en créer un)`. |
+| S6 | no `views:`, or no `.mmd` in its folder | — | Offer to create `overview.mmd`; never impose it. Report `vues : aucune`. |
 
-Uncommitted change (S2 through check 3): rewrite the diagram, but move `commits` only once a commit exists. Until then keep the old anchor and report `diagramme : réécrit, ancre à poser après commit`. Put the report line in the session log and in the final message. Any rewrite of the file also sets `updated` to today; `last_verified` changes only when the diagram was checked.
+Uncommitted change (S2 through check 3): rewrite the diagram, but move `commits` only once a commit exists. Until then keep the old anchor and report `diagramme : réécrit, ancre à poser après commit`. Put the report line in the session log and in the final message. Any change to `ARCHITECTURE.md` also sets `updated` to today; `last_verified` changes only when the views were checked.
 
 Where a fact goes, by its reach:
 
