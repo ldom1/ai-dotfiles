@@ -3,11 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- `diagram-design` (third-party plugin, `cathrynlavery/diagram-design`): `.claude/settings.json.tpl` declares its marketplace under `extraKnownMarketplaces` and enables `diagram-design@diagram-design` under `enabledPlugins`, no vendored copy. `/capture` uses it to draw architecture SVGs. Run `scripts/install.sh` on each machine to apply it. Tests: `.claude/hooks/tests/test_settings_template.py`.
 - Dated architecture diagram: the `ARCHITECTURE.md` memory template has a `## Diagram` section (one Mermaid flowchart per view, portable syntax only, ≤ 15 nodes as a guideline) and four frontmatter keys: `last_verified`, `source_repos`, `key_files`, `commits` (12-char sha from `git rev-parse --short=12`, quoted). `brain-init-project` writes the first diagram and anchors it on `HEAD`. Tests: `.claude/hooks/tests/test_architecture_diagram.py`.
 - `capture` step 3, "Diagram freshness": resolves the anchor (`git cat-file -e`), reads `git log <sha>..HEAD -- <key_files>` and `git status --porcelain` as a hint, then re-reads the diagram against the session diff, the files changed since the anchor and untracked files. A missing or empty `## Diagram` (the state `init` and `upgrade` leave) goes straight to S6. Six scenarios (S1-S6), each with one report line (`diagramme : à jour`, `réécrit`, `ancre déplacée`, `réécrit, key_files complété`, `inconnue (<raison>)`, `absent`). It never reports `à jour` without a resolved anchor.
 - `scripts/tests/diagram-freshness-fixture.sh <dir> <S1|S2|S2-local|S3|S4|S5|S6>`: builds a git repo for one scenario and prints the report line `/capture` should give, to replay the contract by hand.
 - `AGENTS.md` (Development): read `ARCHITECTURE.md` `## Diagram` before inferring the architecture from the file tree.
-
 - `AGENTS.md` § Vanilla harness: keep the Claude setup as close to vanilla as possible; custom harness work only for vault↔Claude interaction and project documentation; no complex dependency (graphify as the example). Cursor and Vibe copies regenerated.
 
 ### Changed
