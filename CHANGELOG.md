@@ -9,6 +9,7 @@
 - `scripts/tests/diagram-freshness-fixture.sh <dir> <S1|S2|S2-local|S3|S4|S5|S6>`: builds a git repo for one scenario and prints the report line `/capture` should give, to replay the contract by hand.
 - `AGENTS.md` (Development): read `ARCHITECTURE.md` `## Diagram` before inferring the architecture from the file tree.
 - `AGENTS.md` § Vanilla harness: keep the Claude setup as close to vanilla as possible; custom harness work only for vault↔Claude interaction and project documentation; no complex dependency (graphify as the example). Cursor and Vibe copies regenerated.
+- `domain-map.sh` also prints the vault domain overview: after the map, `resources/knowledge/<domain>/architecture/overview.mmd` goes out whole when it is at most `ARCH_OVERVIEW_MAX_BYTES` (default 1500), else as one line `overview.mmd: <n> B, read it on demand`, never a cut Mermaid block. No file, no extra output. Tests: `.claude/hooks/tests/test_domain_map_hook.py`.
 
 ### Changed
 - `ARCHITECTURE.md` memory template: the views are Mermaid files (`architecture/<view>.mmd`, or a vault domain's `architecture/`), the source Claude reads; `## Diagram` lists them and embeds `overview.svg`. New frontmatter keys `views:` (the views folder) and `refresh:` (a command or a `vault:` runbook that regenerates them; empty for hand-written views). Size rule: `overview.mmd` ≤ 9 nodes, a detail view ≤ 24 (hard limit, split by subgraph beyond). Before, one fenced Mermaid block in `## Diagram`, ≤ 15 nodes as a guideline.
