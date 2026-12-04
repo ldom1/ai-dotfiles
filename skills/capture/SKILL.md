@@ -84,13 +84,13 @@ Files: `<repo>/.claude/memory/` (fallback `$BRAIN_PATH/projects/<slug>/`). Base 
 
 ### Architecture views
 
-The views are the `<view>.mmd` files in the `views:` folder of `ARCHITECTURE.md` (`vault:<path>` is under `$BRAIN_PATH`): the source Claude reads. The `<view>.svg` next to each one is the doc, drawn by the `diagram-design` plugin; in the vault it is `<slug>-<view>.svg` (Obsidian resolves embeds by file name). Running `/capture` is consent for steps 1-3. This step never commits in the repo; the vault gets its usual commit in step 5.
+The views are the `<view>.mmd` files in the `views:` folder of `ARCHITECTURE.md` (`vault:<path>` is under `$BRAIN_PATH`): the source Claude reads. The `<view>.svg` next to each one is the doc, drawn by the `diagram-design` plugin; in the vault it is `<slug>-<view>.svg` (Obsidian resolves embeds by file name). For a `vault:` folder, read `<view>.svg` as `<slug>-<view>.svg` everywhere in this step. Running `/capture` is consent for steps 1-3. This step never commits in the repo; the vault gets its usual commit in step 5.
 
 First, S6: no `views:`, or no `.mmd` in its folder. Report `vues : aucune`, offer to create `overview.mmd` (row S6 below) and skip the steps.
 
 1. **Refresh the source.**
-   - `refresh:` is a command: run it from the repo root. On a failure, report `vues : rafraîchissement en échec (<code>)` and stop this step: redraw nothing.
-   - `refresh:` is a `vault:<path>.md` runbook: follow it. It writes the snapshot (`live.yaml`, `taken_at`).
+   - `refresh:` is a command: run it from the repo root, then also read the session diff for structural changes. On a failure, report `vues : rafraîchissement en échec (<code>)`, skip steps 2-3 and still report (step 4).
+   - `refresh:` is a `vault:<path>.md` runbook: follow it. It writes the snapshot (`live.yaml`, `taken_at`). Then also read the session diff for structural changes.
    - No `refresh:`: read the session diff (this session's commits and `git status`). Find the structural changes: a new service, module, external dependency or flow, a removal, a rename.
 2. **Update the .mmd.**
    - With `refresh:`: the command or the runbook rewrites the views.
@@ -99,7 +99,7 @@ First, S6: no `views:`, or no `.mmd` in its folder. Report `vues : aucune`, offe
 3. **Redraw stale SVGs.** Classify each SVG with the freshness rule below, then for each stale one:
    - Run `/diagram-design:import-mermaid <view>.mmd --size=doc-wide --detail=balanced` (`--detail=faithful` above 12 nodes), audience `engineer`, system fonts.
    - Export the HTML with the plugin's `scripts/export_svg.py --system-fonts <html> <view>.svg` (next to its `SKILL.md`), else `/diagram-design:export-diagram <html> --svg-only`.
-   - Compare the plugin's fidelity ledger with the `.mmd`. A missing node, edge, label or `focus` accent: redraw once, then report `vues : fidélité incomplète (<vue>)`.
+   - Compare the plugin's fidelity ledger with the `.mmd`. A missing node, edge, label or `focus` accent: redraw once; if still incomplete after the retry, report `vues : fidélité incomplète (<vue>)`.
    - Plugin absent (Cursor, Vibe, fresh machine): report `vues : <n> SVG à redessiner (plugin diagram-design absent)` and go on.
    - Keep the plugin output as is: never edit an SVG by hand, never set `DIAGRAM_DESIGN_AUTO_REPORT`.
 4. **Report** one line per state, then the alerts of steps 1-3, then show the `.mmd` diff for the owner to review. Put the lines in the session log and in the final message.
@@ -108,11 +108,11 @@ First, S6: no `views:`, or no `.mmd` in its folder. Report `vues : aucune`, offe
    - `doc : <n> à jour, <m> redessinées, <k> indéterminées, <o> orphelines`.
 
 Freshness rule of an SVG. Run git from the root of the repo that holds the views (the vault for `vault:`). The first match wins:
+- `<view>.svg` with no `<view>.mmd` file: orphan; propose its deletion.
 - `<view>.svg` missing: stale.
 - `git status --porcelain -- <view>.mmd` not empty (modified or untracked): stale.
 - `<view>.svg` untracked or modified: undetermined; propose a redraw.
 - Both clean: `M=$(git log -1 --format=%H -- <view>.mmd)`, `S=$(git log -1 --format=%H -- <view>.svg)`. `git merge-base --is-ancestor $M $S` succeeds: up to date (same commit included); fails: stale.
-- `<view>.svg` with no `<view>.mmd`: orphan; propose its deletion.
 
 ### Diagram freshness
 

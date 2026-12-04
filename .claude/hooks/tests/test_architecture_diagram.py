@@ -109,6 +109,18 @@ def test_capture_has_architecture_views_step():
         assert token in section, token
     # the freshness rule tests a dirty SVG before the commit order, so a dirty SVG is never "up to date"
     assert section.index("undetermined") < section.index("git merge-base --is-ancestor")
+    # first match wins: an SVG with no .mmd is an orphan, never "stale" (nothing to redraw from)
+    rule = section.split("The first match wins:", 1)[1]
+    assert rule.index("orphan") < rule.index("`<view>.svg` missing: stale")
+
+
+def test_capture_views_step_covers_vault_names_refresh_diff_and_retry():
+    section = _views_section()
+    assert "For a `vault:` folder, read `<view>.svg` as `<slug>-<view>.svg` everywhere in this step." in section
+    step1 = section.split("1. **Refresh the source", 1)[1].split("2. **Update the .mmd", 1)[0]
+    assert step1.count("also read the session diff for structural changes") == 2  # command and runbook
+    assert "skip steps 2-3 and still report" in step1
+    assert "if still incomplete after the retry, report `vues : fidélité incomplète (<vue>)`" in section
 
 
 def test_capture_has_the_six_scenario_freshness_contract():
