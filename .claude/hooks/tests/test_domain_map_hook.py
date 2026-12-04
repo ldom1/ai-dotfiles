@@ -77,3 +77,8 @@ def test_large_overview_prints_pointer(tmp_path):
 
 def test_no_overview_prints_no_architecture_block(tmp_path):
     assert "DOMAIN ARCHITECTURE" not in run_hook(tmp_path, "domain: homelab\n")
+
+
+def test_overview_without_trailing_newline_keeps_end_marker_on_its_own_line(tmp_path):
+    out = run_hook(tmp_path, "domain: homelab\n", overview=OVERVIEW.rstrip("\n"))
+    assert "\n  a[host] --> b[nginx]\n--- END DOMAIN ARCHITECTURE ---\n" in out

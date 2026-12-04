@@ -44,6 +44,7 @@ if [[ -f "$OVERVIEW" ]]; then
   echo "--- DOMAIN ARCHITECTURE: $DOMAIN ($REL) ---"
   if [[ "$ARCH_MAX_BYTES" =~ ^[0-9]+$ ]] && (( SIZE <= ARCH_MAX_BYTES )); then
     cat "$OVERVIEW"
+    [[ -z "$(tail -c1 "$OVERVIEW")" ]] || echo  # no final newline: keep the end marker on its own line
   else
     echo "overview.mmd: $SIZE B, read it on demand"
   fi
