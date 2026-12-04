@@ -86,7 +86,7 @@ Files: `<repo>/.claude/memory/` (fallback `$BRAIN_PATH/projects/<slug>/`). Base 
 
 The views are the `<view>.mmd` files in the `views:` folder of `ARCHITECTURE.md` (`vault:<path>` is under `$BRAIN_PATH`): the source Claude reads. The `<view>.svg` next to each one is the doc, drawn by the `diagram-design` plugin; in the vault it is `<slug>-<view>.svg` (Obsidian resolves embeds by file name). For a `vault:` folder, read `<view>.svg` as `<slug>-<view>.svg` everywhere in this step. Running `/capture` is consent for steps 1-3. This step never commits in the repo; the vault gets its usual commit in step 5.
 
-First, S6: no `views:`, or no `.mmd` in its folder. Report `vues : aucune`, offer to create `overview.mmd` (row S6 below) and skip the steps.
+First, S6, only when `refresh:` is empty: no `views:`, or no `.mmd` in its folder. Report `vues : aucune`, offer to create `overview.mmd` (row S6 below) and skip the steps. With `refresh:` set and no `.mmd` yet, run step 1: the refresh writes the views.
 
 1. **Refresh the source.**
    - `refresh:` is a command: run it from the repo root, then also read the session diff for structural changes. On a failure, report `vues : rafraîchissement en échec (<code>)`, skip steps 2-3 and still report (step 4).
@@ -97,12 +97,14 @@ First, S6: no `views:`, or no `.mmd` in its folder. Report `vues : aucune`, offe
    - Without `refresh:`: run Diagram freshness below on the views. Add, remove or rename the touched nodes and edges, with the syntax and size rules of the template's `## Diagram` comment. No structural change: leave the views byte-identical.
    - A structural change outside the `refresh:` source (a service added with no registry entry): report `vues : écart possible (<fichier>)`.
 3. **Redraw stale SVGs.** Classify each SVG with the freshness rule below, then for each stale one:
-   - Run `/diagram-design:import-mermaid <view>.mmd --size=doc-wide --detail=balanced` (`--detail=faithful` above 12 nodes), audience `engineer`, system fonts.
+   - Run `/diagram-design:import-mermaid <view>.mmd --size=doc-wide --detail=balanced --audience=engineer` (`--detail=faithful` above 12 nodes), system fonts.
+   - Write its HTML to the session scratchpad, never next to the `.mmd` (in a `vault:` folder the vault sync would commit it). If it still wrote `<view>.html` next to the `.mmd`, delete that file after the export, and delete nothing else.
    - Export the HTML with the plugin's `scripts/export_svg.py --system-fonts <html> <view>.svg` (next to its `SKILL.md`), else `/diagram-design:export-diagram <html> --svg-only`.
    - Compare the plugin's fidelity ledger with the `.mmd`. A missing node, edge, label or `focus` accent: redraw once; if still incomplete after the retry, report `vues : fidélité incomplète (<vue>)`.
    - Plugin absent (Cursor, Vibe, fresh machine): report `vues : <n> SVG à redessiner (plugin diagram-design absent)` and go on.
    - Keep the plugin output as is: never edit an SVG by hand, never set `DIAGRAM_DESIGN_AUTO_REPORT`.
 4. **Report** one line per state, then the alerts of steps 1-3, then show the `.mmd` diff for the owner to review. Put the lines in the session log and in the final message.
+   - For hand-written views, the S1-S6 `diagramme : …` line comes first: it judges the `.mmd`, and `doc :` judges the SVG.
    - `relevé : <taken_at>` (runbook), `relevé : commande OK` (command) or `relevé : session` (no `refresh:`).
    - `source : <n> vues modifiées` or `source : inchangée`.
    - `doc : <n> à jour, <m> redessinées, <k> indéterminées, <o> orphelines`.
@@ -110,7 +112,7 @@ First, S6: no `views:`, or no `.mmd` in its folder. Report `vues : aucune`, offe
 Freshness rule of an SVG. Run git from the root of the repo that holds the views (the vault for `vault:`). The first match wins:
 - `<view>.svg` with no `<view>.mmd` file: orphan; propose its deletion.
 - `<view>.svg` missing: stale.
-- `git status --porcelain -- <view>.mmd` not empty (modified or untracked): stale.
+- `git status --porcelain -- <view>.mmd` not empty (modified or untracked): up to date if `[ <view>.svg -nt <view>.mmd ]` succeeds (the SVG exists and was redrawn after the last edit, not committed yet: `/capture` never commits); else stale.
 - `<view>.svg` untracked or modified: undetermined; propose a redraw.
 - Both clean: `M=$(git log -1 --format=%H -- <view>.mmd)`, `S=$(git log -1 --format=%H -- <view>.svg)`. `git merge-base --is-ancestor $M $S` succeeds: up to date (same commit included); fails: stale.
 
@@ -118,7 +120,7 @@ Freshness rule of an SVG. Run git from the root of the repo that holds the views
 
 The S1-S6 contract for hand-written views: "the diagram" is the set of `.mmd` views; the anchor lives in `ARCHITECTURE.md`.
 
-First, S6: `views:` is empty, or its folder has no `.mmd` (the state `init` and `ai-dotfiles upgrade` leave). Then skip the checks below and go to row S6.
+First, S6, only when `refresh:` is empty: `views:` is empty, or its folder has no `.mmd` (the state `init` and `ai-dotfiles upgrade` leave). Then skip the checks below and go to row S6. With `refresh:` set, the refresh writes the views (Architecture views, step 1).
 
 Otherwise run these checks for each slug in `source_repos`, in that repo:
 

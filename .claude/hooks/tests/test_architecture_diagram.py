@@ -112,6 +112,28 @@ def test_capture_has_architecture_views_step():
     # first match wins: an SVG with no .mmd is an orphan, never "stale" (nothing to redraw from)
     rule = section.split("The first match wins:", 1)[1]
     assert rule.index("orphan") < rule.index("`<view>.svg` missing: stale")
+    # an uncommitted .mmd whose SVG was redrawn after it is up to date: /capture never commits
+    mmd_dirty = rule.split("`git status --porcelain -- <view>.mmd` not empty", 1)[1].split("\n", 1)[0]
+    assert "[ <view>.svg -nt <view>.mmd ]" in mmd_dirty and "up to date" in mmd_dirty and "else stale" in mmd_dirty
+    assert rule.index("missing: stale") < rule.index("-nt") < rule.index("undetermined")
+
+
+def test_capture_views_step_s6_gate_waits_for_refresh():
+    section = _views_section()
+    gate = section.split("First, S6", 1)[1].split("1. **Refresh the source", 1)[0]
+    assert "only when `refresh:` is empty" in gate
+    assert "With `refresh:` set and no `.mmd` yet, run step 1" in gate
+    assert "only when `refresh:` is empty" in _freshness_section().split("1. Anchor", 1)[0]
+
+
+def test_capture_views_step_import_flags_scratchpad_and_report_order():
+    section = _views_section()
+    assert "--audience=engineer" in section
+    assert "Write its HTML to the session scratchpad, never next to the `.mmd`" in section
+    assert "delete nothing else" in section
+    step4 = section.split("4. **Report", 1)[1]
+    assert "the S1-S6 `diagramme : …` line comes first" in step4
+    assert step4.index("diagramme : …") < step4.index("relevé :")
 
 
 def test_capture_views_step_covers_vault_names_refresh_diff_and_retry():

@@ -14,7 +14,7 @@
 - Keep the Claude setup as close to vanilla as possible. Prefer what Claude and Claude Code already do natively: built-in tools, skills and features, plain files, Mermaid, `CLAUDE.md` imports. Claude must be able to use and change the setup without an explanation of custom code.
 - Models improve fast, so custom skills and tools become obsolete fast. Before you add a skill, hook, plugin, MCP server or dependency to the harness, ask: will a plain Claude session do this soon? If yes, do not add it.
 - Custom harness work is kept for two areas only: the interaction between the vault and Claude, and the technical, technological and functional documentation of the projects.
-- Never add a complex dependency to the harness. Example: graphify ran on one repo, went stale, and was removed (PR #117).
+- Never add a complex dependency to the harness. Example: graphify ran on one repo, went stale, and is being removed (PR #117).
 - Project code follows the project's needs, kept to the minimum. This section applies to the harness, not to project code.
 
 ## Builder
