@@ -288,7 +288,8 @@
     "code-simplifier@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": true,
     "impeccable@impeccable": false,
-    "taste-skill@taste-skill": false
+    "taste-skill@taste-skill": false,
+    "diagram-design@diagram-design": true
   },
   "extraKnownMarketplaces": {
     "impeccable": {
@@ -301,6 +302,12 @@
       "source": {
         "source": "github",
         "repo": "Leonxlnx/taste-skill"
+      }
+    },
+    "diagram-design": {
+      "source": {
+        "source": "github",
+        "repo": "cathrynlavery/diagram-design"
       }
     }
   }

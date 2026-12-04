@@ -4,12 +4,15 @@
 # The map is `resources/knowledge/<domain>/map.md`, written by `scripts/domain.py map <domain>`.
 # A separate hook from brain-session-start.sh: that one fills its own 9,500 B budget with the
 # note and the pitfalls, and Claude Code caps each hook's output at about 10,000 characters.
-# DOMAIN_MAP_MAX_BYTES (default 4000) cuts the map at the last full line. Fail-open: always exit 0.
+# DOMAIN_MAP_MAX_BYTES (default 4000) cuts the map at the last full line.
+# After the map, `architecture/overview.mmd` prints whole when <= ARCH_OVERVIEW_MAX_BYTES (default 1500),
+# else as a one-line pointer (never a cut Mermaid block). Fail-open: always exit 0.
 set -uo pipefail
 
 AI_DOTFILES="${AI_DOTFILES:-$HOME/ai-dotfiles}"
 LOAD="$AI_DOTFILES/skills/brain-load/scripts/load.sh"
 MAX_BYTES="${DOMAIN_MAP_MAX_BYTES:-4000}"
+ARCH_MAX_BYTES="${ARCH_OVERVIEW_MAX_BYTES:-1500}"
 
 cat >/dev/null 2>&1 || true  # hook JSON on stdin: unused
 
@@ -34,4 +37,17 @@ else
   echo "[domain-map] no map.md: run uv run ~/ai-dotfiles/scripts/domain.py map $DOMAIN"
 fi
 echo "--- END DOMAIN MAP --- /domain-brief <sujet> reads the notes of one topic"
+REL="resources/knowledge/$DOMAIN/architecture/overview.mmd"
+OVERVIEW="${BRAIN_PATH:-}/$REL"
+if [[ -f "$OVERVIEW" ]]; then
+  SIZE="$(wc -c <"$OVERVIEW")"
+  echo "--- DOMAIN ARCHITECTURE: $DOMAIN ($REL) ---"
+  if [[ "$ARCH_MAX_BYTES" =~ ^[0-9]+$ ]] && (( SIZE <= ARCH_MAX_BYTES )); then
+    cat "$OVERVIEW"
+    [[ -z "$(tail -c1 "$OVERVIEW")" ]] || echo  # no final newline: keep the end marker on its own line
+  else
+    echo "overview.mmd: $SIZE B, read it on demand"
+  fi
+  echo "--- END DOMAIN ARCHITECTURE ---"
+fi
 exit 0
