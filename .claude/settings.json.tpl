@@ -43,6 +43,15 @@
         "hooks": [
           {
             "type": "command",
+            "command": "__HOME__/.claude/hooks/domain-map.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
             "command": "__HOME__/.local/bin/aif-agent-hook",
             "timeout": 5
           }
@@ -279,7 +288,8 @@
     "code-simplifier@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": true,
     "impeccable@impeccable": false,
-    "taste-skill@taste-skill": false
+    "taste-skill@taste-skill": false,
+    "diagram-design@diagram-design": true
   },
   "extraKnownMarketplaces": {
     "impeccable": {
@@ -292,6 +302,12 @@
       "source": {
         "source": "github",
         "repo": "Leonxlnx/taste-skill"
+      }
+    },
+    "diagram-design": {
+      "source": {
+        "source": "github",
+        "repo": "cathrynlavery/diagram-design"
       }
     }
   }

@@ -5,15 +5,15 @@
 # ///
 """domain.py: keep the map of each vault domain (`resources/knowledge/<domain>/index.md`) consistent.
 
-  map [DOMAIN] [--vault VAULT]     write the `## Carte` block of the index from its `map:` header
+  map [DOMAIN] [--vault VAULT]     write `resources/knowledge/<domain>/map.md` from the `map:` header of the index
   check [DOMAIN] [--vault VAULT]   print FAIL <file>: <reason> per problem (exit 1), or OK <domain>: <n> topics (exit 0)
 
 VAULT defaults to $BRAIN_PATH. Without DOMAIN, the command runs on every domain whose index has a `map:` header.
 
 The header holds one entry per topic: `topic`, `question` and `notes` (file names, without `[[ ]]`).
-The command writes one line per topic between `<!-- BEGIN GENERATED -->` and `<!-- END GENERATED -->`,
-and keeps the text outside the markers. `check` fails on a note that has no file in the vault (`archive/` excluded)
-and on a block that differs from the header. The rest of the phase 2 (stale, setup) waits for the measurement gate
+`map` writes one line per topic to `map.md`, the small file the SessionStart hook `domain-map.sh` injects.
+`check` fails on a note that has no file in the vault (`archive/` excluded) and on a `map.md` that differs
+from the header. The rest of the phase 2 (stale, setup) waits for the measurement gate
 of the spec 2026-11-24-harness-domaine-design.
 """
 
@@ -29,8 +29,6 @@ from ruamel.yaml.error import YAMLError
 
 KNOWLEDGE = Path("resources/knowledge")
 FRONTMATTER = re.compile(r"\A---\n(.*?\n)---\n", re.DOTALL)
-BEGIN, END = "<!-- BEGIN GENERATED -->", "<!-- END GENERATED -->"
-BLOCK = re.compile(re.escape(BEGIN) + r"\n.*?" + re.escape(END), re.DOTALL)
 SKIPPED_DIRS = {".git", ".obsidian", ".trash", "archive"}
 
 
@@ -40,6 +38,10 @@ class Settings(BaseSettings):
 
 def index_path(vault: Path, name: str) -> Path:
     return vault / KNOWLEDGE / name / "index.md"
+
+
+def map_path(vault: Path, name: str) -> Path:
+    return vault / KNOWLEDGE / name / "map.md"
 
 
 def topics(text: str) -> list | None:
@@ -63,9 +65,16 @@ def valid(entry) -> bool:
     return texts and isinstance(notes, list) and bool(notes) and all(isinstance(n, str) and n for n in notes)
 
 
-def render(entries: list) -> str:
+def render(name: str, entries: list) -> str:
     lines = [f"- **{e['topic']}** : {e['question']} → {', '.join(f'[[{n}]]' for n in e['notes'])}" for e in entries]
-    return "\n".join([BEGIN, *lines, END])
+    head = [
+        f"# {name} — carte",
+        "",
+        f"Générée par `domain.py map {name}` depuis l'en-tête `map:` de `index.md`. Ne pas éditer.",
+        f"Registre, ordre d'autorité et trous : `resources/knowledge/{name}/index.md`. Brief : `/domain-brief <sujet>`.",
+        "",
+    ]
+    return "\n".join([*head, *lines]) + "\n"
 
 
 def domains(vault: Path) -> list[str]:
@@ -85,13 +94,11 @@ def write_map(vault: Path, name: str) -> int:
     if not isinstance(entries, list) or not entries or not all(valid(e) for e in entries):
         logger.error("{}: invalid map header (run check)", path)
         return 1
-    if not BLOCK.search(text):
-        logger.error("{}: no {} / {} block", path, BEGIN, END)
-        return 1
-    new = BLOCK.sub(lambda _: render(entries), text, count=1)
-    if new != text:
-        path.write_text(new, encoding="utf-8")
-        print(f"{path.relative_to(vault).as_posix()}: updated")
+    out = map_path(vault, name)
+    new = render(name, entries)
+    if not out.is_file() or out.read_text(encoding="utf-8") != new:
+        out.write_text(new, encoding="utf-8")
+        print(f"{out.relative_to(vault).as_posix()}: updated")
     return 0
 
 
@@ -110,11 +117,11 @@ def check(vault: Path, name: str) -> int:
             fails.append(f"topic {label!r}: needs topic, question and at least one note")
             continue
         fails += [f"topic {label!r}: [[{n}]] has no note in the vault" for n in entry["notes"] if n not in known]
-    block = BLOCK.search(text)
-    if not block:
-        fails.append(f"no {BEGIN} / {END} block")
-    elif entries and all(valid(e) for e in entries) and block.group(0) != render(entries):
-        fails.append(f"carte block differs from map: run domain.py map {name}")
+    out = map_path(vault, name)
+    if not out.is_file():
+        fails.append(f"no map.md: run domain.py map {name}")
+    elif entries and all(valid(e) for e in entries) and out.read_text(encoding="utf-8") != render(name, entries):
+        fails.append(f"map.md differs from the map: header: run domain.py map {name}")
     rel = path.relative_to(vault).as_posix()
     print("\n".join(f"FAIL {rel}: {reason}" for reason in fails) or f"OK {name}: {len(entries)} topics")
     return 1 if fails else 0

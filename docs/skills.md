@@ -26,7 +26,7 @@ The marketplace publishes these plugins (`.claude-plugin/marketplace.json`). The
 | [brain-load](https://github.com/ldom1/ai-dotfiles/wiki/Skills/Brain-Load) | Load / instantiate project notes from vault |
 | [brain-search](https://github.com/ldom1/ai-dotfiles/wiki/Skills/Brain-Search) | Semantic + keyword search over vault via qmd (`scripts/search.sh`) |
 | [brain-audit](https://github.com/ldom1/ai-dotfiles/wiki/Skills/Brain-Audit) | Four-phase vault maintenance (raw → digest) |
-| capture | End-of-session workflow: session log, project memory snapshot, cross-project pitfall rules, sync |
+| capture | End-of-session workflow: session log, project memory snapshot, mandatory ontology step, harness save (`harness-save` or repo `AGENTS.md`), cross-project pitfall rules, sync |
 | grill-me | Stress-test plans through one-question-at-a-time design interrogation |
 | veille-technique | Router over two sub-skills: `veille` (external sources vs a target project; Adopter / Adapter / Surveiller / Ignorer) and `audit` (the target's own skills, hooks and rules; Garder / Réviser / Fusionner / Retirer). `audit` on one layer can run first as the exact baseline of a `veille`. Output: a reviewed French artifact, a ledger row per component in the vault, an optional integration plan |
 | why | Before changing code: history of a range (`git log -L`, `git blame`, merged PRs via `gh`, vault notes) → `Préserver` / `Changer` / `Éviter` / `Risque`, each bullet cited by commit, PR or note (`/why <file>:<range>`). Idea from pstack `why`, MIT |
@@ -48,6 +48,8 @@ The marketplace publishes these plugins (`.claude-plugin/marketplace.json`). The
 | marketingpowers | `/marketingpowers` — router over six marketing sub-skills; enforces `product-marketing` first and the order the rest run in |
 | securitypowers | `/securitypowers` — router over security sub-skills; enforces the project security profile first, keeps scans inside authorized targets, ends every run with a French teaching report |
 | orca-cli / orca-computer-use / orchestration | Stubs that load the version-matched guide from the local Orca CLI (`orca skills get <name>`): worktrees and terminals, GUI control of a visible window, Orca worker agents. Need the [Orca](https://github.com/stablyai/orca) app installed |
+
+`diagram-design` is a third-party plugin, not a repo skill. `.claude/settings.json.tpl` enables it from its own marketplace (`cathrynlavery/diagram-design`) and `/capture` uses it to draw architecture SVGs.
 
 `graphify` is vendored from [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) (the `SKILL.md` + `reference/` files, adapted with two local additions: the `GRAPHIFY_PROJECT` local-clone fallback and default-on agent-MCP auto-wiring via `scripts/setup_agent_mcp.py`). The synced upstream release is tracked in `skills/graphify/.graphify_version` — re-diff against that tag before syncing again to isolate local customizations from upstream changes.
 

@@ -10,7 +10,8 @@
         "cloudreve",
         "immich",
         "paperless",
-        "voicestudio"
+        "voicestudio",
+        "security"
       ]
     },
     "nextjs": {
@@ -30,6 +31,37 @@
         "tests",
         "config",
         "vulnerability"
+      ]
+    },
+    "ansible": {
+      "detect": [
+        "ansible.cfg",
+        "site.yml",
+        "playbook.yml",
+        "roles",
+        "ansible/server-setup/ansible.cfg",
+        "ansible/server-setup/site.yml"
+      ],
+      "scopes": [
+        "core",
+        "ci",
+        "design",
+        "docs",
+        "roles",
+        "inventory",
+        "config",
+        "tests",
+        "vulnerability",
+        "base",
+        "munge",
+        "slurm",
+        "users",
+        "jupyter",
+        "ondemand",
+        "xpress",
+        "monitoring",
+        "rpm_builder",
+        "ood_passenger_app"
       ]
     },
     "python": {
@@ -57,27 +89,6 @@
         "llm",
         "notion",
         "inbox"
-      ]
-    },
-    "ansible": {
-      "detect": [
-        "ansible.cfg",
-        "site.yml",
-        "playbook.yml",
-        "roles",
-        "ansible/server-setup/ansible.cfg",
-        "ansible/server-setup/site.yml"
-      ],
-      "scopes": [
-        "core",
-        "ci",
-        "design",
-        "docs",
-        "roles",
-        "inventory",
-        "config",
-        "tests",
-        "vulnerability"
       ]
     },
     "harness": {
