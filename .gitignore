@@ -49,7 +49,7 @@
 # Vault stack rules — symlinks to this machine's vault (scripts/link-pattern-rules.sh)
 .claude/rules/*-patterns.md
 
-# Runtime reports from finops-audit / token-watch
+# Runtime reports (token-watch)
 .claude/reports/
 
 # Cursor — runtime files

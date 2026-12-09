@@ -12,7 +12,6 @@ The marketplace publishes these plugins (`.claude-plugin/marketplace.json`). The
 /plugin install brain-load@ldom1-ai-dotfiles
 /plugin install grill-me@ldom1-ai-dotfiles
 /plugin install veille-technique@ldom1-ai-dotfiles
-/plugin install finops-audit@ldom1-ai-dotfiles
 /plugin install git-promotion@ldom1-ai-dotfiles
 /plugin install python-tests@ldom1-ai-dotfiles
 /plugin install search-console@ldom1-ai-dotfiles
@@ -41,7 +40,6 @@ The marketplace publishes these plugins (`.claude-plugin/marketplace.json`). The
 | yt-dlp | Read a video URL (Instagram reel, YouTube, TikTok): caption and metadata first, then the file, a contact sheet of frames, the audio track and a transcript. Runs `uvx yt-dlp@latest`, `ffmpeg` and Whisper large-v3-turbo on `sherpa-onnx` (CPU, language forced). Needs `uv` and `ffmpeg`; the first transcript downloads about 1 GB of models |
 | python-tests | Test-first Python playbook: red, green, full suite, lint, then `mutate.py` checks that each new test kills a mutant |
 | [server-audit](https://github.com/ldom1/ai-dotfiles/wiki/Skills/Server-Audit) | Infra audit: parallel checks and JSON reports |
-| [finops-audit](https://github.com/ldom1/ai-dotfiles/wiki/Skills/FinOps-Audit) | Weekly token spend review → vault |
 | search-console | Read-only Google Search Console: queries, pages, CTR, position (TSV), URL inspection, sitemaps. Stdlib script `scripts/gsc.py`, your own OAuth client in `~/.config/gsc/` |
 | marketingpowers | `/marketingpowers` — router over six marketing sub-skills; enforces `product-marketing` first and the order the rest run in |
 | securitypowers | `/securitypowers` — router over security sub-skills; enforces the project security profile first, keeps scans inside authorized targets, ends every run with a French teaching report |
@@ -124,18 +122,16 @@ bash scripts/update-wiki.sh
 
 ## Frontend & design skills
 
-Six design/frontend skills are available by default, from two different mechanisms:
+Four design/frontend skills are available by default, from two different mechanisms:
 
 | Skill | Mechanism | Source | Role |
 |-------|-----------|--------|------|
 | `impeccable` | Plugin (`impeccable`) | [pbakaus/impeccable](https://github.com/pbakaus/impeccable), successor to Anthropic's `frontend-design` | Production-grade UI code for real apps — 59 deterministic anti-pattern detectors plus a live-browser polish/audit/critique loop (`/impeccable polish`, `/impeccable audit`, etc.), aimed squarely at generic "AI slop" output. Installs a `PostToolUse`(Edit\|Write)+`Stop` hook that scans touched UI files every session (Node ≥22 required; self-disables with a message otherwise, never blocks a turn on error). |
 | `taste-skill` | Plugin (`taste-skill`) | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill), third-party | 14 bundled skills for opinionated, committed style directions (brutalist, minimalist, soft, redesign, stitch, image-to-code, image-gen variants) — pick a direction directly instead of combinatorially picking from a lookup table. |
 | `web-artifacts-builder` | Local skill (`skills/`) | Vendored from [anthropics/skills](https://github.com/anthropics/skills) | Bundles a multi-component React + Tailwind + shadcn/ui build into a single self-contained HTML artifact. Use for interactive claude.ai artifacts. |
-| `canvas-design` | Local skill (`skills/`) | Vendored from `anthropics/skills` | Static visual art — posters, social graphics, cover images — as PDF/PNG, via a "design philosophy first" workflow. |
-| `algorithmic-art` | Local skill (`skills/`) | Vendored from `anthropics/skills` | Generative/procedural art via p5.js — flow fields, particle systems, fractals, seeded randomness. |
 | `mcp-builder` | Local skill (`skills/`) | Vendored from `anthropics/skills` | Guide for building well-designed MCP servers (Python/FastMCP or Node/TS SDK) that expose external services as tools. |
 
-**Why they're complementary, not redundant:** `taste-skill` supplies an opinionated style direction; `impeccable` and `web-artifacts-builder` turn that direction into working UI code (a real app vs. a self-contained artifact, respectively) and catch generic-looking output along the way; `canvas-design` and `algorithmic-art` cover static and generative *visual art* rather than UI — different output shape (PDF/PNG image) than the code-producing skills; `mcp-builder` is orthogonal — it's for building MCP servers, not visual output. Claude picks the matching skill from the task's output shape.
+**Why they're complementary, not redundant:** `taste-skill` supplies an opinionated style direction; `impeccable` and `web-artifacts-builder` turn that direction into working UI code (a real app vs. a self-contained artifact, respectively) and catch generic-looking output along the way; `mcp-builder` is orthogonal — it's for building MCP servers, not visual output. Claude picks the matching skill from the task's output shape.
 
 *Replaced `frontend-design` + `ui-ux-pro-max` with `impeccable` + `taste-skill` (2026-08-25): both complaints driving the swap — generic "AI slop" output and too much manual palette/font-pairing lookup — are exactly what `impeccable`'s anti-pattern detectors and `taste-skill`'s committed style directions target.*
 
@@ -144,7 +140,7 @@ Six design/frontend skills are available by default, from two different mechanis
   ```json
   { "enabledPlugins": { "impeccable@impeccable": true, "taste-skill@taste-skill": true, "vercel@claude-plugins-official": true } }
   ```
-- `web-artifacts-builder`, `canvas-design`, `algorithmic-art`, and `mcp-builder` are vendored as **local skills** under `skills/<name>/SKILL.md`, cherry-picked from Anthropic's `example-skills` plugin (which bundles 17 skills — `docx`, `pdf`, `webapp-testing`, `theme-factory`, etc. — most unwanted here). `scripts/install.sh` auto-symlinks any `skills/<name>` with a `SKILL.md` into `.claude/skills/`, `.vibe/skills/`, and `.cursor/skills/`, so no plugin/marketplace entry is needed for these four, and no unwanted skills come along for the ride. See "Skill discovery across tools" below for how that linking works.
+- `web-artifacts-builder` and `mcp-builder` are vendored as **local skills** under `skills/<name>/SKILL.md`, cherry-picked from Anthropic's `example-skills` plugin (which bundles 17 skills — `docx`, `pdf`, `webapp-testing`, `theme-factory`, etc. — most unwanted here). `scripts/install.sh` auto-symlinks any `skills/<name>` with a `SKILL.md` into `.claude/skills/`, `.vibe/skills/`, and `.cursor/skills/`, so no plugin/marketplace entry is needed for these four, and no unwanted skills come along for the ride. See "Skill discovery across tools" below for how that linking works.
 
 To pick these up on a machine that already ran `install.sh` before this change: `git pull && bash scripts/install.sh` (idempotent — resymlinks `skills/`, regenerates `settings.json` from the template). You don't have to remember this yourself — the `SessionStart` hook (`brain-session-start.sh`) compares `settings.json` against `settings.json.tpl` on every session and re-runs `install.sh` automatically if only plugins or marketplaces are behind, logging to `.claude/logs/brain-load.log`. For new permissions, `env` or hooks it only prints `[install-check] template adds: <keys>`: run `install.sh` yourself. New plugins from an auto-heal become active starting the *next* session, since Claude Code reads `settings.json` before the hook runs; local skills under `skills/` are picked up as soon as `install.sh` resymlinks them.
 
