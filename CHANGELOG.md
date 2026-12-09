@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- `brain-sync` `sync.sh` `commit_push_repo`: the guard against conflict markers was skipped on a large diff. `git diff --cached | grep -q` runs under `pipefail`: `grep -q` stops at the first match, `git diff` ends with SIGPIPE, and the pipeline fails, so the commit went through. The guard now asks git for the files (`git diff --cached --name-only -G`). It also refuses to commit when files are unmerged (`git diff --diff-filter=U`), before `git add -A` would stage them with their markers. On 2026-12-08, 4 files left `UU` by the 2026-12-04 stash pop reached the vault `main` with their markers. Tests: 2 more in `skills/brain-sync/scripts/tests/test_sync_stash_conflict.py`.
 - Prompt audit (`/claude-api prompt-audit`, target Claude Opus 5.5): `capture` step 3b caps `AGENTS.md` at 200 lines with its imports (Claude Code memory docs) instead of 60, and drops the repeated "mandatory" wording of step 3a (`check_log.py` enforces it); `finops-audit` names its script; `brain-audit` gives the full `vault-lint.sh` path; `git-commit` no longer asks before committing a corrected message format; `why` drops its 15-bullet cap; `grill-me` drops its banned-phrase list; `AGENTS.md` drops the PR #117 reference. Plugin versions bumped.
 
 ### Added

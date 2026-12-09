@@ -153,12 +153,20 @@ commit_push_repo() {
       && [[ -z "$(git -C "$path" ls-files --others --exclude-standard)" ]]; then
     _dim "$label" "no changes to commit"
   else
-    local changed
+    local changed unmerged markers
+    # Unmerged files (a failed merge or stash pop): `git add -A` would stage them with their markers.
+    unmerged="$(git -C "$path" diff --name-only --diff-filter=U)"
+    if [[ -n "$unmerged" ]]; then
+      _err "$label" "unmerged files, not committing: ${unmerged//$'\n'/ }"
+      return 1
+    fi
     changed="$(git -C "$path" status --short | wc -l | tr -d ' ')"
     git -C "$path" add -A
-    if git -C "$path" diff --cached -U0 | grep -q '^+<<<<<<< '; then
+    # No `grep -q` here: under pipefail it ends `git diff` with SIGPIPE on a large diff, and the guard is skipped.
+    markers="$(git -C "$path" diff --cached --name-only -G'^(<<<<<<<|>>>>>>>) ')"
+    if [[ -n "$markers" ]]; then
       git -C "$path" reset -q
-      _err "$label" "conflict markers in staged files, not committing: $(git -C "$path" grep -l '^<<<<<<< ' | tr '\n' ' ')"
+      _err "$label" "conflict markers in staged files, not committing: ${markers//$'\n'/ }"
       return 1
     fi
     git -C "$path" commit -m "$commit_msg" &>/dev/null
