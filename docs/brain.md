@@ -51,28 +51,26 @@ This creates `<project>/.claude/memory/` with template files, mirrors them to `$
 
 ### Centrally-managed MCP servers
 
-`qmd`, `code-index-mcp`, and `graphify` are registered once, globally, instead of
+`qmd` and `code-index-mcp` are registered once, globally, instead of
 being copy-pasted into every project:
 
-- Claude Code: `~/.claude.json` (user scope) — all three servers
+- Claude Code: `~/.claude.json` (user scope) — both servers
 - Cursor: `~/.cursor/mcp.json` (global scope) — `qmd` only (see note below)
 
 `ai-dotfiles init` / `ai-dotfiles upgrade` apply this automatically. Run
 `ai-dotfiles mcp-sync` any time to re-apply by hand — e.g. after editing
 `config/memory-templates/mcp-central-claude.json.tpl` or
 `mcp-central-cursor.json.tpl`, or as a first-time bootstrap on a new machine. Each
-sync fully replaces its own managed keys and leaves every other `mcpServers` entry
-untouched; a `.bak` copy of the target file is written before every merge.
+sync fully replaces its own managed keys, deletes retired ones (`graphify`), and leaves
+every other `mcpServers` entry untouched; a `.bak` copy of the target file is written before every merge.
 
 Project-specific servers (e.g. a project's own RapidAPI key) stay in that project's
 own `.mcp.json` / `.cursor/mcp.json` — only servers meant for every project belong in
 the central templates.
 
-`code-index-mcp` and `graphify` rely on `${CLAUDE_PROJECT_DIR}` (Claude Code's own
-per-session path variable) to resolve the active project from a global-scope entry.
-Cursor's equivalent global-scope behavior is unconfirmed, so those two stay
-per-project there instead: `graphify`'s Cursor entry is written by the graphify skill
-per project; there's no Cursor entry for `code-index-mcp` at all.
+`code-index-mcp` relies on `${CLAUDE_PROJECT_DIR}` (Claude Code's own per-session
+path variable) to resolve the active project from a global-scope entry. Cursor's
+equivalent global-scope behavior is unconfirmed, so there is no Cursor entry for it.
 
 ### Knowledge files
 
@@ -107,7 +105,7 @@ ai-dotfiles upgrade <path>           # add missing files, backfill frontmatter a
 ai-dotfiles upgrade --all            # upgrade all registered projects
 ai-dotfiles sync <path>              # manual bidirectional rsync
 ai-dotfiles sync --all               # sync all registered projects
-ai-dotfiles mcp-sync                 # (re)apply centrally-managed MCP servers (qmd, code-index, graphify)
+ai-dotfiles mcp-sync                 # (re)apply centrally-managed MCP servers (qmd, code-index)
 ```
 
 Vault link health: `bash skills/brain-audit/scripts/vault-lint.sh` (step `lint` of `/brain-audit`) lists unresolved links, orphans and missing skill paths through the read-only Obsidian CLI. It needs Obsidian open. On WSL, `install.sh` links `~/.local/bin/obsidian` to the Windows `Obsidian.com`.

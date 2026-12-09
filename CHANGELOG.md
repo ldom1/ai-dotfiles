@@ -20,6 +20,11 @@
 - `securitypowers`: the "Offensive work" line now names what stays out of scope (exploitation, EDR/AV evasion, reverse engineering, autonomous attack chains) and where it goes: a dedicated offensive framework such as ARTEX, in a disposable VM, never against production. Strix stays the one dynamic step, gated by `external_data_allowed`. From the ARTEX tech watch of 2026-12-02: its 12 skills add only offensive capabilities, no defensive gap.
 - `brain-init-project`: writes the first view `architecture/overview.mmd`, anchors it on `HEAD` (`commits`), sets `views: architecture`, adds `@architecture/overview.mmd` to the root `CLAUDE.md` (to `AGENTS.md` when `CLAUDE.md` is its symlink), then runs the `capture` step "Architecture views" to draw the SVG.
 - `scripts/merge-memory-md.py` (`ai-dotfiles upgrade`): also appends the top-level frontmatter keys of the template that an existing memory file lacks. Existing lines stay unchanged. Before, only missing `## ` sections were added, so old `ARCHITECTURE.md` files never got the diagram keys.
+- Vendored skills re-synced to upstream: `marketingskills` v2.11.37 → v2.14.30 (new `directory-submissions` references `agent-registry-files.md` and `listing-kit.md`), `obsidian-skills` 1.1.0 → 1.2.3 (Bases kanban view, WSL note), `asd-ste100` 3944283c183e → b390edb3521d (`ste-lint.py` fence and list fixes, skill version under `metadata`), `ponytail` v5.3.1 → v5.3.3 (pin only: `SKILL.md` unchanged). Plugin versions bumped: `marketingpowers` 1.2.0, `asd-ste100` 0.6.0, `obsidian-cli`/`obsidian-bases` 1.2.3.
+- local-ci runner manifest follows `ubuntu24/20261122.23`: Node 22.23.5, Git 2.56.1, Git LFS 3.8.1, gh 2.105.0. Rebuild with `scripts/build-ci-runner.sh`.
+
+### Removed
+- graphify is removed: the `graphify` skill and plugin (`skills/graphify/`, its `.claude`/`.cursor`/`.vibe` links, the marketplace entry), the vendored-skill update check, the central MCP server, `config/graphify.env(.example)` and its `install.sh` step, `GRAPHIFY_NO_AUTO_REFRESH`, and the AGENTS.md rule on `graphify-out*`. `ai-dotfiles mcp-sync` deletes the `graphify` entry from `~/.claude.json` and `~/.cursor/mcp.json`. After pulling: run `ai-dotfiles mcp-sync`, then `/plugin uninstall graphify@ldom1-ai-dotfiles` if you installed the plugin.
 
 ## [0.26.0] - 2026-12-02
 

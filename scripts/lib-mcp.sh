@@ -16,10 +16,13 @@ _find_jq() {
   return 1
 }
 
+# Servers ai-dotfiles once managed and no longer does: removed from the targets on sync.
+_RETIRED_MCP_SERVERS='["graphify"]'
+
 # Merge a template's .mcpServers block into $target, fully replacing only the keys
-# the template defines; other mcpServers entries and all other top-level keys are
-# left untouched. Backs up $target to $target.bak before writing (rolling, not
-# accumulating). Creates $target as '{}' first if it doesn't exist yet.
+# the template defines and deleting the retired ones; other mcpServers entries and
+# all other top-level keys are left untouched. Backs up $target to $target.bak
+# before writing (rolling, not accumulating). Creates $target as '{}' first if it doesn't exist yet.
 _merge_central_mcp_file() {
   local target="$1" block="$2" jq_bin="$3"
 
@@ -32,13 +35,14 @@ _merge_central_mcp_file() {
   local merged
   merged=$("$jq_bin" \
     --argjson mcp "$(echo "$block" | "$jq_bin" '.mcpServers')" \
-    '.mcpServers = ((.mcpServers // {}) + $mcp)' \
+    --argjson retired "$_RETIRED_MCP_SERVERS" \
+    '.mcpServers = ((.mcpServers // {}) | delpaths([$retired[] | [.]])) + $mcp' \
     "$target") || { echo "[mcp-sync] ERROR: jq merge failed for $target" >&2; return 1; }
   echo "$merged" > "$target"
   echo "[mcp-sync] Synced central MCP servers into $target (backup: $target.bak)"
 }
 
-# Idempotently sync the centrally-managed MCP servers (qmd, code-index, graphify —
+# Idempotently sync the centrally-managed MCP servers (qmd, code-index —
 # for both Claude Code and Cursor) into the user's global config files. Safe to call
 # repeatedly — each run fully replaces its managed keys with the template's current
 # values, leaving any other mcpServers entries untouched.

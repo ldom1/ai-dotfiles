@@ -116,10 +116,6 @@ ai-dotfiles/
 │   ├── brain-search/                # /brain-search — semantic + keyword vault search
 │   │   ├── SKILL.md
 │   │   └── scripts/search.sh        # search.sh [--mode search|vsearch|query] "<query>"
-│   ├── graphify/                    # /graphify — corpus → knowledge graph
-│   │   ├── SKILL.md
-│   │   ├── .claude-plugin/plugin.json
-│   │   └── skills/graphify/SKILL.md -> ../../SKILL.md
 │   └── server-audit/                # /server-audit — robust server audit
 │       ├── SKILL.md
 │       ├── scripts/check_*.sh
@@ -139,8 +135,6 @@ ai-dotfiles/
 │   │   ├── CONTEXT.md               # type: context — current state snapshot
 │   │   ├── ROADMAP.md               # type: roadmap — milestones and priorities
 │   │   └── on-demand/               # DESIGN.md, API.md — copied by hand when a project needs them
-│   ├── graphify.env.example         # Optional: GRAPHIFY_PROJECT for uv-based graphify clone
-│   └── graphify.env                 # Your graphify clone path (gitignored)
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml                   # Shellcheck, JSON validation, skill structure

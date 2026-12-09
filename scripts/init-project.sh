@@ -154,7 +154,7 @@ if [[ -d "$PRATIQUE_IA_STANDARDS" ]]; then
   done
 fi
 
-# ── Sync centrally-managed MCP servers (qmd, code-index, graphify) ──────────
+# ── Sync centrally-managed MCP servers (qmd, code-index) ────────────────────
 source "$SCRIPT_DIR/lib-mcp.sh"
 setup_central_mcp
 

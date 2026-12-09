@@ -1,7 +1,7 @@
 {
   "name": "obsidian-cli",
-  "version": "1.1.0",
-  "description": "Drive Obsidian vaults from the Obsidian CLI: read, create, search and manage notes, tasks and properties; reload and debug plugins and themes. Vendored verbatim from obsidianmd/obsidian-skills 1.1.0",
+  "version": "1.2.3",
+  "description": "Drive Obsidian vaults from the Obsidian CLI: read, create, search and manage notes, tasks and properties; reload and debug plugins and themes. Vendored verbatim from obsidianmd/obsidian-skills 1.2.3",
   "author": {
     "name": "Steph Ango",
     "github": "kepano"

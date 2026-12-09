@@ -164,7 +164,7 @@ else
   upgrade_one "$1"
 fi
 
-# ── Sync centrally-managed MCP servers (qmd, code-index, graphify) ──────────
+# ── Sync centrally-managed MCP servers (qmd, code-index) ────────────────────
 # Runs once per invocation (not once per project) since it's a global, not
 # per-project, operation. --all children (UPGRADE_NO_MCP=1) skip it; the parent runs it.
 if [[ -z "${UPGRADE_NO_MCP:-}" ]]; then
