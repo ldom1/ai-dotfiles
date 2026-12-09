@@ -8,13 +8,20 @@ HOOK = ROOT / ".claude/hooks/domain-map.sh"
 MAP = "# homelab — carte\n\n- **Host** : Disks? → [[hp-elite-server]]\n"
 
 
-def run_hook(tmp_path: Path, frontmatter: str, map_text: str | None = MAP, extra_env: dict | None = None) -> str:
+OVERVIEW = "flowchart LR\n  a[host] --> b[nginx]\n"
+
+
+def run_hook(tmp_path: Path, frontmatter: str, map_text: str | None = MAP, extra_env: dict | None = None,
+             overview: str | None = None) -> str:
     vault = tmp_path / "vault"
     (vault / "projects").mkdir(parents=True)
     (vault / "projects/homelab.md").write_text(f"---\ntitle: homelab\n{frontmatter}---\n\n# homelab\n")
     if map_text is not None:
         (vault / "resources/knowledge/homelab").mkdir(parents=True)
         (vault / "resources/knowledge/homelab/map.md").write_text(map_text)
+    if overview is not None:
+        (vault / "resources/knowledge/homelab/architecture").mkdir(parents=True)
+        (vault / "resources/knowledge/homelab/architecture/overview.mmd").write_text(overview)
     env_file = tmp_path / "brain.env"
     env_file.write_text(f'BRAIN_PATH={vault}\nLAB_ROOT="${{LAB_ROOT:-{tmp_path}/lab}}"\nexport BRAIN_PATH LAB_ROOT\n')
     repo = tmp_path / "repo"
@@ -53,3 +60,25 @@ def test_cuts_a_long_map_at_the_byte_cap(tmp_path):
 def test_skips_a_frontmatter_block(tmp_path):
     out = run_hook(tmp_path, "domain: homelab\n", "---\ntitle: x\n---\n" + MAP)
     assert "title: x" not in out and "[[hp-elite-server]]" in out
+
+
+def test_prints_domain_overview_after_map(tmp_path):
+    out = run_hook(tmp_path, "domain: homelab\n", overview=OVERVIEW)
+    header = "--- DOMAIN ARCHITECTURE: homelab (resources/knowledge/homelab/architecture/overview.mmd) ---"
+    assert header in out and "a[host] --> b[nginx]" in out and "--- END DOMAIN ARCHITECTURE ---" in out
+    assert out.index("--- END DOMAIN MAP ---") < out.index(header)
+
+
+def test_large_overview_prints_pointer(tmp_path):
+    out = run_hook(tmp_path, "domain: homelab\n", overview=OVERVIEW, extra_env={"ARCH_OVERVIEW_MAX_BYTES": "10"})
+    assert f"overview.mmd: {len(OVERVIEW.encode())} B, read it on demand" in out
+    assert "flowchart" not in out and "--- END DOMAIN ARCHITECTURE ---" in out
+
+
+def test_no_overview_prints_no_architecture_block(tmp_path):
+    assert "DOMAIN ARCHITECTURE" not in run_hook(tmp_path, "domain: homelab\n")
+
+
+def test_overview_without_trailing_newline_keeps_end_marker_on_its_own_line(tmp_path):
+    out = run_hook(tmp_path, "domain: homelab\n", overview=OVERVIEW.rstrip("\n"))
+    assert "\n  a[host] --> b[nginx]\n--- END DOMAIN ARCHITECTURE ---\n" in out

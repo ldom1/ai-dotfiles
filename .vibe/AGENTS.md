@@ -25,6 +25,13 @@ bash ~/ai-dotfiles/skills/brain-load/scripts/load.sh
 - No flattery, no filler. A correct "no" beats a polite "yes".
 - I am one human. I cannot read and validate millions of lines of code. On a new project, start from existing, proven building blocks, as a real developer does; never from zero.
 
+## Vanilla harness
+- Keep the Claude setup as close to vanilla as possible. Prefer what Claude and Claude Code already do natively: built-in tools, skills and features, plain files, Mermaid, `CLAUDE.md` imports. Claude must be able to use and change the setup without an explanation of custom code.
+- Models improve fast, so custom skills and tools become obsolete fast. Before you add a skill, hook, plugin, MCP server or dependency to the harness, ask: will a plain Claude session do this soon? If yes, do not add it.
+- Custom harness work is kept for two areas only: the interaction between the vault and Claude, and the technical, technological and functional documentation of the projects.
+- Never add a complex dependency to the harness. Example: graphify ran on one repo, went stale, and is being removed (PR #117).
+- Project code follows the project's needs, kept to the minimum. This section applies to the harness, not to project code.
+
 ## Builder
 Rules for every code change, and for a session that creates a project, a component or a service.
 
@@ -55,6 +62,7 @@ Rules for every code change, and for a session that creates a project, a compone
 - Skill placement: a skill used across projects or in claude.ai lives in `~/ai-dotfiles/skills/`, or in `~/ai-dotfiles/private/skills/` (repo `ai-dotfiles-private`) when it names people, accounts or private IDs. A skill used by one project stays in that project's repo.
 - Use the `ponytail` skill on coding tasks. Ponytail's dependency step (4) is overridden: apply the established-package rule.
 - Don't read files unrelated to the task.
+- Architecture: `architecture/*.mmd` (or the vault domain's `architecture/`) is the source; docs embed the SVG that `diagram-design` draws in `/capture`. Never edit an SVG by hand; never set `DIAGRAM_DESIGN_AUTO_REPORT`.
 - When behavior, setup, commands or visible output change, update `CHANGELOG.md` in the same change (small infra/skill changes included). Update `README.md` when user-facing usage or structure changed.
 - If the repo root has `graphify-out*` (`graphify-out.md`/`.json`, `graphify-out/graph.json`), read it for architecture before inferring from the file tree. Never modify it: Graphify regenerates it.
 - For a Python bug fix or new Python behaviour, run `/python-tests` explicitly: its auto-trigger missed 1 run in 4.
@@ -70,6 +78,7 @@ Rules for every code change, and for a session that creates a project, a compone
 - Use `pandas` by default. Use `polars` when data does not fit comfortably in memory (rough guide: > 1 GB) or when pandas is too slow. Keep the library already used in the repo. (^p30)
 - Prefer community-standard libraries (httpx, regex, boto3, etc.) over custom code. (^p31)
 - Scale the rigour to the code: a throwaway script of 20 lines does not need models, schemas and settings classes. A service, a CLI or a long-lived tool always gets `config.py` and `loguru`. (^p32)
+- Make complexity fail the build, not a prose rule: set `[tool.ruff.lint] extend-select = ["C901"]` (default max 10) and run `ruff check` in pre-commit (`ruff-check` hook) and in CI. `.claude/stop-check` (proposed by `brain-init-project`) runs it in session. An exception is `# noqa: C901` with a reason, never a raised threshold. (^p42)
 
 ## Docs style (ASD-STE100 inspired)
 - Prose docs: sentences ≤ 20 words (procedures), ≤ 25 (descriptions).

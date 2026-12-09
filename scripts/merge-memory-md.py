@@ -3,8 +3,9 @@
 
 Usage: merge-memory-md.py <template-path> <dest-path>
 Prints "changed" or "unchanged" and writes dest-path in place if changed.
-Never touches existing content — only adds a missing frontmatter block and
-any "## Section" headers present in the template but absent from dest.
+Never touches existing content — only adds a missing frontmatter block, top-level
+frontmatter keys present in the template but absent from dest (appended at the end
+of the block), and "## Section" headers present in the template but absent from dest.
 """
 import re
 import sys
@@ -18,6 +19,19 @@ frontmatter = re.match(r"^---\n.*?\n---\n", tpl, re.S)
 if frontmatter and not dest.startswith("---\n"):
     dest = frontmatter.group(0) + "\n" + dest
     changed = True
+elif frontmatter:
+    dest_fm = re.match(r"^---\n.*?\n---\n", dest, re.S)
+    if dest_fm:
+        key_re = re.compile(r"^([A-Za-z_][\w-]*):", re.M)
+        have = set(key_re.findall(dest_fm.group(0)))
+        new_lines = [
+            line for line in frontmatter.group(0).splitlines()
+            if (m := key_re.match(line)) and m.group(1) not in have
+        ]
+        if new_lines:
+            end = dest_fm.end() - len("---\n")
+            dest = dest[:end] + "\n".join(new_lines) + "\n" + dest[end:]
+            changed = True
 
 tpl_headers = re.findall(r"^(## .+)$", tpl, re.M)
 dest_headers = set(re.findall(r"^(## .+)$", dest, re.M))
