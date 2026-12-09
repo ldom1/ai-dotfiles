@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Removed
+- `.claude/settings.json`: the `pluginConfigs."finops-audit"` block, unused since `finops-audit` was removed in 0.27.0.
+
 ## [0.27.0] - 2026-12-09
 
 ### Removed
