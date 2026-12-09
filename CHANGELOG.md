@@ -17,6 +17,7 @@
 - First architecture view: `architecture/overview.mmd` (8 nodes: tools, install, rules, hooks, skills, local CI, vault, GitHub) is the source, `README.md` embeds `architecture/overview.svg`, and a root `CLAUDE.md` imports the `.mmd` so Claude reads it at session start. The import is in the root `CLAUDE.md`, not in `.claude/CLAUDE.md` (the global template, loaded in every project).
 
 ### Changed
+- `securitypowers`: the "Offensive work" line now names what stays out of scope (exploitation, EDR/AV evasion, reverse engineering, autonomous attack chains) and where it goes: a dedicated offensive framework such as ARTEX, in a disposable VM, never against production. Strix stays the one dynamic step, gated by `external_data_allowed`. From the ARTEX tech watch of 2026-12-02: its 12 skills add only offensive capabilities, no defensive gap.
 - `brain-init-project`: writes the first view `architecture/overview.mmd`, anchors it on `HEAD` (`commits`), sets `views: architecture`, adds `@architecture/overview.mmd` to the root `CLAUDE.md` (to `AGENTS.md` when `CLAUDE.md` is its symlink), then runs the `capture` step "Architecture views" to draw the SVG.
 - `scripts/merge-memory-md.py` (`ai-dotfiles upgrade`): also appends the top-level frontmatter keys of the template that an existing memory file lacks. Existing lines stay unchanged. Before, only missing `## ` sections were added, so old `ARCHITECTURE.md` files never got the diagram keys.
 
