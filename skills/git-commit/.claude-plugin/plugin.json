@@ -1,6 +1,6 @@
 {
   "name": "git-commit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Validate and build a git commit message following type(scope): description convention. MUST be invoked before ANY git commit command.",
   "author": {
     "name": "Louis Giron",

@@ -16,7 +16,7 @@ Manual vault maintenance. Pick the subskill that matches the request; "run brain
 | "insights", "what patterns", "what blockers" | `insights` |
 | "knowledge gaps", "what to document", "roadmap", "where are my projects" | `queries` |
 | "sync qmd", "reindex vault" | `qmd-sync` |
-| "lint the vault", "unresolved links", "orphans", "broken skill paths" | step `lint` (`bash scripts/vault-lint.sh`) |
+| "lint the vault", "unresolved links", "orphans", "broken skill paths" | step `lint` (`bash ~/ai-dotfiles/skills/brain-audit/scripts/vault-lint.sh`) |
 | "remplace ^X par …" (owner request) | `drift`: do the Supersede verdict of `capture` step 4 |
 | "weekly digest", "reset audit clock" | `digest` |
 

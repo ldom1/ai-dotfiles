@@ -13,6 +13,12 @@ Run this skill to generate token spend reports in markdown (appended to vault) a
 
 ## Commands
 
+Run the script; the flags below are its flags:
+
+```bash
+bash ~/ai-dotfiles/skills/finops-audit/scripts/finops-audit.sh [--json | --both] [--quiet]
+```
+
 ### Default: Markdown report (append to vault)
 ```bash
 /finops-audit

@@ -54,7 +54,7 @@ Check repo root for detection markers (in order listed in `scopes.json`). Use `g
 
 Check the proposed message against `^(feat|fix|enh|doc|ci)(\([^)]+\))?: .+`
 
-If format is wrong: correct it and confirm with the user before committing.
+If format is wrong: correct it, commit, and show the corrected message in your reply.
 
 ### Step 3 — Validate the scope
 
