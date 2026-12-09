@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-09
+
 ### Removed
 - Unused skills, no call in `~/.claude/skill-usage.log` since 2026-08-25 (prompt-audit follow-up): `finops-audit` (its `budget_pct` compared a day of tokens with a 5-hour window, and its vault report file never existed; use `ccusage` or `/usage`), `algorithmic-art` and `canvas-design` (vendored from `anthropics/skills`; reinstall from there if needed). Their `.claude`/`.cursor`/`.vibe` links and the `finops-audit` marketplace entry go too. A `pluginConfigs."finops-audit"` block left in a live `~/.claude/settings.json` is now unused: delete it by hand.
 
