@@ -78,7 +78,7 @@ equivalent global-scope behavior is unconfirmed, so there is no Cursor entry for
 |------|---------|----------------|
 | `OBJECTIVES.md` | Goals, scope, non-goals | Written once, refined rarely |
 | `DESIGN.md` *(on demand)* | Original application intent, UX, and durable product workflows | When product/design intent changes |
-| `ARCHITECTURE.md` | Stack decisions, key modules | When architecture changes |
+| `ARCHITECTURE.md` | Stack decisions, key modules; `## Diagram`: lists the Mermaid views (`views:` folder, `architecture/*.mmd`) and embeds their SVG; dated anchor (`last_verified`, `key_files`, `commits`) | When architecture changes; `/capture` updates the views and redraws stale SVGs |
 | `DECISIONS.md` | Append-only ADR log | After every significant decision |
 | `CONTEXT.md` | Current state: done / in-progress / open questions | At session end |
 | `ROADMAP.md` | Feature backlog and priorities | When priorities shift |

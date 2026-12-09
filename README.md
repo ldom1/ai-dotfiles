@@ -31,6 +31,12 @@ Each session starts with what the last one learned, and ends by writing it back.
 - **See every agent: Orca.** [Orca](https://github.com/stablyai/orca) is the cockpit: one window lists the agents of every project, their state and their questions. `install.sh` installs and configures it (see [Orca × ai-dotfiles](#orca--ai-dotfiles)).
 - **Reuse, never rebuild.** Established upstream skills are vendored and pinned, and a hook warns when a pin falls behind. Ten skills also install alone, as Claude Code plugins.
 
+## Architecture
+
+![ai-dotfiles architecture](architecture/overview.svg)
+
+The source is [`architecture/overview.mmd`](architecture/overview.mmd). `/capture` redraws the SVG.
+
 ## What is inside
 
 | Part | What it gives you | Docs |

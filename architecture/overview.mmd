@@ -1,0 +1,21 @@
+flowchart LR
+  tools([Claude Code · Cursor · Vibe])
+  install[install.sh · symlinks]
+  subgraph repo[ai-dotfiles]
+    rules[AGENTS.md · règles]
+    hooks[Hooks · RTK, gardes, Stop check]
+    skills[Skills · marketplace]
+    ci[bin/local-ci · act]
+  end
+  vault[(Vault Obsidian · Local Brain)]
+  gh[GitHub]
+  install -->|lie ~/.claude ~/.cursor .vibe| tools
+  tools -->|lit| rules
+  tools -->|déclenche| hooks
+  tools -->|invoque| skills
+  vault -->|SessionStart : note + pitfalls| hooks
+  hooks -->|SessionEnd : commit + push| vault
+  skills -->|/capture : session log| vault
+  ci -->|garde de merge| gh
+  classDef focus stroke-width:3px
+  class vault focus

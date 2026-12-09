@@ -47,6 +47,8 @@ The marketplace publishes these plugins (`.claude-plugin/marketplace.json`). The
 | securitypowers | `/securitypowers` — router over security sub-skills; enforces the project security profile first, keeps scans inside authorized targets, ends every run with a French teaching report |
 | orca-cli / orca-computer-use / orchestration | Stubs that load the version-matched guide from the local Orca CLI (`orca skills get <name>`): worktrees and terminals, GUI control of a visible window, Orca worker agents. Need the [Orca](https://github.com/stablyai/orca) app installed |
 
+`diagram-design` is a third-party plugin, not a repo skill. `.claude/settings.json.tpl` enables it from its own marketplace (`cathrynlavery/diagram-design`) and `/capture` uses it to draw architecture SVGs.
+
 `marketingpowers` is a **router plugin**: `skills/marketingpowers/SKILL.md` decides which marketing sub-skill to run and in what order, and `references/campaign-sequence.md` holds the ordered full-campaign playbook. Both are local, not upstream.
 
 The six sub-skills under `skills/marketingpowers/skills/` — `product-marketing`, `launch`, `copywriting`, `directory-submissions`, `competitors`, `marketing-psychology` — are vendored from [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) `v2.14.30` (MIT, © Corey Haines) — `SKILL.md` + `references/` only; upstream `evals/` fixtures dropped. They surface as `marketingpowers:<name>`. Single shared pin for all six: `skills/marketingpowers/.marketingskills_version`. One local patch: the Introw link in `launch/SKILL.md` points to `blob/main` upstream; it is pinned to the vendored tag (the partner `tools/` tree is not vendored). Re-syncing the six does not touch the router.
