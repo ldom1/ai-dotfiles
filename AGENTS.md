@@ -63,6 +63,7 @@ Rules for every code change, and for a session that creates a project, a compone
 - Use `pandas` by default. Use `polars` when data does not fit comfortably in memory (rough guide: > 1 GB) or when pandas is too slow. Keep the library already used in the repo. (^p30)
 - Prefer community-standard libraries (httpx, regex, boto3, etc.) over custom code. (^p31)
 - Scale the rigour to the code: a throwaway script of 20 lines does not need models, schemas and settings classes. A service, a CLI or a long-lived tool always gets `config.py` and `loguru`. (^p32)
+- Make complexity fail the build, not a prose rule: set `[tool.ruff.lint] extend-select = ["C901"]` (default max 10) and run `ruff check` in pre-commit (`ruff-check` hook) and in CI. `.claude/stop-check` (proposed by `brain-init-project`) runs it in session. An exception is `# noqa: C901` with a reason, never a raised threshold. (^p42)
 
 ## Docs style (ASD-STE100 inspired)
 - Prose docs: sentences ≤ 20 words (procedures), ≤ 25 (descriptions).
