@@ -40,7 +40,7 @@ Use exactly four sections, in this order:
 
 Rules:
 
-- Write at most 15 bullets in total.
+- Keep only the bullets the history supports; the reader acts on this list before editing.
 - End each bullet with its evidence: `<sha>`, `PR #<n>` or `[[note]]`.
 - If no source supports a bullet, end it with `inférence`.
 - Never present a guess as a fact.

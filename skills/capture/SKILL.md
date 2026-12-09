@@ -157,7 +157,7 @@ A project note with `domain: <d>` sends every durable fact to the domain, includ
 
 ## 3a. Ontologie (MANDATORY, every capture)
 
-This step is mandatory. Never skip it, also when you think nothing applies (only a lookup-only log, one line, has no ontology line). Run it at every capture: list the technologies and sujets the session used, compare with the `## Ontologie` line of the project note, then write the result in the `**Ontologie:**` line of the log. `check_log.py` fails when that line is missing or empty.
+Run it at every capture, also when nothing seems to apply (only a lookup-only log, one line, has no ontology line): list the technologies and sujets the session used, compare with the `## Ontologie` line of the project note, then write the result in the `**Ontologie:**` line of the log. `check_log.py` fails when that line is missing or empty.
 
 `$BRAIN_PATH/ontologie/` holds what the owner handles on three levels: `concepts/`, `sujets/` (questions to solve) and `technologies/`. A project note links its elements in its last section `## Ontologie`, one line of `[[slug]]` links.
 
@@ -198,7 +198,7 @@ uv run --script ~/ai-dotfiles/scripts/domain.py check <d>
 - `AGENTS.md` `## Description` and `## Key Files`: a folder, script or command added, renamed or removed.
 - The repo index or README that lists them (for example `HOMELAB.md`).
 
-Rewrite in place, keep `AGENTS.md` under 60 lines, and add a `CHANGELOG.md` line. If nothing is stale, write nothing.
+Rewrite in place, keep `AGENTS.md` with its imports under 200 lines (longer files cost context and adherence; move rules that matter for part of the code to path-scoped rules), and add a `CHANGELOG.md` line. If nothing is stale, write nothing.
 
 ## 4. Pitfalls & lessons (only if cross-project)
 
