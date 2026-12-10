@@ -20,9 +20,8 @@ user-invocable: true
 # Photo & Video Archive Triage
 
 Turns a messy source pile into a clean output tree without ever modifying or
-deleting anything in the source. Built from a real run that triaged 67,962
-PhotoRec-recovered files (45,358 exact dupes, 12,499 clean, 10,103 flagged
-for review, 2 corrupt) ahead of an Immich import.
+deleting anything in the source, ready for an import into Immich or another
+photo manager.
 
 ## Design principles — read before running anything
 
@@ -72,9 +71,8 @@ real sudo prompt; there's no way to self-heal that safely). Report the
 missing-tool message to the user verbatim rather than working around it.
 
 All Python steps run via `uv run --with <deps> python3 script.py`. Do not
-assume a bare `pip` or `python3 -m pip` is available — in the environment
-this skill was built in, neither was, while `uv` fetched Pillow on first use
-with no setup. Treat `uv run --with Pillow --with piexif` (or whatever the
+assume a bare `pip` or `python3 -m pip` is available; `uv` fetches the
+dependencies on first use with no setup. Treat `uv run --with Pillow --with piexif` (or whatever the
 script needs) as the standard invocation, not a fallback.
 
 ## Workflow
@@ -111,29 +109,27 @@ For each candidate file (post-allowlist), in order:
    `ffprobe -v error -show_entries stream=codec_type -of csv=p=0 <path>`
    with a timeout (default 30s — a hung ffprobe on a garbage file shouldn't
    stall the whole run), exit code 0 and `video` in the output required.
-   Failures are logged to `invalid.jsonl` (path + size) and never copied.
+   Failures are recorded in the ledger (`category='invalid'`, with
+   `size_bytes` and `error`) and never copied.
 2. **Exact dedup.** Streamed SHA-256 (1MB chunks — don't load multi-GB video
    files fully into memory to hash them). First file with a given hash is
-   canonical and gets copied; every later file with the same hash is logged
-   to `duplicates.jsonl` (path, hash, and which canonical source it
-   duplicates) and never copied.
+   canonical and gets copied; every later file with the same hash is recorded
+   in the ledger (`category='duplicate'`, with `sha256`; the canonical source
+   is `hash_index.canonical_source`) and never copied.
 3. **Junk/thumbnail heuristic.** Files under 30KB, or images under 200x200px,
    are routed to `OUTPUT_DIR/review/` instead of `OUTPUT_DIR/clean/` —
-   flagged for a human skim, never auto-deleted. In the reference run, 10,103
-   of 67,962 files landed here; the user skimmed and bulk-deleted the whole
-   folder in the end, which is a legitimate outcome of this step — the point
-   is that it was a human decision on a segregated folder, not something the
-   pipeline decided unilaterally.
+   flagged for a human skim, never auto-deleted. Bulk-deleting the whole
+   folder after a skim is a legitimate outcome: the point is that a human
+   decides on a segregated folder, not the pipeline.
 4. **Copy.** Survivors are copied (`shutil.copy2`, so whatever timestamp the
    source file has travels with it — see the date-recovery step for why
    that timestamp is not to be trusted yet) into `clean/` or `review/`.
    Progress commits to the SQLite ledger every 500 files with an ETA
    printed from files/sec so far. Interrupting (Ctrl-C, crash, or an
    intentional stop to install a missing dependency) is safe — pending rows
-   stay `pending` and the next run resumes from there. This is exactly how
-   a real run handled `ffprobe` not being installed yet: the script left
-   every video `pending`, kept processing images, and picked the videos up
-   automatically once `ffmpeg` was installed and the script re-run.
+   stay `pending` and the next run resumes from there. A missing `ffprobe`
+   leaves every video `pending` while images keep processing; the videos are
+   picked up on the next run once `ffmpeg` is installed.
 
 Ledger schema, resumability details, and the SQLite gotcha below are in
 `reference/sqlite-ledger-schema.md` — read it before modifying `triage.py`
@@ -185,10 +181,9 @@ uv run python3 scripts/recover_dates.py \
 ```
 
 `recover_dates.py` runs exiftool **once** for the whole tree
-(`exiftool -r -j <tags...> <dir>`), not once per file — a real 11,885-file
-run finished in under a minute this way. One-subprocess-per-file was an
-early mistake in this skill's first draft; don't reintroduce it when editing
-this script.
+(`exiftool -r -j <tags...> <dir>`), not once per file: one subprocess per
+file is far slower on a large tree. Keep it that way when editing this
+script.
 
 Trust order (first match wins — full field list in
 `reference/date-trust-order.md`):
@@ -217,14 +212,13 @@ correct EXIF-derived date server-side once processed. So files in the
 "exif" / "iptc_xmp" / "quicktime" summary buckets **self-correct on the
 destination and don't need patching.** Only the "no_reliable_date" bucket
 needs `apply_destination_patch.py`, and only for quarantining (there's no
-recovered date to patch in for those). On a real run this bucket was 15.1%
-of the set — check your own percentages, don't assume the whole batch needs
-the patch step.
+recovered date to patch in for those). Check the bucket percentages of the
+`recover_dates.py` summary; don't assume the whole batch needs the patch step.
 
 ```bash
 uv run python3 scripts/apply_destination_patch.py \
   --csv recovered_dates.csv --backend immich \
-  --quarantine-album "Undated / Recovered" --placeholder-date 1994-11-16
+  --quarantine-album "Undated / Recovered" --placeholder-date <YYYY-MM-DD from the user>
 ```
 
 `--placeholder-date` is required and must come from asking the user —
@@ -240,9 +234,9 @@ Document which mode was used and why when handing results back to the user
 Upload/import `OUTPUT_DIR/clean/` with whatever tool the destination system
 provides. Let its own near-duplicate detection (CLIP-embedding or
 equivalent) handle near-dupes — that was deliberately not done locally (see
-Design principles). `OUTPUT_DIR/review/` and the two JSONL logs
-(`invalid.jsonl`, `duplicates.jsonl`) are for human skimming, not for
-automatic action; ask the user what they want done with `review/` rather
+Design principles). `OUTPUT_DIR/review/` and the ledger's `invalid` and
+`duplicate` rows (`SELECT source_path, error FROM files WHERE
+category='invalid'`) are for human skimming, not for automatic action; ask the user what they want done with `review/` rather
 than assuming it should also be uploaded or deleted.
 
 ## Scripts

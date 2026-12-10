@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Prompt audit, second pass (owner decisions): `photo-archive-triage` points to the ledger rows (`category='invalid'` / `'duplicate'`) instead of `invalid.jsonl` / `duplicates.jsonl`, which `triage.py` never writes, and drops run statistics and a sample placeholder date; `brain-init-project` lists the six `ROADMAP.md` sections of the template; `sop-builder` resolves `BRAIN_PATH` with `source` (the `grep` returned 3 lines); `implement-with-cursor-agent` keeps its rules and moves run history to the evaluation spec; `veille-technique` and `securitypowers` `audit-report` publish through the `claude-artifacts` MCP `guide` (the `artifact-design` skill is gone), and `veille-technique` applies the `AGENTS.md` established-package rule to plan dependencies; `website-to-hyperframes-core` drops a dated registry claim; `AGENTS.md` pins gitleaks `v8.30.1`.
+
 ### Removed
 - `.claude/settings.json`: the `pluginConfigs."finops-audit"` block, unused since `finops-audit` was removed in 0.27.0.
 

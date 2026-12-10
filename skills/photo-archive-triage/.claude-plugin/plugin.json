@@ -1,6 +1,6 @@
 {
   "name": "photo-archive-triage",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Non-destructively triage messy photo/video collections — exact dedup, corrupt-file screening, junk triage, and capture-date recovery — into a clean set ready for import.",
   "author": {
     "name": "Louis Giron",

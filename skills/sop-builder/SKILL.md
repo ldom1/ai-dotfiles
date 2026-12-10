@@ -45,8 +45,8 @@ beyond a `last-updated` field.
    cleanly, which is worth a human's judgment, not another automated retry.
 
 6. **Choose the output location.** SOPs live at
-   `$BRAIN_PATH/resources/knowledge/sops/<slug>-sop.md` (resolve `BRAIN_PATH` via
-   `grep BRAIN_PATH ~/ai-dotfiles/config/brain.env`), matching the naming already used there
+   `$BRAIN_PATH/resources/knowledge/sops/<slug>-sop.md` (resolve `BRAIN_PATH` with
+   `source ~/ai-dotfiles/config/brain.env`), matching the naming already used there
    (`authelia-hp-elite-server-sop.md`, `coolify-hp-elite-server-sop.md`, ...). Never silently
    overwrite an existing file with reconciled content — if the target name is already taken and
    this run is meant to produce a new, separate document, pick a distinct but clearly related
