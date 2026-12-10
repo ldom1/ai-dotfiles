@@ -70,7 +70,7 @@ Verify one claim per source yourself before synthesis (pitfall ^v10): a README p
 
 ## 3. Rapport (artifact, en français) — gate
 
-Load `artifact-design`, then publish one HTML artifact in French (icon `report`). This title convention overrides the 2–4-word naming rule of `artifact-design`.
+Call the `guide` of the `claude-artifacts` MCP server, then publish one HTML artifact in French (icon `report`).
 
 Title: `Veille technique <sujet> <YYYY-MM-DD>` or `Audit technique <sujet> <YYYY-MM-DD>`. Pick `<sujet>` by this rule:
 
@@ -121,7 +121,7 @@ Ask: "Plan d'intégration pour les composants retenus ?" Stop. **No**, or nothin
 
 ## 5. Plan d'intégration
 
-**REQUIRED SUB-SKILL:** `superpowers:writing-plans`. Save the plan in the vault, not in `docs/`: `$BP/inbox/daily/plans/<target-slug>/<YYYY-MM-DD>-<topic>-plan.md`. Scope it to the **Plus petit changement** column. New dependency: ask first. Code follows `ponytail`; prose follows the docs style in `AGENTS.md`.
+**REQUIRED SUB-SKILL:** `superpowers:writing-plans`. Save the plan in the vault, not in `docs/`: `$BP/inbox/daily/plans/<target-slug>/<YYYY-MM-DD>-<topic>-plan.md`. Scope it to the **Plus petit changement** column. New dependency: apply the established-package rule of `AGENTS.md`; ask only for a little-known one, or for any dependency added to the harness. Code follows `ponytail`; prose follows the docs style in `AGENTS.md`.
 
 ## Done when
 

@@ -1,6 +1,6 @@
 {
   "name": "website-to-hyperframes-core",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Reusable workflow for generating promotional HyperFrames videos from a brand profile + source HTML/URL. Trigger: /website-to-hyperframes-core",
   "author": {
     "name": "Louis Giron",

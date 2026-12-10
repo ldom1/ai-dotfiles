@@ -36,7 +36,7 @@ Base structure: `~/ai-dotfiles/config/memory-templates/`. `init` copies every te
 
 - `CONTEXT.md` sections: `Live now`, `In flight`, `Blockers / open questions`, `Gotchas`, `Recent history` (≤ 5 `[[session-log]]` links).
 - `DECISIONS.md`: one line per live decision, `- **<decision>** — <why> (<date>)`; a superseded decision is replaced, not appended to.
-- `ROADMAP.md`: `Now` / `Next` / `Later` / `Open debt`.
+- `ROADMAP.md`: `Now` / `Next` / `Later` / `Open debt` / `Gates` / `Rejected`, as in the template.
 - `ARCHITECTURE.md` views: write the overview to `architecture/overview.mmd`, with the syntax and size rules of the template's `## Diagram` comment. Set `views: architecture`, and `refresh:` only when the interview named a command or runbook. Fill `## Diagram` as the template shows (one line per view, the SVG embed). Fill the frontmatter keys as the template shows: `source_repos` = `[<slug>]`; `key_files[<slug>]` = the 2-6 files or folders from the interview (a trailing `/` covers a folder); `commits[<slug>]` = `git rev-parse --short=12 HEAD`, quoted, set only after you check that the view describes that state; `last_verified` = today.
 - Claude context: add one line `@architecture/overview.mmd` to the root `CLAUDE.md` if it is not there, so every session loads the overview. When `CLAUDE.md` is a symlink to `AGENTS.md`, write the line into `AGENTS.md`. Claude Code resolves an `@` path from the file that holds it: from `.claude/CLAUDE.md` the line is `@../architecture/overview.mmd`. Add no import when `architecture/overview.mmd` does not exist.
 - SVG: run the `capture` step `### Architecture views` (in `~/ai-dotfiles/skills/capture/SKILL.md`). It draws `architecture/overview.svg` with `diagram-design`, or reports that the plugin is absent.

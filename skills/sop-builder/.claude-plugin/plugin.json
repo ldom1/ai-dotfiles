@@ -1,6 +1,6 @@
 {
   "name": "sop-builder",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Turn described or informal process notes into validated seven-section SOP documents.",
   "author": {
     "name": "Louis Giron",

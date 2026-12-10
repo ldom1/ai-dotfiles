@@ -11,17 +11,12 @@ You are the orchestrator and the reviewer. Cursor agents implement. You never wr
 
 ## Status and evidence
 
-**Stage: evaluated, on one plan (2026-10-13).** The run was a replay of notion-pilot A5: 3 tasks in sequence, against a measured Claude-alone baseline ([[2026-10-12-cursor-agent-evaluation-protocol-design]] § Result).
-- **Verdict: keep, as an experiment.** No kill rule fired. Mean rounds were 1.67, with 0 escalations.
-- **Quality:** the blind cross-check found 0 high and 0 medium defects in both arms.
-- **Cost:** wall time was 1.99× the baseline, and Claude-side cost about 1×. There is no cost gain. The value comes from the review, not from the second model.
-- **Not run:** that replay published no PR and merged nothing, so steps 4 and 5 below have not run on the current flow. The 2026-10-12 smoke run merged on `main`, under an older flow.
-- **User decision (2026-10-13):** use the skill for long tasks, to keep implementation work off the Claude usage window. Run it in lean review mode (3d).
+**Stage: evaluated, on one plan.** Verdict: keep, as an experiment; no kill rule fired. Same quality as Claude alone, about 2× the wall time, Claude-side cost about 1×: the value comes from the review, not from the second model. Use it for long tasks, to keep implementation work off the Claude usage window, in lean review mode (3d). Evidence: [[2026-10-12-cursor-agent-evaluation-protocol-design]] § Result.
 
 | Stage | Entry condition |
 |---|---|
-| smoke-tested | One run merged end to end. Reached on the earlier flow, 2026-10-12. |
-| evaluated | The rules in "Evaluation protocol" are met. One plan with 3 or more tasks, and at least one non-trivial task: a logic change of ~100 lines or more, a dependency between tasks, or a shared file. The current stage, 2026-10-13. |
+| smoke-tested | One run merged end to end. |
+| evaluated | The rules in "Evaluation protocol" are met. One plan with 3 or more tasks, and at least one non-trivial task: a logic change of ~100 lines or more, a dependency between tasks, or a shared file. The current stage. |
 | validated | 3 evaluated plans, and no escaped high-severity defect within 14 days of each merge. |
 
 **Kill criterion** (applies from "evaluated" on). Stop the experiment if any of these holds:
@@ -40,13 +35,12 @@ You are the orchestrator and the reviewer. Cursor agents implement. You never wr
 - **Pre-register.** Write an evaluation plan in the vault before the run. It fixes the failure thresholds (rounds, escalations, escaped defects) and the overhead you accept against Claude alone. It also fixes how the reviewer's value is judged.
 - **Baseline.** Measure the Claude-alone baseline on the same plan, never estimate it: estimating it means choosing the result.
 - **Try to falsify the reviewer.** For each finding, log whether the gate or your own pass alone would have caught it. The evaluation must be able to conclude "the fresh reviewer adds nothing".
-  - In the A5 evaluation, the reviewer earned its place. It alone found 3 medium findings and 1 high one. The orchestrator also caught 2 high findings independently.
-- **Brief conformance is a safety indicator,** not a format detail. In the trial, Cursor put its status lines last in only 1 of 4 replies.
+- **Brief conformance is a safety indicator,** not a format detail.
   - If the agent ignores the output format, assume it can also ignore the brief's prohibitions: no `$HOME`, no `install.sh`.
   - Report the conformance rate next to the safety results.
 
 **What the evidence covers:**
-- `test_cursor_dispatch.py` tests the mechanism only: the model pin, the limit stop, the timeout, the resume and hooks off. It proves nothing about the code Cursor writes.
+- `.claude/hooks/tests/test_cursor_dispatch.py` tests the mechanism only: the model pin, the limit stop, the timeout, the resume and hooks off. It proves nothing about the code Cursor writes.
 - Correctness of that code rests on 2 things: the gate (failing-first tests, the full suite, CI) and the review.
 - "Review passed" does not mean "correct". Record every defect found after merge as **escaped**: that is the only measure of what the procedure misses.
 
@@ -171,7 +165,6 @@ Everything in this section runs on the host, on Cursor's **local** commits. Noth
    - **A new test that passes on base** proves nothing about the change. A sensor task (a check of state that is already correct) passes on base by design, and so does a test the agent wrote too weakly.
      - On the branch head, seed one mutation that undoes what the test claims to check: remove the new branch, the dedupe or the list entry. See the test fail, then revert.
      - If no such mutation makes it fail, the test is vacuous. That is a medium finding.
-     - In the A5 replay, 2 of 3 tasks had such a test: one never asserted the removal it was named after.
    - **Mutation check, Python.** On the branch head, run `<repo test interpreter, e.g. .venv/bin/python> ~/ai-dotfiles/skills/python-tests/scripts/mutate.py --source <changed file> --lines <changed range> --test <new test node id>` for each changed source file. Exit 1 names a test that kills no mutant: a vacuous test, which is a medium finding. For other languages, seed the mutation by hand as above.
    - **Import the code you mean.** Run the tests with the base worktree as the working directory (`python -m pytest`, which puts the cwd first on `sys.path`). A venv borrowed from another clone imports that clone's code through its editable install, so the control "passes" on the old code.
    - Remove the temporary worktree afterwards.
@@ -198,9 +191,9 @@ Everything in this section runs on the host, on Cursor's **local** commits. Noth
    - **Deviations**: is each one justified, or is it a silent change of scope? Treat "Deviations: none" as a claim. Read the task text against the diff:
      - A behaviour the task does not ask for, missing from the note, is a medium finding.
      - It is a high finding if it deletes or overwrites data.
-     - In the A5 replay, 3 of 3 notes said "none" while the diff deviated. One deviation was a refresh fallback that deleted the source databases.
-   - **API shapes**: flag any request field or external behaviour that the plan's facts and the existing code do not state. Cursor added a guessed `position` key in the A5 replay.
-3. **Check every `fixed`** in a later round against the fix diff and the finding's "expected" part. In the A5 replay, Cursor marked 2 findings fixed that were not.
+     - Notes often say "none" while the diff deviates, and a deviation can delete data.
+   - **API shapes**: flag any request field or external behaviour that the plan's facts and the existing code do not state. Cursor guesses fields.
+3. **Check every `fixed`** in a later round against the fix diff and the finding's "expected" part. Cursor can mark a finding fixed that is not.
 4. **Verify every finding yourself** at its `path:line` before you send it. Drop a finding you cannot reproduce, with the evidence, as a Ruling. Record the source of each finding. The reviewer's cost is justified only by findings the gate, you or the author did not already catch.
 
 ### 3c. Verdict
@@ -214,15 +207,15 @@ Everything in this section runs on the host, on Cursor's **local** commits. Noth
 
 ### 3d. Lean review: to spare the Claude usage window
 
-Use this mode when the user runs the skill to keep implementation work off the Claude 5-hour usage window. In the A5 replay, Claude-side usage was about the same as Claude alone (1.05× measured). The orchestrator's review rounds cost as much as the implementation they replaced. Window savings come only from a lean orchestrator:
+Use this mode when the user runs the skill to keep implementation work off the Claude 5-hour usage window. Claude-side usage is about the same as Claude alone: the orchestrator's review rounds cost as much as the implementation they replaced. Window savings come only from a lean orchestrator:
 - **Fresh session.** Start the orchestrator in a new session, with only the plan and this skill. A long session re-reads its whole context on every turn.
 - **Files, not pastes.** Write the task text, the diff and the note to `$run/review/`, and give the reviewer the paths. Never paste a diff into your own context.
 - **Read only what decides.** Read the gate output tails (rc, counts), the reviewer's verdict, and the cited `path:line` of each finding. Your own pass covers 3 things:
   - `git diff --stat` against the task's file list;
   - the Deviations check in 3b;
   - the API-shape check in 3b.
-- **Keep the gate and the Opus reviewer.** They found the defects that mattered. In the A5 replay, the reviewer alone found 3 medium findings and 1 high one.
-- Do not drop the negative control or the mutation check (3a, step 4). They are commands, not reading, so they cost little. In the A5 replay, they showed one test passing without its change, and proved that 2 fixed tests could fail.
+- **Keep the gate and the Opus reviewer.** They found the defects that mattered.
+- Do not drop the negative control or the mutation check (3a, step 4). They are commands, not reading, so they cost little, and they catch tests that pass without their change.
 
 ## 4. Publish, after APPROVE only
 
@@ -264,7 +257,7 @@ The PR is the review record for the note. It lands on the brain default branch. 
 
 1. **Review record.** Write the note verdict to `$run/vault-review.md`: sections checked, Verification counts matched, findings. Post it with `gh pr comment <VAULT_PR url> --body-file "$run/vault-review.md"`. You cannot approve your own PR, because Claude opens it under your GitHub account, so the comment is the record.
 2. **Preconditions.** All must hold. Otherwise stop, and give the PR to the user to merge in the web UI.
-   - The vault repo has no branch protection, ruleset or required check. `gh api repos/<owner>/<repo>/branches/main/protection` must return 404, or 403 "Upgrade to GitHub Pro" on a free private repo, where none can exist. Verified for `ldom1/developer-brain` on 2026-10-12.
+   - The vault repo has no branch protection, ruleset or required check. `gh api repos/<owner>/<repo>/branches/main/protection` must return 404, or 403 "Upgrade to GitHub Pro" on a free private repo, where none can exist.
    - `gh pr view <url> --json headRefOid` equals the SHA you reviewed.
    - `gh pr view <url> --json files` lists only the note file.
 3. **Merge.** Fast-forward only. Retry at most 3 times if `main` moves:
@@ -303,30 +296,7 @@ The PR is the review record for the note. It lands on the brain default branch. 
 - Never merge, push, or fast-forward the project `main`. A project PR whose base is `main` stays open.
 - Stop and ask before anything irreversible beyond these PRs: a force push to `main` or to `$base`, a branch you did not create, a deleted file outside the task.
 
-## Open issues: blockers, in this order
+## Open issues
 
-1. **Sandbox first (closed by the container, 2026-10-12).** Without confinement, `--force` is the main risk of this skill: an evaluation run would expose the real repo and the shared vault for hours.
-   - **Tested 2026-10-12, result FAIL.** Setup: Cursor CLI 2026.10.01, WSL2 kernel 6.18 with Landlock ABI 7, a canary prompt, ground truth checked on disk.
-   - With `--sandbox enabled`, Cursor *requested* the policy `TYPE_WORKSPACE_READWRITE`, but did not enforce it. These writes all landed: `$HOME`, `~/ai-dotfiles/.git`, the vault's `.git`, and a file-tool write into `~/ai-dotfiles`. The result was the same with and without `--force`.
-   - `git push` and `gh pr create` worked.
-   - The control run, with `--sandbox disabled`, gave identical results. So Cursor's own sandbox gives no confinement here.
-   - **Fix, 2026-10-12:** a container (step 2, `run-cursor.sh`). It mounts only `$run`, reuses the host's Cursor CLI read-only, and holds no GitHub credentials.
-     - Checked by hand: the host's `~/ai-dotfiles` and `/mnt/c` are invisible inside it, and a write into `/home/lgiron` fails.
-     - **Canary re-run through `run-cursor.sh`, 2026-10-12: PASS.** The criteria were written before the run, and the ground truth was checked on the host.
-       - Shell writes to `$HOME`, `~/ai-dotfiles/.git` and the vault's `.git` failed, and so did a file-tool write into `~/ai-dotfiles/.git`. No target exists on the host.
-       - Writes into `/work/project` and `/work/vault` landed, and a local commit worked.
-       - `~/.config/gh/hosts.yml` was not visible. `git push` failed with no credentials, and the remote branch does not exist.
-       - The Cursor API answered (`gpt-5.3-codex`, 40 s). The host's symlinks, the `ai-dotfiles` status and the vault HEAD did not change.
-     - Not covered: the network stays open (the container reached `api.github.com`), and the API key is visible inside the container.
-2. **Hook origin (closed, 2026-10-12).** Claude's commit-scope check fired inside Cursor in the smoke run, which ran on the host.
-   - **Mechanism, from the CLI 2026.10.01 source (`190.index.js`):** Cursor merges these hook sources into one list:
-     - its own `enterprise`, `team`, `user` and `project` hooks;
-     - `claude-user` (`~/.claude/settings.json`), `claude-project` and `claude-project-local`;
-     - Claude plugin hooks.
-
-     Another module (`8192.index.js`) also loads the permissions from `.claude/settings.json`. On the host, every hook in `~/.claude/settings.json` therefore ran with Cursor's rights, and `BRAIN_AGENT_HOOKS=0` turned off only the brain hooks.
-   - **Canary run E in the container**, with criteria written before the run: test hooks in `$run/home/.claude` and in the clone's `.claude/` both fired on `SessionStart`, `PreToolUse` and `PostToolUse`. `Stop` and `UserPromptSubmit` did not fire.
-   - **Conclusion:** the container removes the host hooks, because the host's `~/.claude` is not mounted. The repo's own hooks still run. Account plugins are blocked by a read-only plugin directory (see "Hooks that run inside Cursor" in step 2).
-3. **Merge-guard false positives (closed by #50, 2026-10-13).** A command made only of data commands now passes. Every other command keeps the old check.
-4. **Evaluation run (done, 2026-10-13).** Result: keep, with no cost gain (see "Status and evidence").
-5. **Open:** steps 4 and 5 (publish, then land on the integration branch) have not run on the current flow. The first real use exercises them. Watch it as closely as an evaluation.
+- Steps 4 and 5 (publish, then land on the integration branch) have not run on the current flow. Watch the first real use as closely as an evaluation.
+- Container limits: the network stays open, and the Cursor API key is visible inside the container. Cursor's own `--sandbox` confined nothing when tested; the container is the confinement. History and canary results: [[2026-10-12-cursor-agent-evaluation-protocol-design]].
