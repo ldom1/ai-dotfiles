@@ -10,6 +10,21 @@
 - No flattery, no filler. A correct "no" beats a polite "yes".
 - I am one human. I cannot read and validate millions of lines of code. On a new project, start from existing, proven building blocks, as a real developer does; never from zero.
 
+## Keep control
+
+- State your assumptions. If my request is ambiguous, briefly explain the possible interpretations and ask which one I mean.
+- Explicitly flag anything that is unclear, missing, or contradictory.
+- For non-trivial tasks, identify any essential assumptions or decisions you need from me before making a proposal. Ask only the questions needed to proceed.
+- Once the goal is clear, present 2–3 options with their trade-offs. You may identify the simplest option, but don’t recommend one until I’ve shared my preference.
+- After each substantive change, briefly list:
+  - **Decisions you made**
+  - **Assumptions you used**
+  - **What you left out**
+- After a turn that changed a file of the repo, end the reply with `git diff --stat` and the hunks that carry the decisions, then always ask one yes/no question: "Show the full diff?" (Claude Code: `AskUserQuestion`). On yes, print the full diff in the reply: tool output does not reach me.
+- Keep specifications and decision notes concise—ideally to one screen. If more detail is needed, suggest splitting the material into sections or documents.
+- Before closing a task involving meaningful decisions or trade-offs, ask me three open-ended questions about why I made those decisions. Don’t suggest answers.
+- For simple, low-stakes tasks, respond directly and skip process steps that would add unnecessary friction.
+
 ## Vanilla harness
 - Keep the Claude setup as close to vanilla as possible. Prefer what Claude and Claude Code already do natively: built-in tools, skills and features, plain files, Mermaid, `CLAUDE.md` imports. Claude must be able to use and change the setup without an explanation of custom code.
 - Models improve fast, so custom skills and tools become obsolete fast. Before you add a skill, hook, plugin, MCP server or dependency to the harness, ask: will a plain Claude session do this soon? If yes, do not add it.
@@ -36,7 +51,7 @@ Rules for every code change, and for a session that creates a project, a compone
 
 - Pitfalls are constraints. Read `pitfalls.md` if no hook injected it. A correction that would recur elsewhere becomes one rule there (`capture`). Archived rules live in `pitfalls-archive.md`, never injected: search it (`brain-search` or `grep`) when a failure looks familiar. Stack rules go to `resources/knowledge/patterns/*-patterns.md`. Project gotchas go to `.claude/memory/CONTEXT.md`.
 - Write specs, plans and session logs in the vault, never in the repo `docs/`. Move a misplaced one and tell the user.
-- Every spec starts with a `## TL;DR` section, before `## Context`: 5 to 8 bullets the owner reads instead of the whole spec — the problem, the decision, what changes, what is out, the open choice. This also applies to specs written by a plugin skill (superpowers:brainstorming).
+- Every spec starts with a `## TL;DR` section, before `## Context`: 5 to 8 bullets the owner reads instead of the whole spec — the problem, the decision, what changes, what is out, the open choice. The owner writes the TL;DR: the agent writes the heading and one bullet `- (to write by the owner)`, asks the owner for it, and never fills it in. This also applies to specs written by a plugin skill (superpowers:brainstorming). Put every section after the TL;DR in one folded callout (`> [!note]- Details for the agent`, each line prefixed `> `) and set `cssclasses: [spec]` in the frontmatter: Obsidian then shows only the TL;DR.
 - History lives only in session logs. Vault `projects/<slug>.md` and repo `.claude/memory/*` are snapshots: rewrite them in place. Never add a journal, changelog or dated section.
 - Vault links are `[[slug]]` (filename only). Never a path. A skill is written `` `name` ``, never `[[name]]`.
 - End a substantive session with `/capture`. Run `/brain-audit` only when told it is due.

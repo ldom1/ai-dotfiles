@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+- `prompts/penser.md`: system prompt for the claude.ai project « Penser ». It asks for the owner's hypothesis first, recommends nothing before the owner's preference, and never writes the decision note.
+- `AGENTS.md` Keep control section: state assumptions, flag what is unclear, options before any recommendation, list decisions, assumptions and omissions after each change, one-screen specs, three open "why" questions before closing.
+- `AGENTS.md` Keep control: after a turn that changed a file of the repo, the reply ends with `git diff --stat`, the key hunks, and a yes/no question to show the full diff.
+- `scripts/wip-check.sh`, run by SessionStart, prints up to two `[wip]` lines and never blocks. Warning: more than 2 active Claude Code sessions (`SESSIONS_MAX`), this one included, read from `~/.claude/sessions/<pid>.json` (an internal Claude Code format: a live pid with the same `procStart`, status other than `shell`). Information: the agentic work streams, local branches other than `main`/`master`/`develop`/`preprod` with a `Co-Authored-By: Claude` commit of the last 7 days (`WIP_DAYS`) that no default branch holds, in repos named by vault project notes. Tests: `.claude/hooks/tests/test_wip_check.py`.
+- `capture` 1.4.0, step 0 (blocking): the owner writes 5 lines from memory, without rereading. The agent pastes them verbatim under `**Owner recall:**`; `check_log.py` fails a log without them or with an empty one.
+
+### Changed
+- SessionStart: the vendored-skill check, the local-ci runner check and the "maintenance due" nudge print only on Fridays (`BRAIN_MAINT_DAY`, ISO weekday, `all` = every day).
+- `AGENTS.md` Local Brain: the owner writes the TL;DR of a spec; the agent writes the heading and `- (to write by the owner)`.
+- `AGENTS.md` Local Brain: a spec puts every section after its TL;DR in one folded callout (`> [!note]- Details for the agent`) and sets `cssclasses: [spec]`, so Obsidian shows only the TL;DR. The vault `_templates/spec-template.md` follows it; the vault Obsidian config opens notes in Reading view, hides properties, uses 18 px text and the `spec-lecture` CSS snippet.
+
 ## [0.27.1] - 2026-12-10
 
 ### Fixed

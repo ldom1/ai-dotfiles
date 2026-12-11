@@ -29,7 +29,7 @@ Each session starts with what the last one learned, and ends by writing it back.
 - **Remember.** The vault is the memory. A hook loads a bounded slice at session start: the project note and the pitfall rules. `/capture` writes the session back. `/brain-search` finds past decisions.
 - **Steer, then check.** Guides (rules, skills) steer the agent before it acts. Sensors (Stop check, hardline tripwire, commit-scope check, local CI before push) check it after. A rule that holds most of the time becomes a sensor.
 - **See every agent: Orca.** [Orca](https://github.com/stablyai/orca) is the cockpit: one window lists the agents of every project, their state and their questions. `install.sh` installs and configures it (see [Orca × ai-dotfiles](#orca--ai-dotfiles)).
-- **Reuse, never rebuild.** Established upstream skills are vendored and pinned, and a hook warns when a pin falls behind. Ten skills also install alone, as Claude Code plugins.
+- **Reuse, never rebuild.** Established upstream skills are vendored and pinned, and a hook warns on Fridays when a pin falls behind. Ten skills also install alone, as Claude Code plugins.
 
 ## Architecture
 

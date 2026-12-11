@@ -82,7 +82,7 @@ def env_for(tmp_path: Path, pitfalls_text: str, exit_log: str | None, review: st
         log = home / ".claude/logs/brain-sync-end.log"
         log.parent.mkdir(parents=True)
         log.write_text(exit_log)
-    return {**uv_env(), "HOME": str(home), "AI_DOTFILES": str(dot)}
+    return {**uv_env(), "HOME": str(home), "AI_DOTFILES": str(dot), "BRAIN_MAINT_DAY": "all"}
 
 
 def run_hook(env: dict, source: str = "startup", cwd: Path | None = None) -> str:
@@ -309,3 +309,12 @@ def test_ontologie_section_never_pushes_out_a_line_of_the_note(tmp_path):
 def test_ontologie_section_on_a_short_note_is_injected_whole(tmp_path):
     note, _, linked = with_and_without(tmp_path, 800)
     assert note_text(linked) == note + ONTOLOGIE
+
+
+def test_maintenance_alerts_wait_for_their_weekday(tmp_path):
+    env = env_for(tmp_path, pitfalls(1000), None)
+    today = int(subprocess.run(["date", "+%u"], capture_output=True, text=True, check=True).stdout)
+    assert "w" * 374 in run_hook({**env, "BRAIN_MAINT_DAY": str(today)})
+    other = run_hook({**env, "BRAIN_MAINT_DAY": str(today % 7 + 1)})
+    assert "w" * 374 not in other
+    assert "maintenance due" not in other

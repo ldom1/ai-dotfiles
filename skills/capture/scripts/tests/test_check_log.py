@@ -7,6 +7,7 @@ from check_log import check, main
 
 GOOD = """## Fix the merge guard
 
+**Owner recall:** the guard blocked data-only commands; it now passes them.
 **Goal:** stop false positives.
 **Changes:**
 - `.claude/hooks/merge-guard.sh`: pass data-only commands (#50). See [[git-patterns#^g7]].
@@ -75,7 +76,7 @@ def test_second_block_is_checked(tmp_path):
 
 def test_real_variants_pass(tmp_path):
     text = GOOD + (
-        "\n## Same thread, later\n\n**Changes (notion-pilot `develop`):** x\n"
+        "\n## Same thread, later\n\n**Owner recall:** same guard, second PR.\n**Changes (notion-pilot `develop`):** x\n"
         "**Follow-ups:** none\n**Ontologie:** none (checked: notion)\n**Pitfall hit:** [[pitfalls#^s1]]\n"
     )
     assert check(write(tmp_path, text, name="2026-10-14-guide-v1.4.0.md")) == []
@@ -116,6 +117,7 @@ def test_main_exit_codes(tmp_path, capsys):
 
 HARNESS = """## Add a merge guard
 
+**Owner recall:** merges were unsafe; a hook now blocks them.
 **Goal:** stop bad merges.
 **Changes:** hook added.
 **Follow-ups:** none
@@ -144,7 +146,7 @@ def test_lookup_only_still_ok(tmp_path):
 def test_bad_harness_row_fails(tmp_path):
     text = HARNESS.replace("\n**Metrics:** 1a", "\n- component · change · check: c\n**Metrics:** 1a")
     fails = check(write(tmp_path, text))
-    assert fails == ["harness row: Add a merge guard: line 10"]
+    assert fails == ["harness row: Add a merge guard: line 11"]
 
 
 def test_harness_row_with_dot_and_verdict_ok(tmp_path):
@@ -201,3 +203,19 @@ def test_ontologie_comes_after_follow_ups(tmp_path):
     )
     fails = check(write(tmp_path, text))
     assert any(f.startswith("order: 'Fix the merge guard'") for f in fails)
+
+
+def test_missing_owner_recall(tmp_path):
+    fails = check(write(tmp_path, GOOD.replace("**Owner recall:** the guard blocked data-only commands; it now passes them.\n", "")))
+    assert "section: 'Owner recall' appears 0 times in 'Fix the merge guard'" in fails
+
+
+def test_empty_owner_recall(tmp_path):
+    text = GOOD.replace("**Owner recall:** the guard blocked data-only commands; it now passes them.", "**Owner recall:**")
+    assert "owner recall: empty in 'Fix the merge guard'; paste the owner's lines from step 0" in check(write(tmp_path, text))
+
+
+def test_owner_recall_on_following_lines_passes(tmp_path):
+    text = GOOD.replace("**Owner recall:** the guard blocked data-only commands; it now passes them.",
+                        "**Owner recall:**\n- the guard blocked data-only commands\n- it now passes them")
+    assert check(write(tmp_path, text), make_vault(tmp_path)) == []
