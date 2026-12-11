@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-11
+
 ### Added
 - `prompts/penser.md`: system prompt for the claude.ai project « Penser ». It asks for the owner's hypothesis first, recommends nothing before the owner's preference, and never writes the decision note.
 - `AGENTS.md` Keep control section: state assumptions, flag what is unclear, options before any recommendation, list decisions, assumptions and omissions after each change, one-screen specs, three open "why" questions before closing.
