@@ -132,10 +132,6 @@ if [[ "$MAINT_DAY" == all || "$MAINT_DAY" == "$(date +%u)" ]]; then
   fi
 fi
 
-# Work in progress: a warning above SESSIONS_MAX (default 2) active Claude sessions, and an information line
-# on agentic work streams (never blocks; fail-open).
-bash "$AI_DOTFILES/scripts/wip-check.sh" 2>>"$LOG_FILE" | head -c 1000 || true
-
 # Open review items of this project (one line ≤ 300 B, empty when none; fail-open).
 # Printed before the pitfalls block, which takes the remaining budget.
 REVIEW_SLUG=$("$LOAD" --slug-only 2>>"$LOG_FILE" | sed -n 's/^slug=//p' | head -1 || true)

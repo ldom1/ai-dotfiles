@@ -42,6 +42,15 @@
         "hooks": [
           {
             "type": "command",
+            "command": "__HOME__/.claude/hooks/wip-check.sh",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
             "command": "__HOME__/.claude/hooks/domain-map.sh",
             "timeout": 10
           }
