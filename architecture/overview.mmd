@@ -3,12 +3,12 @@ flowchart LR
   install[install.sh · symlinks]
   subgraph repo[ai-dotfiles]
     rules[AGENTS.md · règles]
-    hooks[Hooks · RTK, gardes, Stop check]
+    hooks[Hooks · RTK, gardes, Stop check, wip]
     skills[Skills · marketplace]
     ci[bin/local-ci · act]
   end
   vault[(Vault Obsidian · Local Brain)]
-  gh[GitHub]
+  gh[GitHub · GitLab]
   install -->|lie ~/.claude ~/.cursor .vibe| tools
   tools -->|lit| rules
   tools -->|déclenche| hooks
@@ -17,5 +17,6 @@ flowchart LR
   hooks -->|SessionEnd : commit + push| vault
   skills -->|/capture : session log| vault
   ci -->|garde de merge| gh
+  gh -->|SessionStart : PR/MR ouvertes| hooks
   classDef focus stroke-width:3px
   class vault focus
