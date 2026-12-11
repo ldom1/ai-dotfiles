@@ -14,9 +14,10 @@ import sys
 from pathlib import Path
 
 LOOKUP_ONLY = "Lookup/Q&A only. No files modified."
-ORDER = ["Goal", "Changes", "Commands/tests", "Follow-ups", "Ontologie", "Coverage", "Harness changes", "Metrics"]
+ORDER = ["Owner recall", "Goal", "Changes", "Commands/tests", "Follow-ups", "Ontologie", "Coverage", "Harness changes", "Metrics"]
 # Ontologie: the capture step "Ontologie" is never skipped; the line names the elements, or none with the list checked.
-REQUIRED = {"Changes", "Follow-ups", "Ontologie"}
+# Owner recall: the owner's own lines from capture step 0 (memory of the session, written without rereading).
+REQUIRED = {"Owner recall", "Changes", "Follow-ups", "Ontologie"}
 REPEATABLE = {"Pitfall hit"}
 NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9.]+(?:-[a-z0-9.]+)*\.md$")
 LABEL_RE = re.compile(r"^\*\*([^*]+?):\*\*")
@@ -57,6 +58,18 @@ def bad_harness_rows(text: str) -> list[str]:
     return fails
 
 
+def recall_text(block: str) -> str:
+    """Text after `**Owner recall:**`, on its line and the following lines up to the next label."""
+    lines = block.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("**Owner recall:**"))
+    text = [lines[start].removeprefix("**Owner recall:**")]
+    for line in lines[start + 1:]:
+        if LABEL_RE.match(line):
+            break
+        text.append(line)
+    return "".join(text).strip()
+
+
 def check(path: Path, vault: Path | None = None) -> list[str]:
     fails: list[str] = []
     if not NAME_RE.match(path.name):
@@ -81,6 +94,8 @@ def check(path: Path, vault: Path | None = None) -> list[str]:
             count = found.count(label)
             if count > 1 or (count == 0 and label in REQUIRED):
                 fails.append(f"section: '{label}' appears {count} times in '{topic}'")
+        if "Owner recall" in found and not recall_text(block):
+            fails.append(f"owner recall: empty in '{topic}'; paste the owner's lines from step 0")
         if any(re.fullmatch(r"\*\*Ontologie:\*\*\s*", line) for line in block.splitlines()):
             fails.append(f"ontologie: empty in '{topic}'; list the elements or write none (checked: ...)")
         if found != sorted(found, key=ORDER.index):

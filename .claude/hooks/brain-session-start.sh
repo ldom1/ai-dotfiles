@@ -115,16 +115,21 @@ else
 fi
 bash "$AI_DOTFILES/scripts/log-skill-usage.sh" brain-load "claude:sessionStart" 2>/dev/null || true
 
-# Vendored skill pins vs GitHub latest (cached ≤24h, fail-open)
-bash "$AI_DOTFILES/scripts/check-vendored-skill-updates.sh" --inject 2>>"$LOG_FILE" || true
+# Maintenance alerts wait for one day a week, so a session does not open on side tasks.
+# BRAIN_MAINT_DAY: ISO weekday (1 = Monday … 7 = Sunday), default 5 (Friday); "all" = every day.
+MAINT_DAY="${BRAIN_MAINT_DAY:-5}"
+if [[ "$MAINT_DAY" == all || "$MAINT_DAY" == "$(date +%u)" ]]; then
+  # Vendored skill pins vs GitHub latest (cached ≤24h, fail-open)
+  bash "$AI_DOTFILES/scripts/check-vendored-skill-updates.sh" --inject 2>>"$LOG_FILE" || true
 
-# local-ci runner manifest vs latest ubuntu24 release (cached 7d, report only, fail-open)
-bash "$AI_DOTFILES/scripts/check-ci-runner-drift.sh" 2>/dev/null || true
+  # local-ci runner manifest vs latest ubuntu24 release (cached 7d, report only, fail-open)
+  bash "$AI_DOTFILES/scripts/check-ci-runner-drift.sh" 2>/dev/null || true
 
-# Maintenance nudge: /brain-audit is manual; its digest step writes meta/last-maintenance.md.
-LAST_MAINT=$(grep -oP '\*\*Epoch Seconds:\*\* \K[0-9]+' "${BRAIN_PATH}/meta/last-maintenance.md" 2>/dev/null || echo 0)
-if (( $(date +%s) - LAST_MAINT > 7 * 86400 )); then
-  echo "[brain] maintenance due — last /brain-audit: $(date -d "@$LAST_MAINT" +%F 2>/dev/null || echo never). Offer it to the user."
+  # Maintenance nudge: /brain-audit is manual; its digest step writes meta/last-maintenance.md.
+  LAST_MAINT=$(grep -oP '\*\*Epoch Seconds:\*\* \K[0-9]+' "${BRAIN_PATH}/meta/last-maintenance.md" 2>/dev/null || echo 0)
+  if (( $(date +%s) - LAST_MAINT > 7 * 86400 )); then
+    echo "[brain] maintenance due — last /brain-audit: $(date -d "@$LAST_MAINT" +%F 2>/dev/null || echo never). Offer it to the user."
+  fi
 fi
 
 # Open review items of this project (one line ≤ 300 B, empty when none; fail-open).

@@ -10,6 +10,15 @@ Goal: the next session — any agent, any project — starts with the right cont
 
 Only Claude Code has a SessionEnd reminder; under Cursor and Mistral Vibe, `/capture` must be invoked manually.
 
+## 0. Owner recall (blocking)
+
+Before any other step, ask the owner in one message: "Write 5 lines from memory, without rereading: what changed, why, what you learned." Then wait for the answer.
+
+- Do not summarise the session first. Do not suggest content.
+- Paste the owner's lines verbatim under `**Owner recall:**` in the session log. Never write, reword or complete them.
+- If the owner cannot recall, write their own words (for example `could not recall`): that gap is the signal, not a capture failure.
+- A lookup-only session skips this step.
+
 ## 1. Resolve
 
 ```bash
@@ -24,6 +33,7 @@ date +%Y-%m-%d
 ```markdown
 ## <topic>
 
+**Owner recall:** <the owner's lines from step 0, verbatim>
 **Goal:** <one line>
 **Changes:** <bullets: what changed and where; PR/commit ids>
 **Commands/tests:** <only commands worth re-running>

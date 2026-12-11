@@ -13,7 +13,7 @@ Your vault evolves automatically through a four-phase maintenance pipeline:
 - **Synthesis** runs the `queries` analyses (knowledge gaps, roadmap) to generate insights and actionable summaries
 - **Human approval** lets you review and integrate all changes
 
-Between sessions, your vault stays lightweight—only when maintenance is triggered does the heavy lifting happen. Maintenance is manual: the SessionStart hook says when `/brain-audit` is due (last run over 7 days ago).
+Between sessions, your vault stays lightweight—only when maintenance is triggered does the heavy lifting happen. Maintenance is manual: on Fridays, the SessionStart hook says when `/brain-audit` is due (last run over 7 days ago).
 
 ### How It Works
 
@@ -21,7 +21,8 @@ Between sessions, your vault stays lightweight—only when maintenance is trigge
 
 1. **brain-sync start** pulls your vault from remote (git)
 2. **brain-load** loads your current project context and the pitfalls
-3. If `meta/last-maintenance.md` is older than 7 days, the hook prints "maintenance due" — run `/brain-audit` when convenient
+3. On Fridays (`BRAIN_MAINT_DAY`, default 5), if `meta/last-maintenance.md` is older than 7 days, the hook prints "maintenance due" — run `/brain-audit` when convenient. The vendored-skill and local-ci runner checks wait for the same day.
+4. A separate SessionStart hook (`.claude/hooks/wip-check.sh`) shows you, and tells Claude, the work in progress: a warning above 2 active Claude Code sessions (`SESSIONS_MAX`), a warning listing your open PR/MR older than 7 days (GitHub, and the GitLab hosts of `WIP_GITLAB_HOSTS` in `config/brain.env`), and the branches with a Claude commit of the last 7 days (`WIP_DAYS`). It never blocks.
 5. **notion-brain-sync** (optional): when you paste Notion exports or ask to compile decisions into the vault, agents use L1/L2/L3 routing and append `$BRAIN_PATH/log.md` per change
 6. **Your work**: Continue your session as normal
 7. **brain-sync end** commits and pushes vault changes
