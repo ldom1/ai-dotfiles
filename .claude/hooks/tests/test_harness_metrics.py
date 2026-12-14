@@ -341,6 +341,7 @@ def run(*args, env=None):
         capture_output=True,
         text=True,
         env={**os.environ, **(env or {})},
+        check=False,
     )
 
 

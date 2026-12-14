@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_limit_maps_to_n(tmp_path):
+    """The search script turns `--limit 2` into `-n 2` for qmd and drops `--limit`."""
     index = tmp_path / "brain.db"
     index.write_text("")
     log = tmp_path / "argv.log"
@@ -27,6 +28,7 @@ def test_limit_maps_to_n(tmp_path):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     argv = log.read_text().split()
@@ -35,6 +37,7 @@ def test_limit_maps_to_n(tmp_path):
 
 
 def test_skill_text_rules():
+    """SKILL.md states the query rules: MCP tool, size caps and the untrusted-data warning."""
     text = (ROOT / "skills/brain-search/SKILL.md").read_text()
     for needle in (
         "mcp__qmd__query",

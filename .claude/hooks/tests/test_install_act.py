@@ -36,6 +36,7 @@ def test_installs_into_a_missing_local_bin(tmp_path):
         capture_output=True,
         text=True,
         env={**os.environ, "HOME": str(home), "PATH": f"{bin_dir}:{os.environ['PATH']}"},
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     assert (home / ".local" / "bin" / "act").is_file() and "0.2.89" in r.stdout

@@ -10,12 +10,14 @@ BUILD = REPO / "scripts" / "build-ci-runner.sh"
 
 
 def manifest():
+    """Parse the runner manifest into a dict of key to value, skipping comments."""
     return dict(
         l.split("=", 1) for l in MANIFEST.read_text().splitlines() if l and not l.startswith("#")
     )
 
 
 def test_manifest_pins_the_reference_runner_image():
+    """The manifest pins the reference runner image and the exact tool versions."""
     m = manifest()
     assert m["RUNNER_IMAGE_TAG"] == "ubuntu24/20261122.23"
     assert m == {
@@ -31,11 +33,13 @@ def test_manifest_pins_the_reference_runner_image():
 
 
 def test_every_dockerfile_arg_is_in_the_manifest():
+    """Every ARG of the Dockerfile has a key in the manifest."""
     args = re.findall(r"^ARG (\w+)", DOCKERFILE.read_text(), re.MULTILINE)
     assert args and set(args) <= set(manifest())
 
 
 def test_build_script_checks_every_tool_version():
+    """The build script checks the version of every tool pinned in the manifest."""
     body = BUILD.read_text()
     for key in (
         "NODE_VERSION",

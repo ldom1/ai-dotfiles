@@ -47,6 +47,7 @@ def install(script: Path, home: Path, *args):
         capture_output=True,
         text=True,
         env={"PATH": ENV_PATH, "HOME": str(home)},
+        check=False,
     )
 
 

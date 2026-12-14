@@ -29,6 +29,7 @@ def run_block(start: str, home: Path, dotfiles: Path = REPO, shell: str = "/bin/
         capture_output=True,
         text=True,
         env={"PATH": "/usr/bin:/bin", "HOME": str(home), "DOTFILES": str(dotfiles), "SHELL": shell},
+        check=False,
     )
 
 
@@ -105,6 +106,7 @@ def obsidian_block(tmp_path: Path, aif_os: str, with_exe: bool = True):
             "AIF_OS": aif_os,
             "AIF_WIN_USERS": str(users),
         },
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     return home / ".local" / "bin" / "obsidian", exe

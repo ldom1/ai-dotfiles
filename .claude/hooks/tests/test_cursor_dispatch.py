@@ -1,5 +1,9 @@
-"""run-cursor.sh: Cursor runs in a container that mounts only the run dir, gets no GitHub credentials, gets the API key
-by name only; pins the model, stops on a usage limit (no fallback), times out hangs, resumes by session id."""
+"""run-cursor.sh: Cursor runs in a container with limited access.
+
+The container mounts only the run dir, gets no GitHub credentials and gets the API key by name
+only. The script pins the model, stops on a usage limit (no fallback), times out hangs and
+resumes by session id.
+"""
 
 import json
 import os
@@ -29,6 +33,7 @@ echo '{"type":"result","session_id":"s-123","result":"STATUS=done"}'
 
 
 def run_script(tmp_path: Path, model: str, *extra: str, timeout: str = "30", key: str | None = KEY):
+    """Run run-cursor.sh with fake `docker`, `agent` and `uv` binaries and return the process."""
     bin_dir = tmp_path / "bin"
     if not bin_dir.exists():
         bin_dir.mkdir()
@@ -56,19 +61,23 @@ def run_script(tmp_path: Path, model: str, *extra: str, timeout: str = "30", key
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
 
 
 def calls(tmp_path: Path) -> list[str]:
+    """The lines that the fake docker logged."""
     return (tmp_path / "calls").read_text().splitlines()
 
 
 def last_args(tmp_path: Path) -> list[str]:
+    """The environment and arguments of the last fake docker run."""
     files = sorted(tmp_path.glob("calls.args.*"))
     return files[-1].read_text().splitlines()
 
 
 def test_container_sees_only_the_run_dir_and_gets_key_by_name(tmp_path):
+    """The container mounts only the run dir and gets the API key by name, not in its arguments."""
     r = run_script(tmp_path, "")  # empty CURSOR_MODEL -> script default
     assert r.returncode == 0, r.stderr
     args = last_args(tmp_path)
@@ -90,6 +99,7 @@ def test_container_sees_only_the_run_dir_and_gets_key_by_name(tmp_path):
 
 
 def test_missing_key_stops_before_docker(tmp_path):
+    """A missing API key stops the script with code 4 before docker runs."""
     r = run_script(tmp_path, "composer-2.5", key=None)
     assert r.returncode == 4
     assert "no Cursor API key" in r.stderr
@@ -97,6 +107,7 @@ def test_missing_key_stops_before_docker(tmp_path):
 
 
 def test_usage_limit_stops_without_fallback(tmp_path):
+    """A usage limit error stops with code 75 and does not retry on another model."""
     r = run_script(tmp_path, "limited")
     assert r.returncode == 75
     assert "usage limit on limited" in r.stderr
@@ -105,12 +116,14 @@ def test_usage_limit_stops_without_fallback(tmp_path):
 
 
 def test_other_errors_keep_their_code(tmp_path):
+    """Any other agent error keeps its exit code and is not retried."""
     r = run_script(tmp_path, "broken")
     assert r.returncode == 1
     assert len(calls(tmp_path)) == 1
 
 
 def test_hang_times_out_and_removes_the_container(tmp_path):
+    """A hung agent times out with code 124 and its container is removed."""
     r = run_script(tmp_path, "slow", timeout="1")
     assert r.returncode == 124
     assert any(c.startswith("rm rm -f cursor-run-0-") for c in calls(tmp_path))
@@ -118,6 +131,7 @@ def test_hang_times_out_and_removes_the_container(tmp_path):
 
 
 def test_resume_uses_previous_session_id(tmp_path):
+    """A `resume` run passes the session id of the previous run."""
     assert run_script(tmp_path, "composer-2.5").returncode == 0
     assert run_script(tmp_path, "composer-2.5", "resume").returncode == 0
     args = last_args(tmp_path)

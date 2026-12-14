@@ -249,7 +249,9 @@ def test_capture_structure_check_covers_commits_since_the_anchor():
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
+    )
 
 
 def anchor_of(repo: Path) -> str | None:
@@ -308,5 +310,7 @@ def test_fixture_s4_adds_a_folder_outside_key_files(tmp_path):
 
 
 def test_fixture_rejects_unknown_scenario(tmp_path):
-    r = subprocess.run(["bash", str(FIXTURE), str(tmp_path / "r"), "S9"], capture_output=True)
+    r = subprocess.run(
+        ["bash", str(FIXTURE), str(tmp_path / "r"), "S9"], capture_output=True, check=False
+    )
     assert r.returncode == 2

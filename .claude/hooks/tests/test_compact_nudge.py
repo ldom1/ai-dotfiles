@@ -8,6 +8,7 @@ HOOK = Path(__file__).resolve().parents[1] / "compact-nudge.sh"
 
 
 def transcript(path: Path, context: int) -> Path:
+    """Write a transcript whose last assistant turn used `context` tokens."""
     usage = {
         "input_tokens": 10,
         "cache_creation_input_tokens": 0,
@@ -23,6 +24,7 @@ def transcript(path: Path, context: int) -> Path:
 
 
 def run(tmp_path: Path, context: int, session: str = "s1") -> str:
+    """Run the hook for a session at a context size and return its warning, or an empty string."""
     t = transcript(tmp_path / f"{session}-{context}.jsonl", context)
     event = {"session_id": session, "transcript_path": str(t), "hook_event_name": "Stop"}
     out = subprocess.run(
@@ -37,30 +39,36 @@ def run(tmp_path: Path, context: int, session: str = "s1") -> str:
 
 
 def test_below_threshold_is_silent(tmp_path):
+    """A context below 250k tokens gives no warning."""
     assert run(tmp_path, 180_000) == ""
 
 
 def test_crossing_250k_warns_with_the_size(tmp_path):
+    """Crossing 250k warns with the size in k and suggests `/compact`."""
     msg = run(tmp_path, 262_000)
     assert "262k" in msg and "/compact" in msg
 
 
 def test_same_step_warns_only_once(tmp_path):
+    """Staying in the same 100k step warns only once."""
     assert run(tmp_path, 262_000)
     assert run(tmp_path, 300_000) == ""
 
 
 def test_next_100k_step_warns_again(tmp_path):
+    """Reaching the next 100k step warns again."""
     assert run(tmp_path, 262_000)
     assert run(tmp_path, 351_000)
 
 
 def test_sessions_are_independent(tmp_path):
+    """Each session gets its own warning."""
     assert run(tmp_path, 262_000, "a")
     assert run(tmp_path, 262_000, "b")
 
 
 def test_missing_transcript_is_silent(tmp_path):
+    """A missing transcript file gives no warning."""
     event = {"session_id": "x", "transcript_path": str(tmp_path / "nope.jsonl")}
     out = subprocess.run(
         ["bash", str(HOOK)],

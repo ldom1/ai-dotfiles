@@ -48,6 +48,7 @@ def merge(tmp_path: Path, tpl: dict, live: dict | None, *args: str):
         capture_output=True,
         text=True,
         env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+        check=False,
     )
     return r, s
 
@@ -93,6 +94,7 @@ def test_compatible_merge_adds_template_entries_keeps_local_and_is_idempotent(tm
         capture_output=True,
         text=True,
         env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+        check=False,
     )
     assert r2.returncode == 0 and sha(s) == before
     assert "add " not in r2.stdout and "no changes:" in r2.stdout
@@ -179,6 +181,7 @@ def test_install_dry_run_settings_changes_no_file(tmp_path, live, code):
         capture_output=True,
         text=True,
         env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path / "home")},
+        check=False,
     )
     assert tree(tmp_path) == before
     assert r.returncode == code, r.stdout + r.stderr
@@ -201,6 +204,7 @@ def run_hook(tmp_path: Path, d: Path, install_body: str) -> str:
             "BRAIN_ENV_FILE": "/nonexistent",
             "BRAIN_LOAD_SLIM": "1",
         },
+        check=False,
     ).stdout
 
 

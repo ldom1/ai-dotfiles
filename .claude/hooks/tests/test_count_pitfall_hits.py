@@ -15,16 +15,19 @@ TODAY = date.today()
 
 
 def day(n: int) -> str:
+    """The ISO date of the day that was `n` days ago."""
     return (TODAY - timedelta(days=n)).isoformat()
 
 
 def log(vault: Path, name: str, *hits: str) -> None:
+    """Write an implementation log with one `**Pitfall hit:**` line per hit."""
     f = vault / "inbox/daily/implementation/proj" / f"{name}.md"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text("## t\n\n" + "".join(f"**Pitfall hit:** {h}\n" for h in hits))
 
 
 def make_vault(tmp_path: Path) -> Path:
+    """Build a vault with pitfall rules, a retired id, a pattern note and four session logs."""
     ops = tmp_path / "resources/operational/ai-agents"
     ops.mkdir(parents=True)
     (ops / "pitfalls.md").write_text(
@@ -46,12 +49,14 @@ def make_vault(tmp_path: Path) -> Path:
 
 
 def run(vault: Path, *args: str) -> str:
+    """Run the count script on a vault and return its stdout."""
     return subprocess.run(
         ["python3", str(SCRIPT), str(vault), *args], capture_output=True, text=True, check=True
     ).stdout
 
 
 def test_two_shared_ids_are_candidates_and_retired_id_maps_to_current(tmp_path):
+    """Ids hit in two sessions are candidates, and a retired id counts for its current id."""
     out = run(make_vault(tmp_path))
     assert f"^v1 2 sessions: {day(2)}-b, {day(1)}-a" in out
     assert f"^v3 2 sessions: {day(3)}-c, {day(1)}-a" in out
@@ -61,12 +66,14 @@ def test_two_shared_ids_are_candidates_and_retired_id_maps_to_current(tmp_path):
 
 
 def test_log_outside_window_is_ignored(tmp_path):
+    """A log older than the window is ignored until `--days` widens it."""
     vault = make_vault(tmp_path)
     assert "^g6 1 session" in run(vault)  # the old log would make it 2
     assert "^g6 2 sessions" in run(vault, "--days", "90")
 
 
 def test_existing_draft_and_sensor_suffix_are_skipped(tmp_path):
+    """An id with a sensor draft or a sensor suffix is skipped, not a candidate."""
     vault = make_vault(tmp_path)
     (vault / "inbox/sensors").mkdir(parents=True)
     (vault / "inbox/sensors/2026-10-01-verify.md").write_text("---\npitfall: ^v1\n---\n")
@@ -83,11 +90,13 @@ def test_existing_draft_and_sensor_suffix_are_skipped(tmp_path):
 
 
 def test_no_hit_lines_reports_zero_candidates(tmp_path):
+    """Logs without hit lines report zero candidates."""
     (tmp_path / "inbox/daily/implementation/proj").mkdir(parents=True)
     assert run(tmp_path).strip().endswith("0 candidates")
 
 
 def draft(vault: Path, name: str, pitfall: str, *lines: str) -> None:
+    """Write a sensor draft note for a pitfall with the given body lines."""
     d = vault / "inbox/sensors"
     d.mkdir(parents=True, exist_ok=True)
     (d / f"{name}.md").write_text(
@@ -97,6 +106,7 @@ def draft(vault: Path, name: str, pitfall: str, *lines: str) -> None:
 
 
 def test_open_drafts_skip_closed_ones_and_label_the_rest(tmp_path):
+    """`--open-drafts` skips closed drafts and labels the others open, accepted or reject-only."""
     vault = make_vault(tmp_path)
     p = vault / "resources/operational/ai-agents/pitfalls.md"
     p.write_text(
@@ -130,6 +140,7 @@ def test_open_drafts_skip_closed_ones_and_label_the_rest(tmp_path):
 
 
 def test_open_drafts_without_a_sensors_folder(tmp_path):
+    """`--open-drafts` reports zero when the vault has no sensors folder."""
     assert run(make_vault(tmp_path), "--open-drafts").strip() == "0 open drafts"
 
 
@@ -139,6 +150,7 @@ PITFALLS = "resources/operational/ai-agents/pitfalls.md"
 
 
 def git_commit(vault: Path, iso_date: str) -> None:
+    """Commit the whole vault in a fresh git repo with a fixed author and commit date."""
     env = {
         "GIT_AUTHOR_DATE": f"{iso_date}T12:00:00",
         "GIT_COMMITTER_DATE": f"{iso_date}T12:00:00",
@@ -154,6 +166,7 @@ def git_commit(vault: Path, iso_date: str) -> None:
 
 
 def test_unused_lists_active_ids_without_hits(tmp_path):
+    """`--unused` lists the active ids that have no hit in the window."""
     out = run(make_vault(tmp_path), "--unused", "--days", "30")
     assert "^g2 0 sessions -- added unknown" in out
     assert "^v1 0" not in out and "^v3 0" not in out  # hit in the window
@@ -162,12 +175,14 @@ def test_unused_lists_active_ids_without_hits(tmp_path):
 
 
 def test_unused_takes_added_date_from_vault_git(tmp_path):
+    """`--unused` takes the date a rule was added from the vault git history."""
     vault = make_vault(tmp_path)
     git_commit(vault, "2026-01-05")
     assert "^g2 0 sessions -- added 2026-01-05" in run(vault, "--unused", "--days", "30")
 
 
 def test_rule_added_inside_window_is_too_new(tmp_path):
+    """A rule added inside the window is marked too new."""
     vault = make_vault(tmp_path)
     git_commit(vault, day(5))
     out = run(vault, "--unused", "--days", "30")
@@ -176,6 +191,7 @@ def test_rule_added_inside_window_is_too_new(tmp_path):
 
 
 def test_id_age_is_not_taken_from_a_longer_id(tmp_path):
+    """The age of `^g2` is not read from the history of `^g20`."""
     vault = make_vault(tmp_path)
     p = vault / PITFALLS
     full = p.read_text()
@@ -189,6 +205,7 @@ def test_id_age_is_not_taken_from_a_longer_id(tmp_path):
 
 
 def test_archived_id_hit_again_is_restore_candidate(tmp_path):
+    """An archived id that gets a hit again is a restore candidate."""
     vault = make_vault(tmp_path)
     p = vault / PITFALLS
     p.write_text(p.read_text().replace("^g4→^g2", "^g4→^g2 ^v9→archive"))
@@ -202,6 +219,7 @@ def test_archived_id_hit_again_is_restore_candidate(tmp_path):
 
 
 def test_sensor_rule_is_tagged(tmp_path):
+    """A rule with a sensor suffix is tagged `has sensor`."""
     vault = make_vault(tmp_path)
     p = vault / PITFALLS
     p.write_text(p.read_text().replace("Pin the branch. ^g2", "Pin the branch. (sensor: x.py) ^g2"))
@@ -209,6 +227,7 @@ def test_sensor_rule_is_tagged(tmp_path):
 
 
 def test_uncommitted_rule_is_too_new(tmp_path):
+    """A rule not yet committed is dated today and marked too new."""
     # compile or /capture can add a rule in the same session; the vault commits only at SessionEnd.
     vault = make_vault(tmp_path)
     git_commit(vault, "2026-01-05")
@@ -225,9 +244,13 @@ def test_uncommitted_rule_is_too_new(tmp_path):
 
 
 def test_unused_without_pitfalls_file_fails(tmp_path):
+    """`--unused` without a pitfalls.md file fails with exit code 2."""
     # An empty BRAIN_PATH reads as '.', where no pitfalls.md exists: never report '0 unused'.
     r = subprocess.run(
-        ["python3", str(SCRIPT), str(tmp_path), "--unused"], capture_output=True, text=True
+        ["python3", str(SCRIPT), str(tmp_path), "--unused"],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert r.returncode == 2
     assert "pitfalls.md" in r.stderr
