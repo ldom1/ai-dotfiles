@@ -25,6 +25,7 @@ def table_paths():
 
 
 def expand(span):
+    """Expand the {a,b} brace alternatives of a path span into plain paths."""
     m = BRACES.search(span)
     if m:
         return [
@@ -42,6 +43,7 @@ def expand(span):
 
 
 def test_every_mapped_path_exists():
+    """Every mapped path exists."""
     brain = os.environ.get("BRAIN_PATH")
     if not brain:
         pytest.skip("BRAIN_PATH is unset: no vault to check")
@@ -50,6 +52,7 @@ def test_every_mapped_path_exists():
 
 
 def test_table_names_current_paths():
+    """Table names current paths."""
     paths = table_paths()
     for want in [
         "TASKS_REVIEW.base",
@@ -75,6 +78,7 @@ def test_table_names_current_paths():
 
 
 def test_map_states_the_three_rules():
+    """Map states the three rules."""
     text = MAP.read_text()
     assert "Order of truth" in text
     assert "never `[[name]]`" in text

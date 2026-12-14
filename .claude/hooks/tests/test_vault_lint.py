@@ -33,6 +33,7 @@ main "$@" | if [ -n "$STUB_CRLF" ]; then sed 's/$/\\r/'; else cat; fi
 
 
 def setup(tmp_path: Path):
+    """Create a vault note and a stub obsidian command."""
     vault = tmp_path / "vault"
     (vault / "resources").mkdir(parents=True)
     note = vault / "resources" / "o.md"
@@ -53,6 +54,7 @@ def setup(tmp_path: Path):
 
 
 def run(vault, stub, unresolved, skills, **env):
+    """Run the vault lint script with stub unresolved links and skills."""
     base = {k: v for k, v in os.environ.items() if not k.startswith("STUB_")}
     return subprocess.run(
         ["bash", str(SCRIPT)],
@@ -72,10 +74,12 @@ def run(vault, stub, unresolved, skills, **env):
 
 
 def fresh_ms(note: Path) -> str:
+    """Modification time of a note in milliseconds, plus one second."""
     return str(int(note.stat().st_mtime * 1000) + 1000)
 
 
 def test_counts_from_cli(tmp_path):
+    """Counts from cli."""
     vault, _, stub, unresolved, skills = setup(tmp_path)
     r = run(vault, stub, unresolved, skills)
     assert r.returncode == 0, r.stderr
@@ -89,6 +93,7 @@ def test_counts_from_cli(tmp_path):
 
 
 def test_cli_missing_is_skipped_not_zero(tmp_path):
+    """Cli missing is skipped not zero."""
     vault, _, _, unresolved, skills = setup(tmp_path)
     r = run(vault, "/nonexistent", unresolved, skills)
     assert r.returncode == 0
@@ -97,6 +102,7 @@ def test_cli_missing_is_skipped_not_zero(tmp_path):
 
 
 def test_cli_failure_is_an_error(tmp_path):
+    """Cli failure is an error."""
     vault, _, stub, unresolved, skills = setup(tmp_path)
     r = run(vault, stub, unresolved, skills, STUB_FAIL="Obsidian is not running")
     assert r.returncode == 1
@@ -105,6 +111,7 @@ def test_cli_failure_is_an_error(tmp_path):
 
 
 def test_cli_garbage_is_an_error(tmp_path):
+    """Cli garbage is an error."""
     vault, _, stub, unresolved, skills = setup(tmp_path)
     r = run(vault, stub, unresolved, skills, STUB_TOTAL="hello")
     assert r.returncode == 1
@@ -113,6 +120,7 @@ def test_cli_garbage_is_an_error(tmp_path):
 
 
 def test_missing_skill_paths(tmp_path):
+    """Missing skill paths."""
     vault, _, stub, unresolved, skills = setup(tmp_path)
     (vault / "ok").mkdir()
     (skills / "x").mkdir()
@@ -127,6 +135,7 @@ def test_missing_skill_paths(tmp_path):
 
 
 def test_stale_cache_warns(tmp_path):
+    """Stale cache warns."""
     vault, note, stub, unresolved, skills = setup(tmp_path)
     old = int(note.stat().st_mtime * 1000) - 60000
     r = run(vault, stub, unresolved, skills, STUB_MODIFIED=str(old))
@@ -139,6 +148,7 @@ def test_stale_cache_warns(tmp_path):
 
 
 def test_unknown_file_warns(tmp_path):
+    """Unknown file warns."""
     vault, _, stub, unresolved, skills = setup(tmp_path)
     r = run(vault, stub, unresolved, skills, STUB_MODIFIED="")
     assert r.returncode == 0
@@ -146,6 +156,7 @@ def test_unknown_file_warns(tmp_path):
 
 
 def test_fresh_cache_no_warning(tmp_path):
+    """Fresh cache no warning."""
     vault, note, stub, unresolved, skills = setup(tmp_path)
     r = run(vault, stub, unresolved, skills, STUB_MODIFIED=fresh_ms(note))
     assert r.returncode == 0
@@ -154,6 +165,7 @@ def test_fresh_cache_no_warning(tmp_path):
 
 
 def test_unresolved_json_garbage_is_an_error(tmp_path):
+    """Unresolved json garbage is an error."""
     vault, _, stub, unresolved, skills = setup(tmp_path)
     r = run(vault, stub, unresolved, skills, STUB_JSON_RAW="hello")
     assert r.returncode == 1
@@ -161,6 +173,7 @@ def test_unresolved_json_garbage_is_an_error(tmp_path):
 
 
 def test_array_sources_joined(tmp_path):
+    """Array sources joined."""
     vault, _, stub, unresolved, skills = setup(tmp_path)
     unresolved.write_text(json.dumps([{"link": "arr", "count": "5", "sources": ["a.md", "b.md"]}]))
     r = run(vault, stub, unresolved, skills)
@@ -168,6 +181,7 @@ def test_array_sources_joined(tmp_path):
 
 
 def test_multiline_total_is_an_error(tmp_path):
+    """Multiline total is an error."""
     vault, _, stub, unresolved, skills = setup(tmp_path)
     r = run(vault, stub, unresolved, skills, STUB_TOTAL="8\n2")
     assert r.returncode == 1
@@ -176,6 +190,7 @@ def test_multiline_total_is_an_error(tmp_path):
 
 
 def test_crlf_output_parses(tmp_path):
+    """Crlf output parses."""
     vault, note, stub, unresolved, skills = setup(tmp_path)
     r = run(vault, stub, unresolved, skills, STUB_CRLF="1", STUB_MODIFIED=fresh_ms(note))
     assert r.returncode == 0, r.stderr
@@ -186,6 +201,7 @@ def test_crlf_output_parses(tmp_path):
 
 
 def test_error_falls_back_to_stdout_line(tmp_path):
+    """Error falls back to stdout line."""
     vault, _, stub, unresolved, skills = setup(tmp_path)
     r = run(vault, stub, unresolved, skills, STUB_FAIL_STDOUT="Error: vault not found")
     assert r.returncode == 1
@@ -193,6 +209,7 @@ def test_error_falls_back_to_stdout_line(tmp_path):
 
 
 def test_cli_not_executable_is_an_error(tmp_path):
+    """Cli not executable is an error."""
     vault, _, stub, unresolved, skills = setup(tmp_path)
     stub.chmod(0o644)
     r = run(vault, stub, unresolved, skills)
@@ -202,6 +219,7 @@ def test_cli_not_executable_is_an_error(tmp_path):
 
 
 def test_newest_file_in_dot_directory_ignored(tmp_path):
+    """Newest file in dot directory ignored."""
     vault, note, stub, unresolved, skills = setup(tmp_path)
     trash = vault / ".trash"
     trash.mkdir()
@@ -213,6 +231,7 @@ def test_newest_file_in_dot_directory_ignored(tmp_path):
 
 
 def test_stale_cache_warns_through_symlinked_vault(tmp_path):
+    """Stale cache warns through symlinked vault."""
     vault, note, stub, unresolved, skills = setup(tmp_path)
     link = tmp_path / "linked"
     link.symlink_to(vault)

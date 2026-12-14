@@ -7,6 +7,7 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 def _clean(value: str) -> str:
+    """Strip quotes and spaces around a front matter value."""
     value = value.strip()
     if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
         return value[1:-1].strip()
@@ -14,6 +15,7 @@ def _clean(value: str) -> str:
 
 
 def _frontmatter(path: Path) -> dict[str, str] | None:
+    """Front matter keys and values of a skill file."""
     lines = path.read_text().splitlines()
     if not lines or lines[0].strip() != "---":
         return None
@@ -31,6 +33,7 @@ def _frontmatter(path: Path) -> dict[str, str] | None:
 
 
 def _skill_files(root: Path) -> list[Path]:
+    """Paths of the SKILL.md files, from git when the root is a repo, else from disk."""
     git = root / ".git"
     if git.exists():
         proc = subprocess.run(
@@ -44,6 +47,7 @@ def _skill_files(root: Path) -> list[Path]:
 
 
 def bad_skills(root: Path) -> list[str]:
+    """Skills whose front matter is missing, has the wrong name or has no description."""
     bad = []
     for skill in _skill_files(root):
         name = skill.parent.name
@@ -56,10 +60,12 @@ def bad_skills(root: Path) -> list[str]:
 
 
 def test_repo_skills_have_matching_frontmatter():
+    """Repo skills have matching frontmatter."""
     assert bad_skills(REPO) == []
 
 
 def test_mismatch_is_reported(tmp_path: Path):
+    """Mismatch is reported."""
     skills = tmp_path / "skills"
     (skills / "good").mkdir(parents=True)
     (skills / "bad").mkdir(parents=True)

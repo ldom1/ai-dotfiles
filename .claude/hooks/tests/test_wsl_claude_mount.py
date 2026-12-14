@@ -20,6 +20,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def git(*args, cwd):
+    """Run a git command in a directory with a fixed author."""
     subprocess.run(
         ["git", *args],
         cwd=cwd,
@@ -38,6 +39,7 @@ def git(*args, cwd):
 
 @pytest.fixture
 def env(tmp_path):
+    """A fake dotfiles tree with the install scripts copied in."""
     d = tmp_path / "dotfiles"
     (d / "scripts").mkdir(parents=True)
     (d / "bin").mkdir()
@@ -75,6 +77,7 @@ def in_ns(script: str, home: Path, fstab: Path, platform: str = "wsl"):
 
 
 def test_symlink_becomes_bind_mount_with_fstab_line_and_rerun_is_a_noop(env):
+    """Symlink becomes bind mount with fstab line and rerun is a noop."""
     d, home, fstab = env
     (home / ".claude").symlink_to(d / ".claude")
     mount = d / "scripts" / "wsl-claude-mount.sh"
@@ -90,6 +93,7 @@ def test_symlink_becomes_bind_mount_with_fstab_line_and_rerun_is_a_noop(env):
 
 
 def test_install_keeps_a_bind_mounted_claude_dir(env):
+    """Install keeps a bind mounted claude dir."""
     d, home, fstab = env
     (home / ".claude").mkdir()
     install = d / "scripts" / "install.sh"
@@ -105,6 +109,7 @@ def test_install_keeps_a_bind_mounted_claude_dir(env):
 
 
 def test_non_empty_claude_dir_is_refused_and_fstab_untouched(env):
+    """Non empty claude dir is refused and fstab untouched."""
     d, home, fstab = env
     (home / ".claude").mkdir()
     (home / ".claude" / "settings.json").write_text("{}")
@@ -114,6 +119,7 @@ def test_non_empty_claude_dir_is_refused_and_fstab_untouched(env):
 
 
 def test_other_fstab_entry_on_claude_is_refused(env):
+    """Other fstab entry on claude is refused."""
     d, home, fstab = env
     (home / ".claude").symlink_to(d / ".claude")
     fstab.write_text(f"/elsewhere {home}/.claude none bind 0 0\n")
@@ -123,6 +129,7 @@ def test_other_fstab_entry_on_claude_is_refused(env):
 
 
 def test_native_linux_keeps_the_symlink(env):
+    """Native linux keeps the symlink."""
     d, home, fstab = env
     (home / ".claude").symlink_to(d / ".claude")
     r = in_ns(f"bash {d}/scripts/wsl-claude-mount.sh", home, fstab, platform="linux")
@@ -131,6 +138,7 @@ def test_native_linux_keeps_the_symlink(env):
 
 
 def test_relative_skill_links_resolve_through_the_bind_mount(env):
+    """Relative skill links resolve through the bind mount."""
     d, home, fstab = env
     (d / "skills" / "demo").mkdir(parents=True)
     (d / "skills" / "demo" / "SKILL.md").write_text("x")
@@ -150,6 +158,7 @@ def test_relative_skill_links_resolve_through_the_bind_mount(env):
 
 
 def test_existing_skills_dir_in_home_is_kept_with_a_warning(env):
+    """Existing skills dir in home is kept with a warning."""
     d, home, fstab = env
     (d / "skills").mkdir()
     (home / "skills").mkdir()

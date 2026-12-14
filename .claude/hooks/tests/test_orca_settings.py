@@ -35,6 +35,7 @@ CONFIG = {
 
 
 def make_db(path: Path, payload: dict, revision: int = 4, meta_revision: int = 8) -> None:
+    """Create an Orca profile-state database with the given settings payload and revisions."""
     path.parent.mkdir(parents=True, exist_ok=True)
     p = json.dumps(payload)
     c = sqlite3.connect(path)
@@ -59,6 +60,7 @@ def make_db(path: Path, payload: dict, revision: int = 4, meta_revision: int = 8
 
 
 def row(db: Path) -> tuple[dict, int, int, str, str, int]:
+    """Settings payload, revisions, timestamp and content hash stored in the database."""
     c = sqlite3.connect(db)
     p, rev, upd, h = c.execute(
         "SELECT payload, revision, updated_at, content_hash FROM profile_state_documents"
@@ -73,6 +75,7 @@ def row(db: Path) -> tuple[dict, int, int, str, str, int]:
 
 @pytest.fixture
 def orca(tmp_path):
+    """Orca home, database path and config file for a settings test."""
     home = tmp_path / "orca"
     db = home / "profiles" / "local-default" / "profile-state.db"
     cfg = tmp_path / "settings.json"
@@ -120,6 +123,7 @@ def fake_process(tmp_path: Path, *args: str, title: str | None = None) -> subpro
 
 
 def test_apply_merges_keys_and_rehashes(orca):
+    """Apply merges keys and rehashes."""
     home, db, cfg = orca
     make_db(db, LIVE)
     r = run("apply", home, cfg)
@@ -133,6 +137,7 @@ def test_apply_merges_keys_and_rehashes(orca):
 
 
 def test_apply_deep_merges_objects(orca):
+    """Apply deep merges objects."""
     home, db, cfg = orca
     make_db(db, LIVE)
     run("apply", home, cfg)
@@ -146,6 +151,7 @@ def test_apply_deep_merges_objects(orca):
 
 
 def test_apply_backs_up_first(orca):
+    """Apply backs up first."""
     home, db, cfg = orca
     make_db(db, LIVE)
     before = db.read_bytes()
@@ -156,6 +162,7 @@ def test_apply_backs_up_first(orca):
 
 
 def test_apply_noop_when_equal(orca):
+    """Apply noop when equal."""
     home, db, cfg = orca
     make_db(db, LIVE)
     run("apply", home, cfg)
@@ -168,6 +175,7 @@ def test_apply_noop_when_equal(orca):
 
 
 def test_apply_sets_key_missing_from_live(orca):
+    """Apply sets key missing from live."""
     home, db, cfg = orca
     make_db(db, LIVE)
     run("apply", home, cfg)
@@ -175,6 +183,7 @@ def test_apply_sets_key_missing_from_live(orca):
 
 
 def test_apply_uses_active_profile(orca):
+    """Apply uses active profile."""
     home, _, cfg = orca
     db = home / "profiles" / "work" / "profile-state.db"
     make_db(db, LIVE)
@@ -186,6 +195,7 @@ def test_apply_uses_active_profile(orca):
 
 
 def test_apply_without_db_prints_followup(orca):
+    """Apply without db prints followup."""
     home, db, cfg = orca
     r = run("apply", home, cfg)
     assert r.returncode == 4
@@ -195,6 +205,7 @@ def test_apply_without_db_prints_followup(orca):
 
 
 def test_apply_refuses_when_orca_runs(orca, tmp_path):
+    """Apply refuses when orca runs."""
     home, db, cfg = orca
     make_db(db, LIVE)
     before = db.read_bytes()
@@ -210,6 +221,7 @@ def test_apply_refuses_when_orca_runs(orca, tmp_path):
 
 
 def test_apply_refuses_when_electron_rewrote_the_title(orca, tmp_path):
+    """Apply refuses when electron rewrote the title."""
     home, db, cfg = orca
     make_db(db, LIVE)
     before = db.read_bytes()
@@ -224,6 +236,7 @@ def test_apply_refuses_when_electron_rewrote_the_title(orca, tmp_path):
 
 
 def test_apply_ignores_other_programs_named_like_orca(orca, tmp_path):
+    """Apply ignores other programs named like orca."""
     home, db, cfg = orca
     make_db(db, LIVE)
     proc = fake_proc(tmp_path / "proc", ("/usr/bin/bash", [f"{tmp_path}/orca-ide --no-sandbox"]))
@@ -279,6 +292,7 @@ def test_versioned_config_has_no_machine_specific_keys():
 
 
 def test_apply_ignores_daemon_and_children(orca, tmp_path):
+    """Apply ignores daemon and children."""
     home, db, cfg = orca
     make_db(db, LIVE)
     exe = "/opt/Orca/orca-ide"
@@ -304,6 +318,7 @@ def test_apply_ignores_daemon_and_children(orca, tmp_path):
 
 
 def test_apply_refuses_on_a_main_process_in_a_fake_proc(orca, tmp_path):
+    """Apply refuses on a main process in a fake proc."""
     home, db, cfg = orca
     make_db(db, LIVE)
     proc = fake_proc(
@@ -313,6 +328,7 @@ def test_apply_refuses_on_a_main_process_in_a_fake_proc(orca, tmp_path):
 
 
 def test_export_roundtrip(orca):
+    """Export roundtrip."""
     home, db, cfg = orca
     make_db(
         db,
@@ -336,6 +352,7 @@ def test_export_roundtrip(orca):
 
 
 def test_seed_writes_legacy_json_when_absent(orca):
+    """Seed writes legacy json when absent."""
     home, db, cfg = orca
     r = run("seed", home, cfg)
     assert r.returncode == 0, r.stderr
@@ -354,6 +371,7 @@ def test_seed_writes_legacy_json_when_absent(orca):
 
 
 def test_seed_noop_when_db_exists(orca):
+    """Seed noop when db exists."""
     home, db, cfg = orca
     make_db(db, LIVE)
     before = db.read_bytes()
@@ -363,6 +381,7 @@ def test_seed_noop_when_db_exists(orca):
 
 
 def test_seed_noop_when_json_exists(orca):
+    """Seed noop when json exists."""
     home, db, cfg = orca
     j = db.parent / "orca-data.json"
     j.parent.mkdir(parents=True)

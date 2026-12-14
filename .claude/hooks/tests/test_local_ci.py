@@ -34,6 +34,7 @@ jobs:
 
 
 def git(cwd, *args):
+    """Run a git command in a directory with a fixed author and return its output."""
     return subprocess.run(
         ["git", *args],
         cwd=cwd,
@@ -45,6 +46,7 @@ def git(cwd, *args):
 
 
 def make_repo(tmp_path, workflow=WORKFLOW):
+    """Create a git repo with one workflow file and return it with its first commit."""
     r = tmp_path / "src"
     (r / ".github" / "workflows").mkdir(parents=True)
     (r / ".github" / "workflows" / "ci.yml").write_text(workflow)
@@ -92,6 +94,7 @@ def run(tmp_path, repo, sha, *args, act=None, extra_env=None):
 
 
 def test_one_act_call_per_listed_job_with_fixed_flags(tmp_path):
+    """One act call per listed job with fixed flags."""
     repo, sha = make_repo(tmp_path)
     r = run(tmp_path, repo, sha, "--tier", "full", "--record-baseline")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -111,6 +114,7 @@ def test_one_act_call_per_listed_job_with_fixed_flags(tmp_path):
 
 
 def test_clone_excludes_untracked_and_ignored(tmp_path):
+    """Clone excludes untracked and ignored."""
     repo, sha = make_repo(tmp_path)
     (repo / ".env").write_text("SECRET=1\n")
     (repo / ".venv").mkdir()
@@ -132,6 +136,7 @@ def test_clone_is_standalone_inside_the_job(tmp_path):
 
 
 def test_clone_has_submodule_offline(tmp_path):
+    """Clone has submodule offline."""
     sub = tmp_path / "sub"
     git(tmp_path, "init", "-q", "-b", "main", str(sub))
     (sub / "f").write_text("x")
@@ -157,6 +162,7 @@ def test_clone_has_submodule_offline(tmp_path):
 
 
 def test_push_payload_ref(tmp_path):
+    """Push payload ref."""
     repo, sha = make_repo(tmp_path)
     run(
         tmp_path, repo, sha, "--ref", "refs/heads/feat/x", "--before", "0" * 40, "--record-baseline"
@@ -176,6 +182,7 @@ def test_act_gets_an_empty_github_token(tmp_path):
 
 
 def test_log_dir_is_per_ref(tmp_path):
+    """Log dir is per ref."""
     repo, sha = make_repo(tmp_path)
     run(tmp_path, repo, sha, "--ref", "refs/heads/feat/x", "--record-baseline")
     run(tmp_path, repo, sha, "--ref", "refs/heads/main", "--record-baseline")
@@ -185,6 +192,7 @@ def test_log_dir_is_per_ref(tmp_path):
 
 
 def test_missing_act_fails_closed(tmp_path):
+    """Missing act fails closed."""
     repo, sha = make_repo(tmp_path)
     r = run(tmp_path, repo, sha, act=tmp_path / "no-such-act")
     assert r.returncode == 1
@@ -192,6 +200,7 @@ def test_missing_act_fails_closed(tmp_path):
 
 
 def test_job_timeout_kills_act_and_fails(tmp_path):
+    """Job timeout kills act and fails."""
     workflow = WORKFLOW.replace("timeout-minutes: 1", "timeout-minutes: 0.02")  # 1.2 s
     repo, sha = make_repo(tmp_path, workflow)
     r = run(tmp_path, repo, sha, "--record-baseline", act=fake_act(tmp_path, body="sleep 30"))
@@ -200,6 +209,7 @@ def test_job_timeout_kills_act_and_fails(tmp_path):
 
 
 def test_pytest_summary_counts_are_parsed_and_recorded(tmp_path):
+    """Pytest summary counts are parsed and recorded."""
     repo, sha = make_repo(tmp_path)
     act = fake_act(
         tmp_path, body='echo "[ci/check] | ===== 436 passed, 2 skipped, 3 warnings in 7.23s ====="'
@@ -221,6 +231,7 @@ def test_pytest_summary_counts_are_parsed_and_recorded(tmp_path):
 
 
 def test_more_skips_than_baseline_fails(tmp_path):
+    """More skips than baseline fails."""
     repo, sha = make_repo(tmp_path)
     run(
         tmp_path,
@@ -239,6 +250,7 @@ def test_more_skips_than_baseline_fails(tmp_path):
 
 
 def test_missing_baseline_fails_closed(tmp_path):
+    """Missing baseline fails closed."""
     repo, sha = make_repo(tmp_path)
     r = run(tmp_path, repo, sha, act=fake_act(tmp_path, body='echo "== 5 passed in 1s =="'))
     assert r.returncode == 1
@@ -246,6 +258,7 @@ def test_missing_baseline_fails_closed(tmp_path):
 
 
 def test_passed_commit_is_not_rerun_but_a_later_failure_wins(tmp_path):
+    """Passed commit is not rerun but a later failure wins."""
     repo, sha = make_repo(tmp_path)
     assert run(tmp_path, repo, sha, "--record-baseline").returncode == 0
     calls = len((tmp_path / "act-calls").read_text().splitlines())
@@ -281,6 +294,7 @@ def test_passed_commit_is_not_rerun_but_a_later_failure_wins(tmp_path):
 
 
 def test_fast_tier_runs_only_fast_jobs_and_says_partial(tmp_path):
+    """Fast tier runs only fast jobs and says partial."""
     repo, sha = make_repo(tmp_path)
     git(repo, "config", "local-ci.fast-jobs", "check")
     r = run(tmp_path, repo, sha, "--tier", "fast", "--record-baseline")
@@ -292,6 +306,7 @@ def test_fast_tier_runs_only_fast_jobs_and_says_partial(tmp_path):
 
 
 def test_quiet_pytest_summary_with_act_prefix_is_counted(tmp_path):
+    """Quiet pytest summary with act prefix is counted."""
     repo, sha = make_repo(tmp_path)
     act = fake_act(
         tmp_path,
@@ -305,6 +320,7 @@ def test_quiet_pytest_summary_with_act_prefix_is_counted(tmp_path):
 
 
 def test_non_summary_lines_are_not_counted(tmp_path):
+    """Non summary lines are not counted."""
     repo, sha = make_repo(tmp_path)
     act = fake_act(
         tmp_path,
@@ -318,6 +334,7 @@ def test_non_summary_lines_are_not_counted(tmp_path):
 
 
 def test_fast_jobs_matching_no_job_fails(tmp_path):
+    """Fast jobs matching no job fails."""
     repo, sha = make_repo(tmp_path)
     git(repo, "config", "local-ci.fast-jobs", "chekc")
     r = run(tmp_path, repo, sha, "--tier", "fast", "--record-baseline")
@@ -344,6 +361,7 @@ esac
 
 
 def pr_repo(tmp_path):
+    """Create a repo with a feature branch and return the repo, the base and the head commit."""
     repo, base = make_repo(tmp_path)
     git(repo, "checkout", "-q", "-b", "feat/x")
     (repo / "a.txt").write_text("a")
@@ -353,10 +371,12 @@ def pr_repo(tmp_path):
 
 
 def statuses(tmp_path):
+    """Lines of the fake gh call log that post a commit status."""
     return [l for l in (tmp_path / "gh-calls").read_text().splitlines() if "/statuses/" in l]
 
 
 def test_pr_run_tests_the_merge_commit_and_posts_pending_then_success(tmp_path):
+    """Pr run tests the merge commit and posts pending then success."""
     repo, base, head = pr_repo(tmp_path)
     gh = fake_gh(tmp_path, head, base)
     act = fake_act(
@@ -391,6 +411,7 @@ def test_pr_run_tests_the_merge_commit_and_posts_pending_then_success(tmp_path):
 
 
 def test_pr_run_failure_posts_failure(tmp_path):
+    """Pr run failure posts failure."""
     repo, base, head = pr_repo(tmp_path)
     gh = fake_gh(tmp_path, head, base)
     r = run(
@@ -411,6 +432,7 @@ def test_pr_run_failure_posts_failure(tmp_path):
 
 @pytest.mark.parametrize("signum", [signal.SIGINT, signal.SIGHUP])
 def test_pr_run_killed_posts_failure_not_pending(tmp_path, signum):
+    """Pr run killed posts failure not pending."""
     repo, base, head = pr_repo(tmp_path)
     gh = fake_gh(tmp_path, head, base)
     env = {
@@ -437,6 +459,7 @@ def test_pr_run_killed_posts_failure_not_pending(tmp_path, signum):
 
 
 def test_pr_merge_conflict_posts_failure(tmp_path):
+    """Pr merge conflict posts failure."""
     repo, _base, head = pr_repo(tmp_path)
     git(repo, "checkout", "-q", "main")
     (repo / "a.txt").write_text("conflict")
@@ -461,6 +484,7 @@ def test_pr_merge_conflict_posts_failure(tmp_path):
 
 
 def test_pr_missing_commit_after_fetch_posts_failure(tmp_path):
+    """Pr missing commit after fetch posts failure."""
     repo, base, head = pr_repo(tmp_path)
     gh = fake_gh(
         tmp_path, "c" * 40, base
@@ -486,6 +510,7 @@ def test_pr_missing_commit_after_fetch_posts_failure(tmp_path):
 
 
 def test_sigterm_kills_act_and_exits_non_zero(tmp_path):
+    """Sigterm kills act and exits non zero."""
     repo, sha = make_repo(tmp_path)
     act = fake_act(tmp_path, body=f'echo $$ > "{tmp_path}/act-pid"; sleep 30')
     env = {
@@ -528,6 +553,7 @@ def test_sigterm_kills_act_and_exits_non_zero(tmp_path):
 
 
 def test_passed_pr_is_not_rerun_but_its_success_status_is_reposted(tmp_path):
+    """Passed pr is not rerun but its success status is reposted."""
     repo, base, head = pr_repo(tmp_path)
     gh = fake_gh(tmp_path, head, base)
     env = {"LOCAL_CI_GH": str(gh)}
@@ -543,6 +569,7 @@ def test_passed_pr_is_not_rerun_but_its_success_status_is_reposted(tmp_path):
 
 
 def test_failed_final_post_fails_a_successful_run(tmp_path):
+    """Failed final post fails a successful run."""
     repo, base, head = pr_repo(tmp_path)
     gh = fake_gh(tmp_path, head, base, fail_state="success")
     r = run(
@@ -562,6 +589,7 @@ def test_failed_final_post_fails_a_successful_run(tmp_path):
 
 
 def test_failed_final_post_keeps_a_failed_run_result(tmp_path):
+    """Failed final post keeps a failed run result."""
     repo, base, head = pr_repo(tmp_path)
     gh = fake_gh(tmp_path, head, base, fail_state="failure")
     r = run(
@@ -581,6 +609,7 @@ def test_failed_final_post_keeps_a_failed_run_result(tmp_path):
 
 
 def base_env(tmp_path, act, **extra):
+    """Environment for a local-ci run with a fake act, home and image id."""
     return {
         **os.environ,
         **GIT_ENV,
@@ -592,6 +621,7 @@ def base_env(tmp_path, act, **extra):
 
 
 def act_count(tmp_path):
+    """Number of times the fake act was called."""
     p = tmp_path / "act-calls"
     return len(p.read_text().splitlines()) if p.exists() else 0
 
@@ -613,6 +643,7 @@ esac
 
 
 def test_signal_removes_act_containers_and_networks(tmp_path):
+    """Signal removes act containers and networks."""
     repo, sha = make_repo(tmp_path)
     act = fake_act(tmp_path, body=f'echo $$ > "{tmp_path}/act-pid"; sleep 30')
     env = base_env(tmp_path, act, LOCAL_CI_DOCKER=str(fake_docker(tmp_path)))
@@ -647,6 +678,7 @@ def test_signal_removes_act_containers_and_networks(tmp_path):
 
 def test_second_sigint_during_cleanup_still_posts_failure(tmp_path):
     # `timeout -s INT` or Ctrl-C: uv forwards SIGINT, so Python gets two ~0.2 s apart; the second lands in `finally`.
+    """Second sigint during cleanup still posts failure."""
     repo, base, head = pr_repo(tmp_path)
     act = fake_act(tmp_path, body=f'echo $$ > "{tmp_path}/act-pid"; sleep 30')
     env = base_env(
@@ -679,6 +711,7 @@ def test_second_sigint_during_cleanup_still_posts_failure(tmp_path):
 
 
 def test_pr_run_uses_the_merge_commits_submodule_commit(tmp_path):
+    """Pr run uses the merge commits submodule commit."""
     sub = tmp_path / "sub"
     git(tmp_path, "init", "-q", "-b", "main", str(sub))
     (sub / "f").write_text("1\n")
@@ -721,6 +754,7 @@ def test_pr_run_uses_the_merge_commits_submodule_commit(tmp_path):
 
 
 def test_push_run_without_ref_fails(tmp_path):
+    """Push run without ref fails."""
     repo, sha = make_repo(tmp_path)
     r = subprocess.run(
         [str(LOCAL_CI), "run", "--repo", str(repo), "--record-baseline", sha],
@@ -735,6 +769,7 @@ def test_push_run_without_ref_fails(tmp_path):
 
 
 def test_success_on_another_ref_does_not_skip_the_run(tmp_path):
+    """Success on another ref does not skip the run."""
     repo, sha = make_repo(tmp_path)
     assert (
         run(tmp_path, repo, sha, "--ref", "refs/heads/feat/x", "--record-baseline").returncode == 0
@@ -745,6 +780,7 @@ def test_success_on_another_ref_does_not_skip_the_run(tmp_path):
 
 
 def test_changed_workflow_list_does_not_skip_the_run(tmp_path):
+    """Changed workflow list does not skip the run."""
     repo, _ = make_repo(tmp_path)
     (repo / ".github" / "workflows" / "ci2.yml").write_text(WORKFLOW)
     git(repo, "add", ".")
@@ -758,6 +794,7 @@ def test_changed_workflow_list_does_not_skip_the_run(tmp_path):
 
 
 def test_changed_fast_jobs_does_not_skip_a_fast_run(tmp_path):
+    """Changed fast jobs does not skip a fast run."""
     repo, sha = make_repo(tmp_path)
     git(repo, "config", "local-ci.fast-jobs", "check")
     assert run(tmp_path, repo, sha, "--tier", "fast", "--record-baseline").returncode == 0
@@ -768,6 +805,7 @@ def test_changed_fast_jobs_does_not_skip_a_fast_run(tmp_path):
 
 
 def test_pr_run_records_its_merge_ref_and_pull_request_baseline(tmp_path):
+    """Pr run records its merge ref and pull request baseline."""
     repo, base, head = pr_repo(tmp_path)
     r = run(
         tmp_path,
@@ -788,6 +826,7 @@ def test_pr_run_records_its_merge_ref_and_pull_request_baseline(tmp_path):
 
 
 def test_baseline_is_per_ref(tmp_path):
+    """Baseline is per ref."""
     repo, sha = make_repo(tmp_path)
     act = fake_act(tmp_path, body='echo "== 5 passed, 1 skipped in 1s =="')
     assert (
@@ -802,6 +841,7 @@ def test_baseline_is_per_ref(tmp_path):
 
 
 def test_exact_baseline_wins_and_job_baseline_is_the_fallback(tmp_path):
+    """Exact baseline wins and job baseline is the fallback."""
     repo, sha = make_repo(tmp_path)
     state = tmp_path / "home" / "acme__widget"
     state.mkdir(parents=True)
@@ -822,14 +862,17 @@ def test_exact_baseline_wins_and_job_baseline_is_the_fallback(tmp_path):
 
 
 def skips(tmp_path, n):
+    """A fake act whose pytest summary reports n skipped tests."""
     return fake_act(tmp_path, body=f'echo "== 5 passed, {n} skipped in 1s =="')
 
 
 def baselines(tmp_path):
+    """The recorded skip baselines of the test repo, read from its baseline file."""
     return json.loads((tmp_path / "home" / "acme__widget" / "baseline.json").read_text())
 
 
 def test_recording_on_a_feature_branch_also_writes_the_branch_class_key(tmp_path):
+    """Recording on a feature branch also writes the branch class key."""
     repo, sha = make_repo(tmp_path)
     assert (
         run(
@@ -850,6 +893,7 @@ def test_recording_on_a_feature_branch_also_writes_the_branch_class_key(tmp_path
 
 
 def test_a_new_feature_branch_uses_the_branch_class_baseline(tmp_path):
+    """A new feature branch uses the branch class baseline."""
     repo, sha = make_repo(tmp_path)
     run(
         tmp_path,
@@ -866,6 +910,7 @@ def test_a_new_feature_branch_uses_the_branch_class_baseline(tmp_path):
 
 
 def test_skips_above_the_branch_class_baseline_fail(tmp_path):
+    """Skips above the branch class baseline fail."""
     repo, sha = make_repo(tmp_path)
     run(
         tmp_path,
@@ -882,6 +927,7 @@ def test_skips_above_the_branch_class_baseline_fail(tmp_path):
 
 
 def test_exact_ref_baseline_wins_over_the_branch_class(tmp_path):
+    """Exact ref baseline wins over the branch class."""
     repo, sha = make_repo(tmp_path)
     state = tmp_path / "home" / "acme__widget"
     state.mkdir(parents=True)
@@ -898,6 +944,7 @@ def test_exact_ref_baseline_wins_over_the_branch_class(tmp_path):
 
 
 def test_a_deploy_branch_never_uses_the_branch_class_baseline(tmp_path):
+    """A deploy branch never uses the branch class baseline."""
     repo, sha = make_repo(tmp_path)
     run(
         tmp_path,
@@ -914,6 +961,7 @@ def test_a_deploy_branch_never_uses_the_branch_class_baseline(tmp_path):
 
 
 def test_recording_on_a_deploy_branch_writes_no_branch_class_key(tmp_path):
+    """Recording on a deploy branch writes no branch class key."""
     repo, sha = make_repo(tmp_path)
     git(repo, "config", "local-ci.deploy-branches", "main release")
     for ref in ("refs/heads/main", "refs/heads/release"):
@@ -927,6 +975,7 @@ def test_recording_on_a_deploy_branch_writes_no_branch_class_key(tmp_path):
 
 
 def test_a_pull_request_run_never_uses_the_branch_class_baseline(tmp_path):
+    """A pull request run never uses the branch class baseline."""
     repo, base, head = pr_repo(tmp_path)
     run(
         tmp_path,
@@ -953,6 +1002,7 @@ def test_a_pull_request_run_never_uses_the_branch_class_baseline(tmp_path):
 
 
 def test_recording_a_pull_request_run_writes_no_branch_class_key(tmp_path):
+    """Recording a pull request run writes no branch class key."""
     repo, base, head = pr_repo(tmp_path)
     r = run(
         tmp_path,
@@ -970,6 +1020,7 @@ def test_recording_a_pull_request_run_writes_no_branch_class_key(tmp_path):
 
 
 def test_git_dir_from_the_environment_is_ignored(tmp_path):
+    """Git dir from the environment is ignored."""
     repo, first = make_repo(tmp_path)
     git(repo, "commit", "-q", "--allow-empty", "-m", "second")
     index = (repo / ".git" / "index").read_bytes()
@@ -981,6 +1032,7 @@ def test_git_dir_from_the_environment_is_ignored(tmp_path):
 
 
 def test_empty_job_list_fails(tmp_path):
+    """Empty job list fails."""
     repo, sha = make_repo(tmp_path, workflow="name: ci\non: [push]\njobs: {}\n")
     r = run(tmp_path, repo, sha, "--record-baseline")
     assert r.returncode == 1

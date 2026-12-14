@@ -9,6 +9,7 @@ SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "replay-bash-rules.py
 
 
 def line(tool_id: str, command: str, ts: str) -> str:
+    """One transcript line holding a Bash tool call."""
     block = {"type": "tool_use", "id": tool_id, "name": "Bash", "input": {"command": command}}
     return (
         json.dumps({"type": "assistant", "timestamp": ts, "message": {"content": [block]}}) + "\n"
@@ -16,6 +17,7 @@ def line(tool_id: str, command: str, ts: str) -> str:
 
 
 def test_counts_dedupes_and_lists_every_prompt(tmp_path):
+    """Counts dedupes and lists every prompt."""
     now = datetime.now(timezone.utc)
     today, old = (
         now.strftime("%Y-%m-%dT%H:%M:%S.000Z"),

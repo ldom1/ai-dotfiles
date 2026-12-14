@@ -18,6 +18,7 @@ STUB_CONTEXT = "echo note; echo '--- AI-AGENTS PITFALLS (constraints) ---'; echo
 
 
 def exe(path: Path, body: str) -> None:
+    """Write an executable bash script."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("#!/usr/bin/env bash\n" + body + "\n")
     path.chmod(0o755)
@@ -42,6 +43,7 @@ def setup(tmp_path: Path, sync: str = "", context: str = STUB_CONTEXT, vibe: str
 
 
 def run(env: dict, *args: str) -> subprocess.CompletedProcess:
+    """Run vibe-brain with arguments and return the process result."""
     return subprocess.run(
         ["bash", str(VIBE_BRAIN), *args],
         env=env,
@@ -53,14 +55,17 @@ def run(env: dict, *args: str) -> subprocess.CompletedProcess:
 
 
 def log_of(tmp_path: Path) -> list[str]:
+    """Lines of the stub call log."""
     return (tmp_path / "log").read_text().splitlines()
 
 
 def ctx_file(env: dict) -> Path:
+    """Path of the Vibe brain context file in the fake home."""
     return Path(env["HOME"]) / ".vibe" / "brain-context.md"
 
 
 def test_runs_start_context_vibe_end_in_order(tmp_path):
+    """Runs start context vibe end in order."""
     env = setup(
         tmp_path, vibe=f'cp "$HOME/.vibe/brain-context.md" {tmp_path}/seen'
     )  # what Vibe can read
@@ -82,18 +87,21 @@ def test_runs_start_context_vibe_end_in_order(tmp_path):
 
 
 def test_leaves_the_context_file_of_another_launcher(tmp_path):
+    """Leaves the context file of another launcher."""
     env = setup(tmp_path, vibe='printf "cwd: /x\\npid: 1\\n" >"$HOME/.vibe/brain-context.md"')
     assert run(env).returncode == 0
     assert ctx_file(env).read_text() == "cwd: /x\npid: 1\n"
 
 
 def test_runs_end_once_and_returns_vibes_code_on_failure(tmp_path):
+    """Runs end once and returns vibes code on failure."""
     r = run(setup(tmp_path, vibe="exit 3"))
     assert r.returncode == 3
     assert log_of(tmp_path).count("sync end") == 1
 
 
 def test_skips_end_when_start_fails(tmp_path):
+    """Skips end when start fails."""
     r = run(setup(tmp_path, sync='[ "$1" = start ] && exit 1\nexit 0', vibe="exit 4"))
     assert r.returncode == 4
     assert any(line.startswith("vibe") for line in log_of(tmp_path))
@@ -102,6 +110,7 @@ def test_skips_end_when_start_fails(tmp_path):
 
 
 def test_keeps_no_partial_context(tmp_path):
+    """Keeps no partial context."""
     env = setup(tmp_path, context="echo half a block; exit 1")
     r = run(env)
     assert r.returncode == 0
@@ -115,6 +124,7 @@ def test_keeps_no_partial_context(tmp_path):
     "sig, code", [(signal.SIGTERM, 143), (signal.SIGINT, 130), (signal.SIGHUP, 129)]
 )
 def test_signal_runs_end_once_and_exits_128_plus_n(tmp_path, sig, code):
+    """Signal runs end once and exits 128 plus n."""
     marker = tmp_path / "started"
     env = setup(tmp_path, vibe=f"touch {marker}\nexec sleep 30")
     p = subprocess.Popen(
@@ -138,12 +148,14 @@ def test_signal_runs_end_once_and_exits_128_plus_n(tmp_path, sig, code):
 
 
 def test_keeps_vibes_code_when_end_fails(tmp_path):
+    """Keeps vibes code when end fails."""
     r = run(setup(tmp_path, sync='[ "$1" = end ] && exit 1\nexit 0'))
     assert r.returncode == 0
     assert "sync.sh end" in r.stderr
 
 
 def pitfalls(target: int) -> str:
+    """Pitfalls note text just over the target size in bytes."""
     text, i = "---\ntitle: pitfalls\n---\n\nIntro.\n\n", 0
     while True:
         sec = f"## Section {i}\n" + "".join(
@@ -155,6 +167,7 @@ def pitfalls(target: int) -> str:
 
 
 def vault(tmp_path: Path, pitfalls_size: int) -> dict:
+    """Create a vault with a project note and a pitfalls note of the given size."""
     v = tmp_path / "vault"
     (v / "projects").mkdir(parents=True)
     (v / "projects/proj.md").write_text(
@@ -178,6 +191,7 @@ def vault(tmp_path: Path, pitfalls_size: int) -> dict:
     "size, note_kept", [(1000, True), (6000, True), (8700, False), (12000, False)]
 )
 def test_brain_context_stays_within_budget_and_pitfalls_win(tmp_path, size, note_kept):
+    """Brain context stays within budget and pitfalls win."""
     env = vault(tmp_path, size)
     out = subprocess.run(
         ["bash", str(CONTEXT)],
@@ -202,6 +216,7 @@ def test_brain_context_stays_within_budget_and_pitfalls_win(tmp_path, size, note
 
 
 def test_prewarm_injects_pitfalls_inline(tmp_path):
+    """Prewarm injects pitfalls inline."""
     env = vault(tmp_path, 3000)
     dot = tmp_path / "dot"
     for rel in (
@@ -231,6 +246,7 @@ def test_prewarm_injects_pitfalls_inline(tmp_path):
 
 
 def test_brain_context_names_the_project_memory_and_a_missing_note(tmp_path):
+    """Brain context names the project memory and a missing note."""
     env = vault(tmp_path, 3000)
     (tmp_path / "vault/projects/proj.md").unlink()
     out = subprocess.run(

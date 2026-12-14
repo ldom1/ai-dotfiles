@@ -28,6 +28,7 @@ level: maîtrise
 
 
 def write(vault: Path, rel: str, text: str) -> Path:
+    """Write a note in the vault, creating its folders, and return its path."""
     path = vault / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
@@ -35,10 +36,12 @@ def write(vault: Path, rel: str, text: str) -> Path:
 
 
 def element(level: str, title: str, extra: str = "") -> str:
+    """Text of an ontology note of a given level and title."""
     return f'---\ntitle: "{title}"\ncreated: 2026-11-20\ntags: [ontologie, {level}]\nstatus: active\n{extra}---\n\n# {title}\n'
 
 
 def project(vault: Path, slug: str, links: str, logs: tuple[str, ...] = ()) -> Path:
+    """Write a project note with its ontology links and the given implementation logs."""
     for name in logs:
         write(vault, f"inbox/daily/implementation/{slug}/{name}", "## log\n")
     return write(
@@ -78,11 +81,13 @@ def vault_ok(tmp_path: Path) -> Path:
 
 
 def run(capsys, *argv: str) -> tuple[int, str]:
+    """Run ontologie.main with arguments and return its exit code and output."""
     code = onto.main(list(argv))
     return code, capsys.readouterr().out
 
 
 def prop(path: Path, key: str) -> str | None:
+    """Value of a frontmatter property of a note, or None when it is absent."""
     for line in path.read_text(encoding="utf-8").split("\n---\n", 1)[0].splitlines():
         if line.startswith(f"{key}:"):
             return line.split(":", 1)[1].strip()
@@ -90,6 +95,7 @@ def prop(path: Path, key: str) -> str | None:
 
 
 def test_activity_writes_the_month_of_the_latest_project_log(tmp_path, capsys):
+    """Activity writes the month of the latest project log."""
     v = vault_ok(tmp_path)
     code, out = run(capsys, "activity", str(v))
     assert code == 0 and out.strip() == "OK 3 notes, 3 changed"
@@ -101,6 +107,7 @@ def test_activity_writes_the_month_of_the_latest_project_log(tmp_path, capsys):
 
 
 def test_activity_takes_the_latest_month_over_several_projects(tmp_path, capsys):
+    """Activity takes the latest month over several projects."""
     v = vault_ok(tmp_path)
     project(v, "old", "[[slurm]]", ("2025-12-30-x.md",))
     project(v, "new", "[[python]]", ("2027-01-02-y.md", "notes.md"))
@@ -110,6 +117,7 @@ def test_activity_takes_the_latest_month_over_several_projects(tmp_path, capsys)
 
 
 def test_activity_project_with_no_log_gives_no_date(tmp_path, capsys):
+    """Activity project with no log gives no date."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -123,6 +131,7 @@ def test_activity_project_with_no_log_gives_no_date(tmp_path, capsys):
 
 
 def test_activity_second_run_changes_nothing(tmp_path, capsys):
+    """Activity second run changes nothing."""
     v = vault_ok(tmp_path)
     run(capsys, "activity", str(v))
     before = (v / "ontologie/technologies/slurm.md").read_bytes()
@@ -132,6 +141,7 @@ def test_activity_second_run_changes_nothing(tmp_path, capsys):
 
 
 def test_activity_keeps_the_rest_of_the_note_byte_for_byte(tmp_path, capsys):
+    """Activity keeps the rest of the note byte for byte."""
     v = vault_ok(tmp_path)
     run(capsys, "activity", str(v))
     after = (v / "ontologie/technologies/slurm.md").read_text(encoding="utf-8")
@@ -141,6 +151,7 @@ def test_activity_keeps_the_rest_of_the_note_byte_for_byte(tmp_path, capsys):
 
 
 def test_activity_reads_the_logs_of_the_renamed_project_only(tmp_path, capsys):
+    """Activity reads the logs of the renamed project only."""
     v = vault_ok(tmp_path)
     (v / "projects/hpc.md").rename(
         v / "projects/crystal.md"
@@ -151,6 +162,7 @@ def test_activity_reads_the_logs_of_the_renamed_project_only(tmp_path, capsys):
 
 
 def test_activity_removes_the_date_when_no_project_links_the_element(tmp_path, capsys):
+    """Activity removes the date when no project links the element."""
     v = vault_ok(tmp_path)
     run(capsys, "activity", str(v))
     project(v, "hpc", "[[python]]", ())  # slurm and the sujet are no longer linked
@@ -161,6 +173,7 @@ def test_activity_removes_the_date_when_no_project_links_the_element(tmp_path, c
 
 
 def test_activity_counts_only_the_ontologie_section_of_project_notes(tmp_path, capsys):
+    """Activity counts only the ontologie section of project notes."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -177,11 +190,13 @@ def test_activity_counts_only_the_ontologie_section_of_project_notes(tmp_path, c
 
 
 def test_check_clean_vault_is_ok(tmp_path, capsys):
+    """Check clean vault is ok."""
     code, out = run(capsys, "check", str(vault_ok(tmp_path)))
     assert (code, out.strip()) == (0, "OK 4 elements")
 
 
 def test_check_dangling_link_in_a_project_section(tmp_path, capsys):
+    """Check dangling link in a project section."""
     v = vault_ok(tmp_path)
     project(v, "hpc", "[[slurm]] [[python]] [[monte-carlo]] [[slrum]]")
     code, out = run(capsys, "check", str(v))
@@ -190,6 +205,7 @@ def test_check_dangling_link_in_a_project_section(tmp_path, capsys):
 
 
 def test_check_project_section_link_to_a_note_outside_ontologie(tmp_path, capsys):
+    """Check project section link to a note outside ontologie."""
     v = vault_ok(tmp_path)
     write(v, "resources/docker-patterns.md", "# rules\n")
     project(v, "hpc", "[[slurm]] [[python]] [[monte-carlo]] [[docker-patterns]]")
@@ -202,6 +218,7 @@ def test_check_project_section_link_to_a_note_outside_ontologie(tmp_path, capsys
 
 
 def test_check_property_link_to_the_wrong_level(tmp_path, capsys):
+    """Check property link to the wrong level."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -226,6 +243,7 @@ def test_check_property_link_to_the_wrong_level(tmp_path, capsys):
 
 
 def test_check_duplicate_file_name_in_the_vault(tmp_path, capsys):
+    """Check duplicate file name in the vault."""
     v = vault_ok(tmp_path)
     write(v, "projects/slurm.md", "---\ntitle: slurm\n---\n")
     code, out = run(capsys, "check", str(v))
@@ -234,6 +252,7 @@ def test_check_duplicate_file_name_in_the_vault(tmp_path, capsys):
 
 
 def test_check_archive_copies_are_not_duplicates(tmp_path, capsys):
+    """Check archive copies are not duplicates."""
     v = vault_ok(tmp_path)
     write(v, "archive/slurm.md", "# old\n")
     code, _ = run(capsys, "check", str(v))
@@ -241,6 +260,7 @@ def test_check_archive_copies_are_not_duplicates(tmp_path, capsys):
 
 
 def test_check_sujet_without_concept(tmp_path, capsys):
+    """Check sujet without concept."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -253,6 +273,7 @@ def test_check_sujet_without_concept(tmp_path, capsys):
 
 
 def test_check_values_outside_the_allowed_lists(tmp_path, capsys):
+    """Check values outside the allowed lists."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -279,6 +300,7 @@ def test_check_values_outside_the_allowed_lists(tmp_path, capsys):
 
 
 def test_check_sujet_without_asked_by(tmp_path, capsys):
+    """Check sujet without asked by."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -290,6 +312,7 @@ def test_check_sujet_without_asked_by(tmp_path, capsys):
 
 
 def test_check_unlinked_element_is_a_warning(tmp_path, capsys):
+    """Check unlinked element is a warning."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -303,6 +326,7 @@ def test_check_unlinked_element_is_a_warning(tmp_path, capsys):
 
 
 def test_check_note_without_frontmatter(tmp_path, capsys):
+    """Check note without frontmatter."""
     v = vault_ok(tmp_path)
     write(v, "ontologie/concepts/vide.md", "# vide\n")
     code, out = run(capsys, "check", str(v))
@@ -310,12 +334,14 @@ def test_check_note_without_frontmatter(tmp_path, capsys):
 
 
 def test_no_vault_is_an_error(tmp_path, capsys, monkeypatch):
+    """No vault is an error."""
     monkeypatch.delenv("BRAIN_PATH", raising=False)
     assert onto.main(["check"]) == 2
     assert onto.main(["check", str(tmp_path / "missing")]) == 2
 
 
 def test_check_project_or_rules_link_to_a_missing_note(tmp_path, capsys):
+    """Check project or rules link to a missing note."""
     v = vault_ok(tmp_path)
     write(v, "resources/python-patterns.md", "# rules\n")
     write(
@@ -337,6 +363,7 @@ def test_check_project_or_rules_link_to_a_missing_note(tmp_path, capsys):
 
 
 def test_vault_without_an_ontologie_folder_is_an_error_not_ok(tmp_path, capsys):
+    """Vault without an ontologie folder is an error not ok."""
     (tmp_path / "projects").mkdir()
     for command in ("check", "activity"):
         code, out = run(capsys, command, str(tmp_path))
@@ -344,6 +371,7 @@ def test_vault_without_an_ontologie_folder_is_an_error_not_ok(tmp_path, capsys):
 
 
 def test_check_ignores_the_obsidian_trash(tmp_path, capsys):
+    """Check ignores the obsidian trash."""
     v = vault_ok(tmp_path)
     write(v, ".trash/slurm.md", "# deleted\n")
     code, out = run(capsys, "check", str(v))
@@ -351,6 +379,7 @@ def test_check_ignores_the_obsidian_trash(tmp_path, capsys):
 
 
 def test_links_with_alias_or_heading_and_a_section_that_is_not_last(tmp_path, capsys):
+    """Links with alias or heading and a section that is not last."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -365,6 +394,7 @@ def test_links_with_alias_or_heading_and_a_section_that_is_not_last(tmp_path, ca
 
 
 def test_check_reports_a_repeated_dangling_link_once(tmp_path, capsys):
+    """Check reports a repeated dangling link once."""
     v = vault_ok(tmp_path)
     project(v, "hpc", "[[slurm]] [[python]] [[monte-carlo]] [[slrum]] [[slrum]]")
     _, out = run(capsys, "check", str(v))
@@ -375,11 +405,13 @@ SECTION = "## Dans le vault\n"
 
 
 def vault_section(path: Path) -> str | None:
+    """Text after the ontology section heading of a note, or None when it has none."""
     text = path.read_text(encoding="utf-8")
     return text.split(SECTION, 1)[1] if SECTION in text else None
 
 
 def test_mentions_lists_projects_then_notes_by_group(tmp_path, capsys):
+    """Mentions lists projects then notes by group."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -402,6 +434,7 @@ def test_mentions_lists_projects_then_notes_by_group(tmp_path, capsys):
 
 
 def test_mentions_a_link_to_another_note_is_not_a_mention_but_a_direct_link_is(tmp_path, capsys):
+    """Mentions a link to another note is not a mention but a direct link is."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -417,6 +450,7 @@ def test_mentions_a_link_to_another_note_is_not_a_mention_but_a_direct_link_is(t
 
 
 def test_mentions_match_property_replaces_the_title_and_aliases(tmp_path, capsys):
+    """Mentions match property replaces the title and aliases."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -437,6 +471,7 @@ def test_mentions_match_property_replaces_the_title_and_aliases(tmp_path, capsys
 
 
 def test_mentions_default_match_wants_whole_words(tmp_path, capsys):
+    """Mentions default match wants whole words."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -451,6 +486,7 @@ def test_mentions_default_match_wants_whole_words(tmp_path, capsys):
 
 
 def test_mentions_second_run_changes_nothing_and_keeps_the_text_above(tmp_path, capsys):
+    """Mentions second run changes nothing and keeps the text above."""
     v = vault_ok(tmp_path)
     note = v / "ontologie/technologies/slurm.md"
     note.write_text(
@@ -465,6 +501,7 @@ def test_mentions_second_run_changes_nothing_and_keeps_the_text_above(tmp_path, 
 
 
 def test_mentions_concept_takes_the_projects_of_its_technologies_and_sujets(tmp_path, capsys):
+    """Mentions concept takes the projects of its technologies and sujets."""
     v = vault_ok(tmp_path)
     project(v, "other", "[[slurm]]")
     project(v, "third", "[[python]]")  # python has no concept
@@ -476,6 +513,7 @@ def test_mentions_concept_takes_the_projects_of_its_technologies_and_sujets(tmp_
 
 
 def test_mentions_keeps_the_ten_notes_with_most_matches(tmp_path, capsys):
+    """Mentions keeps the ten notes with most matches."""
     v = vault_ok(tmp_path)
     for i in range(1, 13):
         write(
@@ -494,6 +532,7 @@ def test_mentions_keeps_the_ten_notes_with_most_matches(tmp_path, capsys):
 
 
 def test_mentions_skips_the_archive_and_a_file_name_that_is_not_unique(tmp_path, capsys):
+    """Mentions skips the archive and a file name that is not unique."""
     v = vault_ok(tmp_path)
     write(v, "resources/archive/old.md", "slurm\n")
     write(v, "resources/a/CONTEXT.md", "slurm\n")
@@ -504,6 +543,7 @@ def test_mentions_skips_the_archive_and_a_file_name_that_is_not_unique(tmp_path,
 
 
 def test_mentions_removes_the_section_of_an_element_that_nothing_names(tmp_path, capsys):
+    """Mentions removes the section of an element that nothing names."""
     v = vault_ok(tmp_path)
     lonely = write(
         v,
@@ -518,6 +558,7 @@ def test_mentions_removes_the_section_of_an_element_that_nothing_names(tmp_path,
 
 
 def test_mentions_shows_as_many_notes_as_the_setting_says(tmp_path, capsys, monkeypatch):
+    """Mentions shows as many notes as the setting says."""
     v = vault_ok(tmp_path)
     for i in range(1, 6):
         write(v, f"inbox/daily/implementation/x/2026-01-0{i}-n.md", "slurm\n")
@@ -535,12 +576,14 @@ def test_mentions_shows_as_many_notes_as_the_setting_says(tmp_path, capsys, monk
 
 
 def test_vault_comes_from_brain_path_when_no_argument_is_given(tmp_path, capsys, monkeypatch):
+    """Vault comes from brain path when no argument is given."""
     v = vault_ok(tmp_path)
     monkeypatch.setenv("BRAIN_PATH", str(v))
     assert run(capsys, "check") == (0, "OK 4 elements\n")
 
 
 def test_check_fails_on_a_match_value_that_is_not_a_regular_expression(tmp_path, capsys):
+    """Check fails on a match value that is not a regular expression."""
     v = vault_ok(tmp_path)
     write(
         v,
@@ -559,6 +602,7 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 def test_capture_skill_names_the_commands_and_the_two_bans():
+    """Capture skill names the commands and the two bans."""
     text = (REPO / "skills/capture/SKILL.md").read_text(encoding="utf-8")
     section = text.split("## 3a. Ontologie (MANDATORY", 1)[1].split("\n## ", 1)[0]
     assert "uv run --script ~/ai-dotfiles/scripts/ontologie.py activity" in section
@@ -572,6 +616,7 @@ def test_capture_skill_names_the_commands_and_the_two_bans():
 
 
 def test_brain_audit_connect_runs_the_check_and_never_merges_alone():
+    """Brain audit connect runs the check and never merges alone."""
     text = (REPO / "skills/brain-audit/skills/connect/SKILL.md").read_text(encoding="utf-8")
     section = text.split("## Ontologie", 1)[1]
     assert "ontologie.py check" in section and "ontologie.py activity" in section

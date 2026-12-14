@@ -10,6 +10,7 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 def setup(tmp_path: Path):
+    """Create a vault, a brain env file, a git repo and a transcript file."""
     vault = tmp_path / "vault"
     vault.mkdir()
     env_file = tmp_path / "brain.env"
@@ -49,6 +50,7 @@ def setup(tmp_path: Path):
 
 
 def run(env_file: Path, repo: Path, t: Path, tmp_path: Path, trigger: str = "auto"):
+    """Run the PreCompact hook on a transcript and return the process result."""
     event = {
         "session_id": "abcdef123456",
         "transcript_path": str(t),
@@ -72,6 +74,7 @@ def run(env_file: Path, repo: Path, t: Path, tmp_path: Path, trigger: str = "aut
 
 
 def test_writes_checkpoint_with_branch_files_and_prompts(tmp_path):
+    """Writes checkpoint with branch files and prompts."""
     vault, env_file, repo, t = setup(tmp_path)
     run(env_file, repo, t, tmp_path)
     note = (vault / "inbox/daily/checkpoints/demo" / f"{date.today():%Y-%m-%d}.md").read_text()
@@ -82,6 +85,7 @@ def test_writes_checkpoint_with_branch_files_and_prompts(tmp_path):
 
 
 def test_second_compaction_appends(tmp_path):
+    """Second compaction appends."""
     vault, env_file, repo, t = setup(tmp_path)
     run(env_file, repo, t, tmp_path, "auto")
     run(env_file, repo, t, tmp_path, "manual")
@@ -90,12 +94,14 @@ def test_second_compaction_appends(tmp_path):
 
 
 def test_never_writes_to_implementation_logs(tmp_path):
+    """Never writes to implementation logs."""
     vault, env_file, repo, t = setup(tmp_path)
     run(env_file, repo, t, tmp_path)
     assert not (vault / "inbox/daily/implementation").exists()
 
 
 def test_no_vault_is_silent(tmp_path):
+    """No vault is silent."""
     _, _, repo, t = setup(tmp_path)
     event = {"session_id": "s", "transcript_path": str(t), "cwd": str(repo), "trigger": "auto"}
     r = subprocess.run(
@@ -110,6 +116,7 @@ def test_no_vault_is_silent(tmp_path):
 
 
 def test_resume_context_from_transcript(tmp_path):
+    """Resume context from transcript."""
     vault, env_file, repo, t = setup(tmp_path)
     subprocess.run(
         [
@@ -250,10 +257,12 @@ def test_resume_context_from_transcript(tmp_path):
 
 
 def checkpoint(vault: Path, slug: str) -> str:
+    """Text of today's checkpoint note of a project."""
     return (vault / "inbox/daily/checkpoints" / slug / f"{date.today():%Y-%m-%d}.md").read_text()
 
 
 def test_worktree_named_agent_uses_repo_slug(tmp_path):
+    """Worktree named agent uses repo slug."""
     vault, env_file, _, t = setup(tmp_path)
     clone = tmp_path / "agent-abc123"
     subprocess.run(["git", "init", "-q", "-b", "main", str(clone)], check=True)
@@ -275,6 +284,7 @@ def test_worktree_named_agent_uses_repo_slug(tmp_path):
 
 
 def test_slug_falls_back_to_dir_name_without_load_sh(tmp_path):
+    """Slug falls back to dir name without load sh."""
     vault, env_file, repo, t = setup(tmp_path)
     (repo / ".brain-project").unlink()
     event = {"session_id": "s", "transcript_path": str(t), "cwd": str(repo), "trigger": "auto"}
@@ -295,6 +305,7 @@ def test_slug_falls_back_to_dir_name_without_load_sh(tmp_path):
 
 
 def redacted(tmp_path, text: str) -> str:
+    """Checkpoint text written after a transcript line that holds the given text."""
     vault, env_file, repo, t = setup(tmp_path)
     line = {
         "type": "assistant",
@@ -307,6 +318,7 @@ def redacted(tmp_path, text: str) -> str:
 
 
 def test_redacts_known_token_formats(tmp_path):
+    """Redacts known token formats."""
     raw = (
         "key AKIA" + "ABCDEFGHIJKLMNOP, then st." + "0123456789abcdef0123456789abcdef.x"
         " and tk_" + "abcdefghijklmnopqrstuvwxyz012 done"
@@ -315,6 +327,7 @@ def test_redacts_known_token_formats(tmp_path):
 
 
 def test_keeps_lookalike_text(tmp_path):
+    """Keeps lookalike text."""
     raw = (
         "AKIA akiaabcdefghijklmnop st.louis tk_short 3ccff5338ea700537839b21900aa5358a0402c98 "
         "skills/obsidian-cli/"
@@ -323,5 +336,6 @@ def test_keeps_lookalike_text(tmp_path):
 
 
 def test_existing_patterns_still_redact(tmp_path):
+    """Existing patterns still redact."""
     raw = "a " + "gh" + "p_" + "A" * 36 + " b " + "s" + "k-" + "B" * 24 + " c"
     assert "> a *** b *** c" in redacted(tmp_path, raw)

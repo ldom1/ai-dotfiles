@@ -11,6 +11,7 @@ SYNC = Path(__file__).resolve().parents[3] / "skills/brain-sync/scripts/sync.sh"
 
 def test_sync_end_does_not_wait_for_qmd(tmp_path):
     # Copy sync.sh alone: its AI_DOTFILES_PATH (three levels up) then has no sync-project.sh to run.
+    """Sync end does not wait for qmd."""
     script = tmp_path / "dot/skills/brain-sync/scripts/sync.sh"
     script.parent.mkdir(parents=True)
     shutil.copy(SYNC, script)
@@ -60,6 +61,7 @@ GIT_ENV = {
 
 
 def _fixture(tmp_path, *, with_qmd=True, path=None):
+    """Create a dotfiles copy of sync.sh, a vault and an environment, with or without qmd."""
     script = tmp_path / "dot/skills/brain-sync/scripts/sync.sh"
     script.parent.mkdir(parents=True)
     shutil.copy(SYNC, script)
@@ -92,6 +94,7 @@ def _fixture(tmp_path, *, with_qmd=True, path=None):
 
 
 def _wait(predicate, timeout=15):
+    """Poll until the predicate is true or the timeout ends, and return the result."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if predicate():
@@ -101,6 +104,7 @@ def _wait(predicate, timeout=15):
 
 
 def _end(script, env):
+    """Run sync.sh end in the fixture environment."""
     return subprocess.run(
         ["bash", str(script), "end"],
         env=env,
@@ -112,6 +116,7 @@ def _end(script, env):
 
 
 def _commits(vault):
+    """Number of commits in the vault."""
     out = subprocess.run(
         ["git", "-C", str(vault), "rev-list", "--count", "HEAD"],
         capture_output=True,
@@ -122,6 +127,7 @@ def _commits(vault):
 
 
 def test_second_end_skips_embed_while_locked(tmp_path):
+    """Second end skips embed while locked."""
     script, _, env, calls, log = _fixture(tmp_path)
     lock = tmp_path / "cache/qmd-brain.lock"
     lock.parent.mkdir()
@@ -141,6 +147,7 @@ def test_second_end_skips_embed_while_locked(tmp_path):
 
 def test_no_flock_still_embeds_once(tmp_path):
     # PATH holds only the binaries sync.sh calls, no flock
+    """No flock still embeds once."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for tool in (
@@ -167,6 +174,7 @@ def test_no_flock_still_embeds_once(tmp_path):
 
 
 def test_commit_refuses_mid_rebase(tmp_path):
+    """Commit refuses mid rebase."""
     script, vault, env, _, _ = _fixture(tmp_path, with_qmd=False)
     (vault / ".git/rebase-merge").mkdir()
     before = _commits(vault)
@@ -176,6 +184,7 @@ def test_commit_refuses_mid_rebase(tmp_path):
 
 
 def test_commit_refuses_detached_head(tmp_path):
+    """Commit refuses detached head."""
     script, vault, env, _, _ = _fixture(tmp_path, with_qmd=False)
     subprocess.run(["git", "-C", str(vault), "checkout", "-q", "--detach"], check=True, env=env)
     before = _commits(vault)
@@ -185,6 +194,7 @@ def test_commit_refuses_detached_head(tmp_path):
 
 
 def test_commit_still_works_on_a_branch(tmp_path):
+    """Commit still works on a branch."""
     script, vault, env, _, _ = _fixture(tmp_path, with_qmd=False)
     before = _commits(vault)
     _end(script, env)
@@ -192,6 +202,7 @@ def test_commit_still_works_on_a_branch(tmp_path):
 
 
 def test_qmd_sync_skill_embed_uses_the_sync_lock():
+    """Qmd sync skill embed uses the sync lock."""
     text = (SYNC.parents[3] / "skills/brain-audit/skills/qmd-sync/SKILL.md").read_text()
     assert (
         'flock -n "${XDG_CACHE_HOME:-$HOME/.cache}/qmd-brain.lock" env INDEX_PATH="$QMD_INDEX_PATH" '

@@ -6,6 +6,7 @@ SKILL = Path(__file__).resolve().parents[3] / "skills/veille-technique/skills/ve
 
 
 def test_veille_uses_defuddle():
+    """Veille uses defuddle."""
     text = SKILL.read_text()
     assert "npx -y defuddle@0.19.6 parse" in text
     assert "--md" in text

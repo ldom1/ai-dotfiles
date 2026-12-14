@@ -20,6 +20,7 @@ OLD, NEW = "2026-01-05T09:00:00Z", "2099-01-01T09:00:00Z"
 
 
 def git(repo: Path, *args: str, date: str | None = None) -> None:
+    """Run a git command in a repo with a fixed author and an optional date."""
     env = {
         **os.environ,
         "GIT_AUTHOR_NAME": "t",
@@ -33,6 +34,7 @@ def git(repo: Path, *args: str, date: str | None = None) -> None:
 
 
 def make_repo(tmp_path: Path, name: str) -> Path:
+    """Create a git repo on main with one initial commit."""
     repo = tmp_path / name
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
@@ -41,6 +43,7 @@ def make_repo(tmp_path: Path, name: str) -> Path:
 
 
 def branch(repo: Path, name: str, claude: bool = True, date: str | None = None) -> None:
+    """Create a branch off main with one commit, with or without the Claude trailer."""
     git(repo, "checkout", "-q", "-b", name, "main")
     git(
         repo,
@@ -55,6 +58,7 @@ def branch(repo: Path, name: str, claude: bool = True, date: str | None = None) 
 
 
 def stub(bin_dir: Path, name: str, body: str) -> None:
+    """Write an executable sh stub in a bin folder."""
     bin_dir.mkdir(exist_ok=True)
     path = bin_dir / name
     path.write_text(f"#!/bin/sh\n{body}\n")
@@ -64,6 +68,7 @@ def stub(bin_dir: Path, name: str, body: str) -> None:
 def run(
     tmp_path: Path, repos: Sequence[Path] = (), source: str = "startup", **env: str
 ) -> dict | None:
+    """Run the WIP check hook with fake gh and glab and return its JSON output."""
     vault = tmp_path / "vault"
     (vault / "projects").mkdir(parents=True, exist_ok=True)
     (tmp_path / "sessions").mkdir(exist_ok=True)
@@ -94,6 +99,7 @@ def run(
 
 
 def message(result: dict | None) -> str:
+    """System message of a SessionStart output, after checking its shape."""
     assert result is not None
     assert result["hookSpecificOutput"]["hookEventName"] == "SessionStart"
     assert result["hookSpecificOutput"]["additionalContext"].startswith(result["systemMessage"])
@@ -104,6 +110,7 @@ def message(result: dict | None) -> str:
 
 
 def test_streams_across_repos_are_listed(tmp_path):
+    """Streams across repos are listed."""
     a, b = make_repo(tmp_path, "alpha"), make_repo(tmp_path, "beta")
     branch(a, "feat/one")
     branch(a, "fix/two")
@@ -115,6 +122,7 @@ def test_streams_across_repos_are_listed(tmp_path):
 
 
 def test_ignores_human_old_and_default_branch_commits(tmp_path):
+    """Ignores human old and default branch commits."""
     a = make_repo(tmp_path, "alpha")
     branch(a, "feat/human", claude=False)
     branch(a, "feat/old", date="2020-01-01T00:00:00")
@@ -124,6 +132,7 @@ def test_ignores_human_old_and_default_branch_commits(tmp_path):
 
 
 def test_missing_repo_path_is_skipped(tmp_path):
+    """Missing repo path is skipped."""
     a = make_repo(tmp_path, "alpha")
     branch(a, "feat/one")
     assert "alpha:feat/one" in message(run(tmp_path, [a, tmp_path / "ghost"]))
@@ -134,9 +143,11 @@ def test_missing_repo_path_is_skipped(tmp_path):
 
 @pytest.fixture
 def sleepers():
+    """Factory of sleep processes, killed at the end of the test."""
     procs = []
 
     def spawn() -> subprocess.Popen:
+        """Start one sleep process and track it for cleanup."""
         procs.append(subprocess.Popen(["sleep", "60"]))
         return procs[-1]
 
@@ -149,6 +160,7 @@ def sleepers():
 def session(
     tmp_path: Path, pid: int, name: str, status: str = "busy", proc_start: str | None = None
 ) -> None:
+    """Write a Claude session file for a process id."""
     if proc_start is None:
         proc_start = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
     folder = tmp_path / "sessions"
@@ -167,6 +179,7 @@ def session(
 
 
 def test_three_active_sessions_warn(tmp_path, sleepers):
+    """Three active sessions warn."""
     session(tmp_path, sleepers().pid, "alpha")
     session(tmp_path, sleepers().pid, "beta", status="idle")
     result = run(tmp_path)
@@ -178,6 +191,7 @@ def test_three_active_sessions_warn(tmp_path, sleepers):
 
 
 def test_shell_dead_and_reused_pids_do_not_count(tmp_path, sleepers):
+    """Shell dead and reused pids do not count."""
     session(tmp_path, sleepers().pid, "alpha")
     session(tmp_path, sleepers().pid, "shellish", status="shell")
     session(tmp_path, sleepers().pid, "reused", proc_start="1")
@@ -188,6 +202,7 @@ def test_shell_dead_and_reused_pids_do_not_count(tmp_path, sleepers):
 
 
 def test_own_session_is_not_counted_twice(tmp_path, sleepers):
+    """Own session is not counted twice."""
     session(tmp_path, os.getpid(), "me")
     session(tmp_path, sleepers().pid, "alpha")
     assert run(tmp_path) is None
@@ -195,6 +210,7 @@ def test_own_session_is_not_counted_twice(tmp_path, sleepers):
 
 
 def test_bad_limit_and_bad_files_fail_open(tmp_path, sleepers):
+    """Bad limit and bad files fail open."""
     session(tmp_path, sleepers().pid, "alpha")
     (tmp_path / "sessions" / "broken.json").write_text("{not json")
     assert run(tmp_path, SESSIONS_MAX="1.5") is None
@@ -205,6 +221,7 @@ def test_bad_limit_and_bad_files_fail_open(tmp_path, sleepers):
 
 
 def test_old_requests_from_github_and_each_gitlab_host_are_listed_oldest_first(tmp_path):
+    """Old requests from github and each gitlab host are listed oldest first."""
     gh = [
         {"createdAt": OLD, "number": 18, "repository": {"nameWithOwner": "me/tool"}},
         {"createdAt": NEW, "number": 19, "repository": {"nameWithOwner": "me/tool"}},
@@ -224,6 +241,7 @@ def test_old_requests_from_github_and_each_gitlab_host_are_listed_oldest_first(t
 
 
 def test_slow_or_broken_cli_fails_open(tmp_path):
+    """Slow or broken cli fails open."""
     stub(tmp_path / "bin", "gh", "sleep 5")
     stub(tmp_path / "bin", "glab", "echo 'not json'")
     assert run(tmp_path, WIP_GITLAB_HOSTS="git.one", WIP_NET_TIMEOUT="1") is None
@@ -233,12 +251,14 @@ def test_slow_or_broken_cli_fails_open(tmp_path):
 
 
 def test_compact_source_is_skipped(tmp_path, sleepers):
+    """Compact source is skipped."""
     session(tmp_path, sleepers().pid, "alpha")
     assert run(tmp_path, source="compact", SESSIONS_MAX="1") is None
     assert run(tmp_path, source="clear", SESSIONS_MAX="1") is not None
 
 
 def test_hook_sources_brain_env_and_prints_only_json(tmp_path):
+    """Hook sources brain env and prints only json."""
     dot = tmp_path / "dot"
     (dot / "scripts").mkdir(parents=True)
     (dot / "scripts/wip-check.py").symlink_to(SCRIPT)

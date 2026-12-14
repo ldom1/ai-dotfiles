@@ -21,6 +21,7 @@ RULES_DOC = (
 
 
 def setup(tmp_path: Path, notes: dict[str, str]) -> tuple[Path, Path]:
+    """Write pattern notes in a vault and return the vault and the rules file."""
     tmp_path.mkdir(parents=True, exist_ok=True)
     vault = tmp_path / "vault"
     folder = vault / "resources/knowledge/patterns"
@@ -33,46 +34,55 @@ def setup(tmp_path: Path, notes: dict[str, str]) -> tuple[Path, Path]:
 
 
 def note(body: str) -> str:
+    """Text of a pattern note with the given rules body."""
     return f"---\ntitle: T\n---\n\n# T\n\n## Rules\n{body}\n## Related\n- [[x]]\n"
 
 
 def run(tmp_path: Path, notes: dict[str, str]) -> list[str]:
+    """Check the rule ids of the given pattern notes and return the problems."""
     vault, rules = setup(tmp_path, notes)
     return pd.check(vault, rules)
 
 
 def test_rule_ids_counted(tmp_path):
+    """Rule ids counted."""
     vault, rules = setup(tmp_path, {"python-patterns.md": note("- a ^p1\n- b ^p2\n")})
     assert pd.check(vault, rules) == []
     assert pd.main(["check", "--vault", str(vault), "--rules", str(rules)]) == 0
 
 
 def test_cli_prints_ok(tmp_path, capsys):
+    """Cli prints ok."""
     vault, rules = setup(tmp_path, {"python-patterns.md": note("- a ^p1\n- b ^p2\n")})
     assert pd.main(["check", "--vault", str(vault), "--rules", str(rules)]) == 0
     assert capsys.readouterr().out.strip() == "OK 2 rules"
 
 
 def test_missing_id_fails(tmp_path):
+    """Missing id fails."""
     fails = run(tmp_path, {"python-patterns.md": note("- a ^p1\n- no id\n")})
     assert fails == ["FAIL python-patterns.md: rule without id at line 9"]
 
 
 def test_fenced_bullets_ignored(tmp_path):
+    """Fenced bullets ignored."""
     body = "- a ^p1\n```\n- foo\n```\n"
     assert run(tmp_path, {"python-patterns.md": note(body)}) == []
 
 
 def test_sub_bullets_belong_to_parent(tmp_path):
+    """Sub bullets belong to parent."""
     assert run(tmp_path, {"python-patterns.md": note("- a ^p1\n  - detail\n")}) == []
 
 
 def test_subsection_rules_counted(tmp_path):
+    """Subsection rules counted."""
     fails = run(tmp_path, {"python-patterns.md": note("### Sub\n- a ^p1\n- b\n")})
     assert len(fails) == 1 and "rule without id" in fails[0]
 
 
 def test_link_is_not_an_id(tmp_path):
+    """Link is not an id."""
     rules, fails = pd.parse_rules(
         setup(tmp_path, {"storage-patterns.md": note("- see [[pitfalls#^v5]] ^m1\n")})[0]
         / "resources/knowledge/patterns/storage-patterns.md"
@@ -81,11 +91,13 @@ def test_link_is_not_an_id(tmp_path):
 
 
 def test_link_alone_is_not_an_id(tmp_path):
+    """Link alone is not an id."""
     fails = run(tmp_path, {"storage-patterns.md": note("- see [[pitfalls#^m1]]\n")})
     assert any("rule without id" in f for f in fails)
 
 
 def test_duplicate_id_across_vault_fails(tmp_path):
+    """Duplicate id across vault fails."""
     fails = run(
         tmp_path,
         {
@@ -97,11 +109,13 @@ def test_duplicate_id_across_vault_fails(tmp_path):
 
 
 def test_undeclared_letter_fails(tmp_path):
+    """Undeclared letter fails."""
     fails = run(tmp_path, {"zed-patterns.md": note("- a ^z1\n")})
     assert fails == ["FAIL zed-patterns.md: letter z not in pitfall-rules.md"]
 
 
 def test_supersede_target_must_be_active(tmp_path):
+    """Supersede target must be active."""
     ok = run(
         tmp_path / "a",
         {
@@ -132,17 +146,20 @@ def test_supersede_target_must_be_active(tmp_path):
 
 
 def test_note_without_rules_section_fails(tmp_path):
+    """Note without rules section fails."""
     fails = run(tmp_path, {"python-patterns.md": "# T\n\nnothing\n"})
     assert fails == ["FAIL python-patterns.md: no ## Rules"]
 
 
 def test_unclosed_fence_is_reported(tmp_path):
+    """Unclosed fence is reported."""
     fails = run(tmp_path, {"python-patterns.md": note("- a ^p1\n```\n- foo\n")})
     assert any("unclosed code fence at line 9" in f for f in fails)
     assert not any("rule without id" in f for f in fails)
 
 
 def test_superseded_note_needs_no_rules_section(tmp_path):
+    """Superseded note needs no rules section."""
     body = "# T\n\n## Superseded\n- ~~a~~ → ^p2 (2026-11-25, why) ^p1\n"
     fails = run(
         tmp_path, {"python-patterns.md": note("- b ^p2\n"), "python-patterns-superseded.md": body}
@@ -166,6 +183,7 @@ needs_ast_grep = pytest.mark.skipif(
 
 
 def repo_of(tmp_path: Path, files: dict[str, str]) -> Path:
+    """Create a git repo holding the given files and return its path."""
     repo = tmp_path / "repo"
     repo.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
@@ -177,12 +195,14 @@ def repo_of(tmp_path: Path, files: dict[str, str]) -> Path:
 
 
 def fixture_detect() -> Any:
+    """The detect rule of the superseded fixture note."""
     found, fails = pd.parse_superseded(FIXTURES / "python-patterns-superseded.md")
     assert fails == [] and len(found) == 1
     return found[0].detect
 
 
 def toml_detect(*conds) -> Any:
+    """A TOML detect rule on pyproject.toml built from the given conditions."""
     return pd.Detect(lang="toml", files=["pyproject.toml"], all=[pd.TomlCond(**c) for c in conds])
 
 
@@ -190,6 +210,7 @@ UV_BUILD = {"key": "build-system.build-backend", "equals": "uv_build"}
 
 
 def test_parse_superseded(tmp_path):
+    """Parse superseded."""
     found, fails = pd.parse_superseded(FIXTURES / "python-patterns-superseded.md")
     assert fails == []
     item = found[0]
@@ -201,6 +222,7 @@ def test_parse_superseded(tmp_path):
 
 @needs_ast_grep
 def test_old_config_matches(tmp_path):
+    """Old config matches."""
     for name, text in (("ad", OLD), ("api", OLD_API)):
         out = pd.evaluate(repo_of(tmp_path / name, {"pkg/config.py": text}), fixture_detect())
         assert out.state == "match" and out.files == ["pkg/config.py"]
@@ -208,6 +230,7 @@ def test_old_config_matches(tmp_path):
 
 @needs_ast_grep
 def test_basesettings_config_absent(tmp_path):
+    """Basesettings config absent."""
     for name, text in (("prosper", NEW), ("dash", NEW_DASH)):
         out = pd.evaluate(repo_of(tmp_path / name, {"app/config.py": text}), fixture_detect())
         assert out.state == "absent"
@@ -215,6 +238,7 @@ def test_basesettings_config_absent(tmp_path):
 
 @needs_ast_grep
 def test_migrated_config_with_logger_absent(tmp_path):
+    """Migrated config with logger absent."""
     config = 'import logging\nfrom typing import TypeVar\n\nLOGGER = logging.getLogger(__name__)\nT = TypeVar("T")\n'
     settings = "from pydantic_settings import BaseSettings\n\n\nclass Settings(BaseSettings):\n    x: int = 1\n"
     detect = fixture_detect()
@@ -237,23 +261,27 @@ def test_migrated_config_with_logger_absent(tmp_path):
 
 @needs_ast_grep
 def test_constant_in_class_absent(tmp_path):
+    """Constant in class absent."""
     text = "class A:\n    LIMIT = 3\n\n\ndef f():\n    OTHER = 4\n"
     assert pd.evaluate(repo_of(tmp_path, {"config.py": text}), fixture_detect()).state == "absent"
 
 
 @needs_ast_grep
 def test_constant_in_comment_absent(tmp_path):
+    """Constant in comment absent."""
     text = '# LIMIT = 3\n"""\nLIMIT = 3\n"""\n'
     assert pd.evaluate(repo_of(tmp_path, {"config.py": text}), fixture_detect()).state == "absent"
 
 
 def test_uv_build_matches(tmp_path):
+    """Uv build matches."""
     repo = repo_of(tmp_path, {"pyproject.toml": '[build-system]\nbuild-backend = "uv_build"\n'})
     out = pd.evaluate(repo, toml_detect(UV_BUILD))
     assert out.state == "match" and out.files == ["pyproject.toml"]
 
 
 def test_hatchling_absent(tmp_path):
+    """Hatchling absent."""
     repo = repo_of(
         tmp_path, {"pyproject.toml": '[build-system]\nbuild-backend = "hatchling.build"\n'}
     )
@@ -261,6 +289,7 @@ def test_hatchling_absent(tmp_path):
 
 
 def test_toml_absent_key(tmp_path):
+    """Toml absent key."""
     repo = repo_of(tmp_path, {"pyproject.toml": '[project]\nname = "x"\n'})
     assert (
         pd.evaluate(
@@ -271,6 +300,7 @@ def test_toml_absent_key(tmp_path):
 
 
 def test_bad_toml_incomplete(tmp_path):
+    """Bad toml incomplete."""
     out = pd.evaluate(
         repo_of(tmp_path, {"pyproject.toml": "[build-system\n"}), toml_detect(UV_BUILD)
     )
@@ -278,11 +308,13 @@ def test_bad_toml_incomplete(tmp_path):
 
 
 def test_same_key_other_table_absent(tmp_path):
+    """Same key other table absent."""
     repo = repo_of(tmp_path, {"pyproject.toml": '[tool.foo]\nbuild-backend = "uv_build"\n'})
     assert pd.evaluate(repo, toml_detect(UV_BUILD)).state == "absent"
 
 
 def test_glob_without_file_is_absent(tmp_path):
+    """Glob without file is absent."""
     assert pd.evaluate(repo_of(tmp_path, {"README.md": "x"}), fixture_detect()).state == "absent"
     assert (
         pd.evaluate(repo_of(tmp_path / "t", {"README.md": "x"}), toml_detect(UV_BUILD)).state
@@ -292,6 +324,7 @@ def test_glob_without_file_is_absent(tmp_path):
 
 @needs_ast_grep
 def test_ast_grep_missing_is_incomplete(tmp_path, monkeypatch):
+    """Ast grep missing is incomplete."""
     repo = repo_of(tmp_path, {"config.py": OLD})
     empty = tmp_path / "empty"
     empty.mkdir()
@@ -302,6 +335,7 @@ def test_ast_grep_missing_is_incomplete(tmp_path, monkeypatch):
 
 
 def test_invalid_detect_is_incomplete(tmp_path):
+    """Invalid detect is incomplete."""
     bad = (
         "# T\n\n## Superseded\n- ~~a~~ → ^p2 (2026-11-25, why) ^p1\n  detect:\n    lang: ruby\n    files: [x]\n"
         "- ~~b~~ → ^p2 (2026-11-25, why) ^p3\n  detect:\n    lang: [unclosed\n"
@@ -322,6 +356,7 @@ def test_invalid_detect_is_incomplete(tmp_path):
 
 @needs_ast_grep
 def test_venv_ignored(tmp_path):
+    """Venv ignored."""
     repo = repo_of(
         tmp_path,
         {".venv/lib/config.py": OLD, "node_modules/x/config.py": OLD, "app/config.py": NEW},
@@ -332,6 +367,7 @@ def test_venv_ignored(tmp_path):
 
 
 def test_toml_detect_without_conditions_rejected(tmp_path):
+    """Toml detect without conditions rejected."""
     body = (
         "# T\n\n## Superseded\n- ~~a~~ → ^p2 (2026-11-25, why) ^p1\n  detect:\n    lang: toml\n"
         "    files: [pyproject.toml]\n"
@@ -345,6 +381,7 @@ def test_toml_detect_without_conditions_rejected(tmp_path):
 
 
 def test_toml_without_conditions_is_incomplete(tmp_path):
+    """Toml without conditions is incomplete."""
     repo = repo_of(tmp_path, {"pyproject.toml": "[project]\n"})
     bare = pd.Detect.model_construct(lang="toml", files=["pyproject.toml"], all=None)
     assert pd.evaluate(repo, bare).state == "incomplete"
@@ -359,6 +396,7 @@ def test_toml_without_conditions_is_incomplete(tmp_path):
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads anything")
 def test_unreadable_directory_is_incomplete(tmp_path):
     # tracked file in a directory that becomes unreadable: a candidate that matches the glob cannot be read
+    """Unreadable directory is incomplete."""
     repo = repo_of(tmp_path, {"locked/config.py": OLD})
     subprocess.run(["git", "add", "locked/config.py"], cwd=repo, check=True)
     (repo / "locked").chmod(0)
@@ -371,6 +409,7 @@ def test_unreadable_directory_is_incomplete(tmp_path):
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads anything")
 def test_untracked_unreadable_directory_is_incomplete(tmp_path):
     # untracked, not ignored: git cannot list it, so detection cannot be trusted
+    """Untracked unreadable directory is incomplete."""
     repo = repo_of(tmp_path, {"locked/config.py": OLD, "pyproject.toml": "[tool.foo]\nx = 1\n"})
     (repo / "locked").chmod(0)
     try:
@@ -381,6 +420,7 @@ def test_untracked_unreadable_directory_is_incomplete(tmp_path):
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads anything")
 def test_ignored_unreadable_dir_is_skipped(tmp_path):
+    """Ignored unreadable dir is skipped."""
     repo = repo_of(
         tmp_path,
         {
@@ -400,6 +440,7 @@ def test_ignored_unreadable_dir_is_skipped(tmp_path):
 
 
 def test_not_a_git_repo_is_incomplete(tmp_path):
+    """Not a git repo is incomplete."""
     plain = tmp_path / "plain"
     plain.mkdir()
     (plain / "pyproject.toml").write_text('[build-system]\nbuild-backend = "uv_build"\n')
@@ -409,6 +450,7 @@ def test_not_a_git_repo_is_incomplete(tmp_path):
 @needs_ast_grep
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads anything")
 def test_unreadable_python_file_is_incomplete(tmp_path):
+    """Unreadable python file is incomplete."""
     repo = repo_of(tmp_path, {"config.py": OLD})
     (repo / "config.py").chmod(0)
     try:
@@ -420,6 +462,7 @@ def test_unreadable_python_file_is_incomplete(tmp_path):
 
 @needs_ast_grep
 def test_unexpected_json_is_incomplete(tmp_path, monkeypatch):
+    """Unexpected json is incomplete."""
     repo = repo_of(tmp_path, {"config.py": OLD})
     monkeypatch.setattr(pd, "_ast_grep", lambda *_: [{"nofile": 1}])
     assert pd.evaluate(repo, fixture_detect()).state == "incomplete"
@@ -446,6 +489,7 @@ MARK = "<!-- pattern-drift:^p9 -->"
 
 
 def git(repo: Path, *args: str, when: str = "") -> None:
+    """Run a git command in a repo with a fixed author and an optional commit date."""
     env = {
         **os.environ,
         "GIT_AUTHOR_NAME": "t",
@@ -489,20 +533,24 @@ def world(
 
 
 def road(repo: Path) -> bytes:
+    """Raw bytes of the ROADMAP.md of a repo."""
     return (repo / ".claude/memory/ROADMAP.md").read_bytes()
 
 
 def run_scan(vault, lab, capsys=None):
+    """Scan the vault and the lab with a 60-day window."""
     return pd.scan(vault, lab, 60)
 
 
 def test_active_by_commit(tmp_path):
+    """Active by commit."""
     vault, lab, _repo = world(tmp_path)
     repos, skipped = pd.active_repos(vault, lab, 60)
     assert [r.slug for r in repos] == ["proj"] and not skipped
 
 
 def test_active_by_session_log(tmp_path):
+    """Active by session log."""
     vault, lab, _repo = world(tmp_path, age=200)
     assert pd.active_repos(vault, lab, 60)[0] == []
     logs = vault / "inbox/daily/implementation/proj"
@@ -512,28 +560,33 @@ def test_active_by_session_log(tmp_path):
 
 
 def test_dormant_skipped(tmp_path):
+    """Dormant skipped."""
     vault, lab, _repo = world(tmp_path, age=200)
     repos, skipped = pd.active_repos(vault, lab, 60)
     assert repos == [] and skipped == {"dormant": 1}
 
 
 def test_not_cloned_skipped(tmp_path):
+    """Not cloned skipped."""
     vault, lab, repo = world(tmp_path)
     shutil.rmtree(repo)
     assert pd.active_repos(vault, lab, 60)[1] == {"not-cloned": 1}
 
 
 def test_no_path_skipped(tmp_path):
+    """No path skipped."""
     vault, lab, repo = world(tmp_path, path=False)
     shutil.rmtree(repo)
     assert pd.active_repos(vault, lab, 60)[1] == {"no-path": 1}
 
 
 def point_note_at(vault, text):
+    """Write a project note whose path property is the given text."""
     (vault / "projects/proj.md").write_text(f"---\nstatus: active\npath: {text}\n---\n")
 
 
 def test_lab_root_path_resolves_per_machine(tmp_path):
+    """Lab root path resolves per machine."""
     vault, lab, repo = world(tmp_path)
     (lab / "poc").mkdir()
     repo = repo.rename(lab / "poc" / "nested")  # no basename or slug fallback can find it
@@ -542,6 +595,7 @@ def test_lab_root_path_resolves_per_machine(tmp_path):
 
 
 def test_fallback_by_basename(tmp_path):
+    """Fallback by basename."""
     vault, lab, repo = world(tmp_path)
     repo.rename(lab / "other")
     point_note_at(vault, "/gone/lab/other")
@@ -550,6 +604,7 @@ def test_fallback_by_basename(tmp_path):
 
 
 def test_fallback_by_slug(tmp_path):
+    """Fallback by slug."""
     vault, lab, repo = world(tmp_path)
     point_note_at(vault, "/gone/lab/Proj-Other")
     repos, skipped = pd.active_repos(vault, lab, 60)
@@ -557,6 +612,7 @@ def test_fallback_by_slug(tmp_path):
 
 
 def test_warn_lines_printed(tmp_path, capsys):
+    """Warn lines printed."""
     vault, lab, repo = world(tmp_path)
     shutil.rmtree(repo)
     point_note_at(vault, "/gone/lab/proj")
@@ -568,16 +624,19 @@ def test_warn_lines_printed(tmp_path, capsys):
 
 
 def test_fallback_path_under_lab_root(tmp_path):
+    """Fallback path under lab root."""
     vault, lab, _repo = world(tmp_path, path=False)
     assert [r.slug for r in pd.active_repos(vault, lab, 60)[0]] == ["proj"]
 
 
 def test_inactive_note_not_counted(tmp_path):
+    """Inactive note not counted."""
     vault, lab, _repo = world(tmp_path, status="archived", age=200)
     assert pd.active_repos(vault, lab, 60) == ([], {})
 
 
 def test_open_then_no_duplicate(tmp_path):
+    """Open then no duplicate."""
     vault, lab, repo = world(tmp_path)
     assert "opened 1" in pd.scan(vault, lab, 60)
     assert "opened 0" in pd.scan(vault, lab, 60)
@@ -590,6 +649,7 @@ def test_open_then_no_duplicate(tmp_path):
 
 
 def test_closed_on_verified_absent(tmp_path):
+    """Closed on verified absent."""
     vault, lab, repo = world(tmp_path)
     pd.scan(vault, lab, 60)
     (repo / "pyproject.toml").write_text(NEW_TOML)
@@ -599,6 +659,7 @@ def test_closed_on_verified_absent(tmp_path):
 
 
 def test_kept_when_incomplete(tmp_path, capsys):
+    """Kept when incomplete."""
     vault, lab, repo = world(tmp_path)
     pd.scan(vault, lab, 60)
     (repo / "pyproject.toml").write_text("not = [toml")
@@ -609,6 +670,7 @@ def test_kept_when_incomplete(tmp_path, capsys):
 
 
 def test_invalid_detect_counted_incomplete(tmp_path):
+    """Invalid detect counted incomplete."""
     vault, lab, repo = world(tmp_path)
     note_ = vault / "resources/knowledge/patterns/python-patterns-superseded.md"
     note_.write_text(note_.read_text().replace("lang: toml", "lang: cobol"))
@@ -616,6 +678,7 @@ def test_invalid_detect_counted_incomplete(tmp_path):
 
 
 def test_rejected_never_touched(tmp_path):
+    """Rejected never touched."""
     text = f"# R\n\n## Next\n- a\n\n## Rejected\n- Migrate: ^p9 → ^p31 (x) in `p` {MARK}\n"
     vault, lab, repo = world(tmp_path, roadmap=text)
     assert "opened 0" in pd.scan(vault, lab, 60) and road(repo).decode() == text
@@ -624,6 +687,7 @@ def test_rejected_never_touched(tmp_path):
 
 
 def test_marker_elsewhere_never_touched(tmp_path):
+    """Marker elsewhere never touched."""
     text = f"# R\n\n## Next\n- a\n\n## Later\n- Migrate: ^p9 {MARK}\n"
     vault, lab, repo = world(tmp_path, roadmap=text)
     assert "opened 0" in pd.scan(vault, lab, 60) and road(repo).decode() == text
@@ -632,6 +696,7 @@ def test_marker_elsewhere_never_touched(tmp_path):
 
 
 def test_matched_files_change_line_unchanged(tmp_path):
+    """Matched files change line unchanged."""
     vault, lab, repo = world(tmp_path)
     pd.scan(vault, lab, 60)
     before = road(repo)
@@ -650,6 +715,7 @@ def test_matched_files_change_line_unchanged(tmp_path):
 
 
 def test_no_roadmap_warns(tmp_path, capsys):
+    """No roadmap warns."""
     vault, lab, repo = world(tmp_path, roadmap=None)
     summary = pd.scan(vault, lab, 60)
     assert "WARN no ROADMAP proj ^p9" in capsys.readouterr().out
@@ -657,6 +723,7 @@ def test_no_roadmap_warns(tmp_path, capsys):
 
 
 def test_next_section_added_when_missing(tmp_path):
+    """Next section added when missing."""
     vault, lab, repo = world(tmp_path, roadmap="# R\n\n## Later\n- b")
     pd.scan(vault, lab, 60)
     text = road(repo).decode()
@@ -664,6 +731,7 @@ def test_next_section_added_when_missing(tmp_path):
 
 
 def test_dormant_open_task_kept(tmp_path):
+    """Dormant open task kept."""
     line = f"- Migrate: ^p9 → ^p31 (x) in `pyproject.toml` {MARK}\n"
     text = f"# R\n\n## Next\n{line}"
     vault, lab, repo = world(tmp_path, age=200, roadmap=text, toml=NEW_TOML)
@@ -672,6 +740,7 @@ def test_dormant_open_task_kept(tmp_path):
 
 
 def test_crlf_roadmap_kept(tmp_path):
+    """Crlf roadmap kept."""
     vault, lab, repo = world(
         tmp_path, roadmap=b"# R\r\n\r\n## Next\r\n- a\r\n\r\n## Later\r\n- b\r\n"
     )
@@ -684,6 +753,7 @@ def test_crlf_roadmap_kept(tmp_path):
 
 
 def test_same_path_scanned_once(tmp_path):
+    """Same path scanned once."""
     vault, lab, repo = world(tmp_path)
     (vault / "projects/twin.md").write_text(f"---\nstatus: active\npath: {repo}\n---\n")
     summary = pd.scan(vault, lab, 60)
@@ -695,6 +765,7 @@ def test_same_path_scanned_once(tmp_path):
 
 
 def test_summary_format(tmp_path, capsys):
+    """Summary format."""
     vault, lab, repo = world(tmp_path)
     assert SUMMARY.match(pd.scan(vault, lab, 60))
     (repo / "pyproject.toml").write_text("not = [toml")
@@ -706,6 +777,7 @@ def test_summary_format(tmp_path, capsys):
 
 
 def test_dormant_open_task_listed(tmp_path, capsys):
+    """Dormant open task listed."""
     text = f"# R\n\n## Next\n- Migrate: ^p9 → ^p31 (x) in `p` {MARK}\n"
     vault, lab, repo = world(tmp_path, age=200, roadmap=text)
     before = road(repo)
@@ -716,6 +788,7 @@ def test_dormant_open_task_listed(tmp_path, capsys):
 
 
 def test_dormant_rejected_marker_not_listed(tmp_path, capsys):
+    """Dormant rejected marker not listed."""
     text = f"# R\n\n## Next\n- a\n\n## Rejected\n- Migrate: ^p9 → ^p31 (x) in `p` {MARK}\n"
     vault, lab, _repo = world(tmp_path, age=200, roadmap=text)
     run_scan(vault, lab)
@@ -726,6 +799,7 @@ def test_dormant_rejected_marker_not_listed(tmp_path, capsys):
 
 
 def test_rule_with_another_notes_letter_fails(tmp_path):
+    """Rule with another notes letter fails."""
     fails = run(
         tmp_path, {"git-patterns.md": note("- a ^g1\n"), "storage-patterns.md": note("- b ^g2\n")}
     )
@@ -733,6 +807,7 @@ def test_rule_with_another_notes_letter_fails(tmp_path):
 
 
 def test_pitfalls_letter_allowed_in_pattern_note(tmp_path):
+    """Pitfalls letter allowed in pattern note."""
     vault, rules = setup(
         tmp_path,
         {
@@ -745,12 +820,14 @@ def test_pitfalls_letter_allowed_in_pattern_note(tmp_path):
 
 
 def note_with_repo(vault: Path, path: str, repo_url: str) -> None:
+    """Write a project note with a path and a repo URL."""
     (vault / "projects/proj.md").write_text(
         f"---\nstatus: active\npath: {path}\nrepo: {repo_url}\n---\n"
     )
 
 
 def test_fallback_rejects_other_remote(tmp_path, capsys):
+    """Fallback rejects other remote."""
     vault, lab, repo = world(tmp_path)
     git(repo, "remote", "add", "origin", "https://github.com/o/other.git")
     note_with_repo(vault, "/gone/lab/proj", "https://github.com/o/proj")
@@ -759,6 +836,7 @@ def test_fallback_rejects_other_remote(tmp_path, capsys):
 
 
 def test_fallback_accepts_same_remote_other_form(tmp_path):
+    """Fallback accepts same remote other form."""
     vault, lab, repo = world(tmp_path)
     git(repo, "remote", "add", "origin", "git@github.com:O/Proj.git")
     note_with_repo(vault, "/gone/lab/proj", "https://github.com/o/proj")
@@ -766,6 +844,7 @@ def test_fallback_accepts_same_remote_other_form(tmp_path):
 
 
 def test_non_utf8_project_note_skipped(tmp_path, capsys):
+    """Non utf8 project note skipped."""
     vault, lab, _repo = world(tmp_path)
     (vault / "projects/bad.md").write_bytes(b"---\nstatus: active\npath: \xff\xfe\n---\n")
     summary = pd.scan(vault, lab, 60)
@@ -774,6 +853,7 @@ def test_non_utf8_project_note_skipped(tmp_path, capsys):
 
 
 def test_non_utf8_superseded_note_skipped(tmp_path, capsys):
+    """Non utf8 superseded note skipped."""
     vault, lab, _repo = world(tmp_path)
     (vault / "resources/knowledge/patterns/zed-patterns-superseded.md").write_bytes(b"# T\n\xff\n")
     summary = pd.scan(vault, lab, 60)
@@ -782,6 +862,7 @@ def test_non_utf8_superseded_note_skipped(tmp_path, capsys):
 
 
 def test_readonly_roadmap_skipped(tmp_path, capsys):
+    """Readonly roadmap skipped."""
     vault, lab, repo = world(tmp_path)
     roadmap = repo / ".claude/memory/ROADMAP.md"
     roadmap.chmod(0o444)

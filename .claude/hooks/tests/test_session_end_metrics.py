@@ -13,12 +13,14 @@ FIXTURE = Path(__file__).parent / "fixtures" / "harness-metrics" / "session.json
 
 
 def exe(path: Path, body: str) -> None:
+    """Write an executable bash script."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("#!/usr/bin/env bash\n" + body + "\n")
     path.chmod(0o755)
 
 
 def setup(tmp_path: Path, metrics_stub: str | None = None) -> dict:
+    """Create stub dotfiles, vault and home and return the hook environment."""
     dot, vault, home = tmp_path / "dot", tmp_path / "vault", tmp_path / "home"
     home.mkdir()
     vault.mkdir()
@@ -44,6 +46,7 @@ def setup(tmp_path: Path, metrics_stub: str | None = None) -> dict:
 
 
 def run_end(env: dict, payload: dict | str) -> subprocess.CompletedProcess:
+    """Run the session-end hook with the payload on stdin."""
     stdin = payload if isinstance(payload, str) else json.dumps(payload)
     return subprocess.run(
         ["bash", str(END)], input=stdin, capture_output=True, text=True, env=env, check=False
@@ -51,6 +54,7 @@ def run_end(env: dict, payload: dict | str) -> subprocess.CompletedProcess:
 
 
 def lines(tmp_path: Path) -> list:
+    """Entries of the harness-session metric files in the vault."""
     return [
         json.loads(x)
         for f in (tmp_path / "vault/meta/harness-sessions").glob("*.jsonl")
@@ -59,6 +63,7 @@ def lines(tmp_path: Path) -> list:
 
 
 def test_appends_line_then_syncs(tmp_path):
+    """Appends line then syncs."""
     env = setup(tmp_path)
     tp = tmp_path / "t.jsonl"
     shutil.copy(FIXTURE, tp)
@@ -73,6 +78,7 @@ def test_appends_line_then_syncs(tmp_path):
 
 
 def test_metrics_failure_keeps_sync(tmp_path):
+    """Metrics failure keeps sync."""
     env = setup(tmp_path, metrics_stub="import sys\nprint('boom', file=sys.stderr)\nsys.exit(1)\n")
     tp = tmp_path / "t.jsonl"
     shutil.copy(FIXTURE, tp)
@@ -84,6 +90,7 @@ def test_metrics_failure_keeps_sync(tmp_path):
 
 
 def test_subagent_transcript_skipped(tmp_path):
+    """Subagent transcript skipped."""
     env = setup(tmp_path)
     sub = tmp_path / "x/subagents/agent-1.jsonl"
     sub.parent.mkdir(parents=True)
@@ -94,6 +101,7 @@ def test_subagent_transcript_skipped(tmp_path):
 
 
 def test_no_transcript_path(tmp_path):
+    """No transcript path."""
     env = setup(tmp_path)
     r = run_end(env, "{}")
     assert r.returncode == 0 and lines(tmp_path) == []
@@ -102,6 +110,7 @@ def test_no_transcript_path(tmp_path):
 
 
 def test_session_start_exports_id(tmp_path):
+    """Session start exports id."""
     env = setup(tmp_path)
     exe(Path(env["AI_DOTFILES"]) / "skills/brain-load/scripts/load.sh", "exit 0")
     env_out = tmp_path / "claude-env"
@@ -119,6 +128,7 @@ def test_session_start_exports_id(tmp_path):
 
 
 def test_session_start_exports_lab_root(tmp_path):
+    """Session start exports lab root."""
     env = setup(tmp_path)
     exe(Path(env["AI_DOTFILES"]) / "skills/brain-load/scripts/load.sh", "exit 0")
     env_out = tmp_path / "claude-env"

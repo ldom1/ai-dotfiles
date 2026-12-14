@@ -10,6 +10,7 @@ ZERO = "0" * 40
 
 
 def hook_env(tmp_path):
+    """Environment for the local-ci hook with a fake act and a temporary home."""
     return {
         **os.environ,
         **GIT_ENV,
@@ -20,6 +21,7 @@ def hook_env(tmp_path):
 
 
 def pre_push(tmp_path, repo, lines):
+    """Run the pre-push hook with the given stdin lines."""
     return subprocess.run(
         [str(LOCAL_CI), "pre-push", "origin", "https://github.com/acme/widget.git"],
         cwd=repo,
@@ -32,11 +34,13 @@ def pre_push(tmp_path, repo, lines):
 
 
 def tiers(tmp_path):
+    """Lines of the fake act call log, one per tier run."""
     p = tmp_path / "act-calls"
     return p.read_text().splitlines() if p.exists() else []
 
 
 def installed(tmp_path):
+    """Create a repo and install the local-ci hook in it."""
     repo, sha = make_repo(tmp_path)
     subprocess.run(
         [
@@ -73,12 +77,14 @@ def installed(tmp_path):
 
 
 def test_not_opted_in_does_nothing(tmp_path):
+    """Not opted in does nothing."""
     repo, sha = make_repo(tmp_path)
     r = pre_push(tmp_path, repo, [f"refs/heads/feat/x {sha} refs/heads/feat/x {ZERO}"])
     assert r.returncode == 0 and tiers(tmp_path) == []
 
 
 def test_deploy_branch_gets_full_tier(tmp_path):
+    """Deploy branch gets full tier."""
     repo, _ = installed(tmp_path)
     git(repo, "commit", "-q", "--allow-empty", "-m", "x")
     sha = git(repo, "rev-parse", "HEAD")
@@ -88,6 +94,7 @@ def test_deploy_branch_gets_full_tier(tmp_path):
 
 
 def test_feature_branch_gets_fast_tier(tmp_path):
+    """Feature branch gets fast tier."""
     repo, _ = installed(tmp_path)
     git(repo, "commit", "-q", "--allow-empty", "-m", "x")
     sha = git(repo, "rev-parse", "HEAD")
@@ -97,6 +104,7 @@ def test_feature_branch_gets_fast_tier(tmp_path):
 
 
 def test_pre_push_skips_delete_and_tag(tmp_path):
+    """Pre push skips delete and tag."""
     repo, sha = installed(tmp_path)
     r = pre_push(
         tmp_path,
@@ -108,6 +116,7 @@ def test_pre_push_skips_delete_and_tag(tmp_path):
 
 def test_pre_push_blank_line_when_git_rejected_every_ref(tmp_path):
     # git leaves rejected refs (non-fast-forward) out of stdin; the hook's <<<"$input" then sends one blank line
+    """Pre push blank line when git rejected every ref."""
     repo, _ = installed(tmp_path)
     r = pre_push(tmp_path, repo, [""])
     assert r.returncode == 0, r.stderr
@@ -115,6 +124,7 @@ def test_pre_push_blank_line_when_git_rejected_every_ref(tmp_path):
 
 
 def test_pre_push_new_branch(tmp_path):
+    """Pre push new branch."""
     repo, _ = installed(tmp_path)
     git(repo, "commit", "-q", "--allow-empty", "-m", "x")
     sha = git(repo, "rev-parse", "HEAD")
@@ -128,6 +138,7 @@ def test_pre_push_new_branch(tmp_path):
 
 
 def test_failure_blocks_push(tmp_path):
+    """Failure blocks push."""
     repo, _ = installed(tmp_path)
     git(repo, "commit", "-q", "--allow-empty", "-m", "x")
     sha = git(repo, "rev-parse", "HEAD")
@@ -145,6 +156,7 @@ def test_failure_blocks_push(tmp_path):
 
 
 def test_install_chains_existing_hook(tmp_path):
+    """Install chains existing hook."""
     repo, _ = make_repo(tmp_path)
     hook = repo / ".git" / "hooks" / "pre-push"
     hook.write_text(f"#!/usr/bin/env bash\ncat > {tmp_path}/old-hook-stdin\n")

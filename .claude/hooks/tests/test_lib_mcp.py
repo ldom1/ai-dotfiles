@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def _clean_env(**extra):
+    """Environment without the QMD index and brain env variables, plus overrides."""
     env = {
         k: v
         for k, v in os.environ.items()
@@ -20,6 +21,7 @@ def _clean_env(**extra):
 
 
 def test_brain_env_exports_index_path(tmp_path):
+    """Brain env exports index path."""
     env_file = tmp_path / "brain.env"
     text = (ROOT / "config/brain.env.example").read_text()
     env_file.write_text(text.replace("QMD_INDEX_PATH=\n", "QMD_INDEX_PATH=/x/vault-qmd/brain.db\n"))
@@ -34,6 +36,7 @@ def test_brain_env_exports_index_path(tmp_path):
 
 
 def test_lib_mcp_default_is_brain_db(tmp_path):
+    """Lib mcp default is brain db."""
     dot = tmp_path / "dot"
     (dot / "scripts").mkdir(parents=True)
     shutil.copy(ROOT / "scripts/lib-mcp.sh", dot / "scripts/lib-mcp.sh")
@@ -56,6 +59,7 @@ def test_lib_mcp_default_is_brain_db(tmp_path):
 
 
 def test_lib_mcp_drops_retired_servers(tmp_path):
+    """Lib mcp drops retired servers."""
     dot = tmp_path / "dot"
     (dot / "scripts").mkdir(parents=True)
     shutil.copy(ROOT / "scripts/lib-mcp.sh", dot / "scripts/lib-mcp.sh")
@@ -88,6 +92,7 @@ def test_lib_mcp_drops_retired_servers(tmp_path):
 
 
 def test_search_sh_honours_brain_env_file(tmp_path):
+    """Search sh honours brain env file."""
     index = tmp_path / "brain.db"
     index.write_text("")
     env_file = tmp_path / "brain.env"

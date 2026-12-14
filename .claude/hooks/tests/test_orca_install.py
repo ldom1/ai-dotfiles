@@ -39,6 +39,7 @@ echo "---"; echo "name: orca-cli"
 
 @pytest.fixture
 def env(tmp_path):
+    """A fake dotfiles tree, home and bin folder for the Orca installer."""
     d = tmp_path / "dotfiles"
     for rel in (
         "scripts/orca-install.sh",
@@ -96,6 +97,7 @@ def env(tmp_path):
 
 
 def run(e, platform="linux", **extra):
+    """Run the Orca installer in the fake environment on the given platform."""
     env = {
         "PATH": f"{e['bin']}:/usr/bin:/bin",
         "HOME": str(e["home"]),
@@ -119,11 +121,13 @@ def run(e, platform="linux", **extra):
 
 
 def curl_calls(e) -> list[str]:
+    """Lines of the fake curl call log."""
     f = e["logs"] / "curl"
     return f.read_text().splitlines() if f.exists() else []
 
 
 def test_wsl_skips_install(env):
+    """Wsl skips install."""
     r = run(env, platform="wsl")
     assert r.returncode == 0, r.stderr
     assert "sudo apt" not in r.stdout
@@ -132,6 +136,7 @@ def test_wsl_skips_install(env):
 
 
 def test_non_ubuntu_skips_install(env):
+    """Non ubuntu skips install."""
     env["osr"].write_text("ID=fedora\n")
     r = run(env)
     assert r.returncode == 0
@@ -140,6 +145,7 @@ def test_non_ubuntu_skips_install(env):
 
 
 def test_installed_logs_version(env):
+    """Installed logs version."""
     r = run(env, DPKG_INSTALLED="1")
     assert "sudo apt" not in r.stdout
     assert "1.4.256 already installed" in r.stderr
@@ -147,6 +153,7 @@ def test_installed_logs_version(env):
 
 
 def test_opt_present_skips_install(env):
+    """Opt present skips install."""
     env["opt"].mkdir()
     (env["opt"] / "orca-ide").write_text("")
     r = run(env)
@@ -155,6 +162,7 @@ def test_opt_present_skips_install(env):
 
 
 def test_fresh_ubuntu_prints_apt_line(env):
+    """Fresh ubuntu prints apt line."""
     r = run(env)
     assert r.returncode == 0, r.stderr
     assert f"sudo apt install {env['dl']}/{DEB}" in r.stdout.splitlines()
@@ -162,12 +170,14 @@ def test_fresh_ubuntu_prints_apt_line(env):
 
 
 def test_cached_deb_is_not_downloaded_again(env):
+    """Cached deb is not downloaded again."""
     run(env)
     run(env)
     assert sum(" -o " in c for c in curl_calls(env)) == 1
 
 
 def test_digest_mismatch_deletes_the_file(env):
+    """Digest mismatch deletes the file."""
     (env["stub"] / "fake.deb").write_bytes(b"tampered")
     r = run(env)
     assert r.returncode == 0
@@ -177,6 +187,7 @@ def test_digest_mismatch_deletes_the_file(env):
 
 
 def test_api_failure_continues(env):
+    """Api failure continues."""
     r = run(env, CURL_FAIL="1")
     assert r.returncode == 0
     assert "sudo apt" not in r.stdout
@@ -184,6 +195,7 @@ def test_api_failure_continues(env):
 
 
 def test_settings_seeded_on_fresh_linux(env):
+    """Settings seeded on fresh linux."""
     run(env)
     data = json.loads(
         (env["home"] / ".config/orca/profiles/local-default/orca-data.json").read_text()
@@ -192,11 +204,13 @@ def test_settings_seeded_on_fresh_linux(env):
 
 
 def test_settings_not_touched_on_wsl(env):
+    """Settings not touched on wsl."""
     run(env, platform="wsl")
     assert not (env["home"] / ".config" / "orca").exists()
 
 
 def test_settings_followup_when_orca_runs(env, tmp_path):
+    """Settings followup when orca runs."""
     db = env["home"] / ".config/orca/profiles/local-default/profile-state.db"
     db.parent.mkdir(parents=True)
     c = sqlite3.connect(db)
@@ -231,6 +245,7 @@ def test_settings_followup_when_orca_runs(env, tmp_path):
 
 
 def test_cli_check_logs_ok(env):
+    """Cli check logs ok."""
     r = run(env, DPKG_INSTALLED="1")
     assert "CLI ok" in r.stderr and "1.4.256" in r.stderr
     assert "skills get orca-cli" in (env["logs"] / "orca-ide").read_text()
@@ -238,12 +253,14 @@ def test_cli_check_logs_ok(env):
 
 
 def test_cli_check_warns_on_failure(env):
+    """Cli check warns on failure."""
     r = run(env, DPKG_INSTALLED="1", ORCA_CLI_FAIL="1")
     assert r.returncode == 0
     assert any("cannot reach Orca runtime" in line for line in r.stdout.splitlines())
 
 
 def test_cli_missing_on_wsl_warns(env, tmp_path):
+    """Cli missing on wsl warns."""
     (env["bin"] / "orca-ide").unlink()
     # Hide a real /usr/bin/orca-ide on this machine (/bin is a link to /usr/bin on Ubuntu).
     sysbin = tmp_path / "sysbin"
@@ -256,6 +273,7 @@ def test_cli_missing_on_wsl_warns(env, tmp_path):
 
 
 def test_orca_skills_linked(env):
+    """Orca skills linked."""
     r = run(env, DPKG_INSTALLED="1")
     assert "skill" not in r.stdout
     shutil.rmtree(env["d"] / ".cursor" / "skills" / "orchestration")

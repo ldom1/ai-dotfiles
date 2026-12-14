@@ -47,6 +47,7 @@ def pitfalls(target: int) -> str:
 
 
 def exe(path: Path, body: str) -> None:
+    """Write an executable bash script."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("#!/usr/bin/env bash\n" + body + "\n")
     path.chmod(0o755)
@@ -86,6 +87,7 @@ def uv_env() -> dict:
 def env_for(
     tmp_path: Path, pitfalls_text: str, exit_log: str | None, review: str | None = None
 ) -> dict:
+    """Create stub dotfiles, vault and home and return the hook environment."""
     dot, vault, home = tmp_path / "dot", tmp_path / "vault", tmp_path / "home"
     exe(dot / "skills/brain-sync/scripts/sync.sh", "exit 0")
     note = "\n".join(f"note line {i:02d} " + "n" * 56 for i in range(30))
@@ -119,6 +121,7 @@ def env_for(
 
 
 def run_hook(env: dict, source: str = "startup", cwd: Path | None = None) -> str:
+    """Run the session-start hook and return its stdout."""
     return subprocess.run(
         ["bash", str(HOOK)],
         input=json.dumps({"source": source}),
@@ -160,6 +163,7 @@ def note_text(out: str) -> str:
 
 
 def test_note_cut_by_bytes_not_lines(tmp_path):
+    """Note cut by bytes not lines."""
     note = "".join(f"line {i:03d} ".ljust(39, "x") + "\n" for i in range(1, 101))
     assert len(note.encode()) == 4000
     out = run_real_load(tmp_path, note.encode())
@@ -170,6 +174,7 @@ def test_note_cut_by_bytes_not_lines(tmp_path):
 
 
 def test_short_note_passes_unchanged(tmp_path):
+    """Short note passes unchanged."""
     note = "".join(f"line {i:02d}\n" for i in range(10))
     out = run_real_load(tmp_path, note.encode())
     assert note_text(out) == note
@@ -177,6 +182,7 @@ def test_short_note_passes_unchanged(tmp_path):
 
 
 def test_cut_never_splits_utf8(tmp_path):
+    """Cut never splits utf8."""
     out = run_real_load(
         tmp_path, ("é" * 30 + "\n").encode() * 80
     )  # 61 B per line: 49 lines fit in 3,000 B
@@ -186,12 +192,14 @@ def test_cut_never_splits_utf8(tmp_path):
 
 
 def test_empty_note_prints_nothing(tmp_path):
+    """Empty note prints nothing."""
     out = run_real_load(tmp_path, b"")
     assert note_text(out) == ""
     assert "truncated" not in out
 
 
 def test_last_line_without_newline(tmp_path):
+    """Last line without newline."""
     note = "".join(f"line {i:02d} ".ljust(99, "x") + "\n" for i in range(29)) + "last".ljust(
         90, "y"
     )
@@ -202,6 +210,7 @@ def test_last_line_without_newline(tmp_path):
 
 
 def test_full_budget_case_fits_without_truncation(tmp_path):
+    """Full budget case fits without truncation."""
     text = pitfalls(6000)
     out = run_hook(env_for(tmp_path, text, EXIT_LOG, review=ITEM))
     assert len(out.encode()) < BUDGET
@@ -212,6 +221,7 @@ def test_full_budget_case_fits_without_truncation(tmp_path):
 
 
 def test_exit_log_is_one_status_line_and_kept_as_prev(tmp_path):
+    """Exit log is one status line and kept as prev."""
     env = env_for(tmp_path, pitfalls(1000), EXIT_LOG)
     out = run_hook(env)
     assert (
@@ -225,6 +235,7 @@ def test_exit_log_is_one_status_line_and_kept_as_prev(tmp_path):
 
 
 def test_non_startup_source_leaves_the_exit_log(tmp_path):
+    """Non startup source leaves the exit log."""
     env = env_for(tmp_path, pitfalls(1000), EXIT_LOG)
     out = run_hook(env, source="clear")
     assert "[last exit]" not in out
@@ -232,6 +243,7 @@ def test_non_startup_source_leaves_the_exit_log(tmp_path):
 
 
 def test_oversized_pitfalls_names_dropped_sections_and_keeps_whole_rules(tmp_path):
+    """Oversized pitfalls names dropped sections and keeps whole rules."""
     out = run_hook(env_for(tmp_path, pitfalls(12_000), EXIT_LOG))
     assert len(out.encode()) < BUDGET
     note = [line for line in out.splitlines() if line.startswith("[truncated:")]
@@ -242,6 +254,7 @@ def test_oversized_pitfalls_names_dropped_sections_and_keeps_whole_rules(tmp_pat
 
 
 def test_huge_project_note_leaves_only_the_pitfalls_note(tmp_path):
+    """Huge project note leaves only the pitfalls note."""
     env = env_for(tmp_path, pitfalls(6000), EXIT_LOG)
     big = "\n".join("N" * 300 for _ in range(30))  # 9 KB note: the room for pitfalls drops to 0
     exe(Path(env["AI_DOTFILES"]) / "skills/brain-load/scripts/load.sh", f"cat <<'EOF'\n{big}\nEOF")
@@ -254,12 +267,14 @@ def test_huge_project_note_leaves_only_the_pitfalls_note(tmp_path):
 
 
 def test_review_line_printed_before_pitfalls(tmp_path):
+    """Review line printed before pitfalls."""
     out = run_hook(env_for(tmp_path, pitfalls(1000), EXIT_LOG, review=ITEM))
     assert out.count(REVIEW_LINE) == 1
     assert out.index(REVIEW_LINE) < out.index("--- AI-AGENTS PITFALLS")
 
 
 def test_no_review_dir_output_unchanged(tmp_path):
+    """No review dir output unchanged."""
     missing = run_hook(env_for(tmp_path / "a", pitfalls(1000), EXIT_LOG)).replace(
         str(tmp_path / "a"), "T"
     )
@@ -271,6 +286,7 @@ def test_no_review_dir_output_unchanged(tmp_path):
 
 
 def test_failing_review_script_adds_no_line_and_logs_stderr(tmp_path):
+    """Failing review script adds no line and logs stderr."""
     env = env_for(tmp_path, pitfalls(1000), EXIT_LOG, review=ITEM)
     script = Path(env["AI_DOTFILES"]) / "scripts/tasks-review.py"
     script.unlink()
@@ -287,6 +303,7 @@ def real_size_pitfalls() -> str:
 
 
 def test_pitfalls_outrank_a_big_project_note(tmp_path):
+    """Pitfalls outrank a big project note."""
     text = real_size_pitfalls()
     assert len(text.encode()) == 5987
     note = (
@@ -304,6 +321,7 @@ def test_pitfalls_outrank_a_big_project_note(tmp_path):
 
 
 def test_note_skipped_when_pitfalls_leave_no_room(tmp_path):
+    """Note skipped when pitfalls leave no room."""
     out = run_real_load(tmp_path, b"note line\n" * 20, pitfalls(9000), EXIT_LOG)
     assert "[brain-load] note skipped: no room left for it after pitfalls" in out
     assert "--- PROJECT NOTE" not in out
@@ -311,12 +329,14 @@ def test_note_skipped_when_pitfalls_leave_no_room(tmp_path):
 
 
 def test_missing_note_exits_2_inside_the_hook(tmp_path):
+    """Missing note exits 2 inside the hook."""
     out = run_real_load(tmp_path, None)
     assert "--- PROJECT NOTE" not in out
     assert "--- END PITFALLS ---" in out
 
 
 def test_load_rejects_an_unknown_option(tmp_path):
+    """Load rejects an unknown option."""
     (tmp_path / "vault/projects").mkdir(parents=True)
     (tmp_path / "brain.env").write_text(f"BRAIN_PATH={tmp_path / 'vault'}\n")
     r = subprocess.run(
@@ -338,6 +358,7 @@ ONTOLOGIE = (
 
 
 def pitfalls_block(out: str) -> str:
+    """The pitfalls block of the hook output, between its start and end markers."""
     return out.split("--- AI-AGENTS PITFALLS (constraints) ---\n", 1)[1].split(
         "--- END PITFALLS ---", 1
     )[0]
@@ -364,6 +385,7 @@ def with_and_without(tmp_path, size: int) -> tuple[str, str, str]:
 
 
 def test_ontologie_section_on_a_note_over_the_cap_injects_the_same_text(tmp_path):
+    """Ontologie section on a note over the cap injects the same text."""
     _, plain, linked = with_and_without(tmp_path, 3300)
     assert note_text(linked) == note_text(plain)
     assert "## Ontologie" not in linked
@@ -381,11 +403,13 @@ def test_ontologie_section_never_pushes_out_a_line_of_the_note(tmp_path):
 
 
 def test_ontologie_section_on_a_short_note_is_injected_whole(tmp_path):
+    """Ontologie section on a short note is injected whole."""
     note, _, linked = with_and_without(tmp_path, 800)
     assert note_text(linked) == note + ONTOLOGIE
 
 
 def test_maintenance_alerts_wait_for_their_weekday(tmp_path):
+    """Maintenance alerts wait for their weekday."""
     env = env_for(tmp_path, pitfalls(1000), None)
     today = int(subprocess.run(["date", "+%u"], capture_output=True, text=True, check=True).stdout)
     assert "w" * 374 in run_hook({**env, "BRAIN_MAINT_DAY": str(today)})
