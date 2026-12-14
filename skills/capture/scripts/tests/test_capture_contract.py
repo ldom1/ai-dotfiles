@@ -231,11 +231,13 @@ def test_capture_and_compile_search_the_pitfall_archive_before_adding_a_rule():
         assert "[[pitfalls-archive#^" in text
 
 
-def test_capture_proposes_an_sop_for_a_new_process():
-    """Capture asks the owner before it creates or updates an SOP through sop-builder."""
-    step = skill_text().split("## 3c.")[1].split("## 4.")[0]
+def test_sop_proposal_lives_in_brain_audit_compile_not_capture():
+    """Owner, 2026-12-14: one SOP question per capture is too many; compile asks for repeats."""
+    assert "sop-builder" not in skill_text()
+    compile_text = (REPO / "skills/brain-audit/skills/compile/SKILL.md").read_text(encoding="utf-8")
+    step = compile_text.split("## 2b")[1].split("## 3")[0]
+    assert "2 or more session logs" in step
     assert "`sop-builder`" in step
     assert "resources/knowledge/sops/" in step
     assert "resources/knowledge/<d>/sops/" in step
-    assert "**SOP:** [[" in step
     assert "Never write an SOP without the owner's yes" in step
