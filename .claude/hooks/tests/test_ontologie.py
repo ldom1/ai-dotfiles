@@ -345,7 +345,7 @@ def test_check_note_without_frontmatter(tmp_path, capsys):
     assert code == 1 and "FAIL ontologie/concepts/vide.md: no frontmatter block" in out
 
 
-def test_no_vault_is_an_error(tmp_path, capsys, monkeypatch):
+def test_no_vault_is_an_error(tmp_path, monkeypatch):
     """No vault is an error."""
     monkeypatch.delenv("BRAIN_PATH", raising=False)
     assert onto.main(["check"]) == 2

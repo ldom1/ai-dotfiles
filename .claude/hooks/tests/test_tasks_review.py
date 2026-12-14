@@ -170,7 +170,7 @@ def test_summary_line(vault):
     assert len(line.encode()) <= 300
 
 
-def test_checked_action_is_closed(vault, capsys):
+def test_checked_action_is_closed(vault):
     """Checked action is closed."""
     item(vault, "a", done="true")
     item(vault, "b", done="false")
@@ -179,7 +179,7 @@ def test_checked_action_is_closed(vault, capsys):
     assert line == "[review] dombot: 1 ouvert (1 action) → TASKS_REVIEW"
 
 
-def test_checked_arbitrage_without_answer_is_an_answer_for_the_agent(vault, capsys):
+def test_checked_arbitrage_without_answer_is_an_answer_for_the_agent(vault):
     """Checked arbitrage without answer is an answer for the agent."""
     age(item(vault, "a", type="arbitrage", why_not_agent=None, options="[A, B]", done="true"), 1)
     assert tr.main(["check", rdir(vault)]) == 0

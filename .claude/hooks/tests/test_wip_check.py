@@ -151,6 +151,7 @@ def fixture_sleepers():
 
     def spawn() -> subprocess.Popen:
         """Start one sleep process and track it for cleanup."""
+        # pylint: disable-next=consider-using-with  # the test signals the process and waits for it itself
         procs.append(subprocess.Popen(["sleep", "60"]))
         return procs[-1]
 
@@ -165,7 +166,9 @@ def session(
 ) -> None:
     """Write a Claude session file for a process id."""
     if proc_start is None:
-        proc_start = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
+        proc_start = (
+            Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()[19]
+        )
     folder = tmp_path / "sessions"
     folder.mkdir(exist_ok=True)
     (folder / f"{pid}.json").write_text(
@@ -198,6 +201,7 @@ def test_shell_dead_and_reused_pids_do_not_count(tmp_path, sleepers):
     session(tmp_path, sleepers().pid, "alpha")
     session(tmp_path, sleepers().pid, "shellish", status="shell")
     session(tmp_path, sleepers().pid, "reused", proc_start="1")
+    # pylint: disable-next=consider-using-with  # the test signals the process and waits for it itself
     dead = subprocess.Popen(["true"])
     dead.wait()
     session(tmp_path, dead.pid, "dead", proc_start="1")

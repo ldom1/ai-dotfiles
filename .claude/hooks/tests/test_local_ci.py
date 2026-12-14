@@ -272,7 +272,7 @@ def test_passed_commit_is_not_rerun_but_a_later_failure_wins(tmp_path):
         len((tmp_path / "act-calls").read_text().splitlines()) == calls
     )  # skipped: same sha, event, tier, img
     state = tmp_path / "home" / "acme__widget"
-    with open(state / "results.jsonl", "a") as fh:
+    with open(state / "results.jsonl", "a", encoding="utf-8") as fh:
         fh.write(
             json.dumps(
                 {
@@ -461,6 +461,7 @@ def test_pr_run_killed_posts_failure_not_pending(tmp_path, signum):
         "LOCAL_CI_IMAGE_ID": "sha256:" + "ab" * 32,
         "LOCAL_CI_GH": str(gh),
     }
+    # pylint: disable-next=consider-using-with  # the test signals the process and waits for it itself
     p = subprocess.Popen(
         [str(LOCAL_CI), "run", "--repo", str(repo), "--event", "pull_request", "--pr", "7", head],
         env=env,
@@ -538,6 +539,7 @@ def test_sigterm_kills_act_and_exits_non_zero(tmp_path):
         "LOCAL_CI_HOME": str(tmp_path / "home"),
         "LOCAL_CI_IMAGE_ID": "sha256:" + "ab" * 32,
     }
+    # pylint: disable-next=consider-using-with  # the test signals the process and waits for it itself
     p = subprocess.Popen(
         [
             str(LOCAL_CI),
@@ -665,6 +667,7 @@ def test_signal_removes_act_containers_and_networks(tmp_path):
     repo, sha = make_repo(tmp_path)
     act = fake_act(tmp_path, body=f'echo $$ > "{tmp_path}/act-pid"; sleep 30')
     env = base_env(tmp_path, act, LOCAL_CI_DOCKER=str(fake_docker(tmp_path)))
+    # pylint: disable-next=consider-using-with  # the test signals the process and waits for it itself
     p = subprocess.Popen(
         [
             str(LOCAL_CI),
@@ -706,6 +709,7 @@ def test_second_sigint_during_cleanup_still_posts_failure(tmp_path):
         LOCAL_CI_GH=str(fake_gh(tmp_path, head, base)),
         LOCAL_CI_DOCKER=str(fake_docker(tmp_path, ps_delay=1)),
     )
+    # pylint: disable-next=consider-using-with  # the test signals the process and waits for it itself
     p = subprocess.Popen(
         [str(LOCAL_CI), "run", "--repo", str(repo), "--event", "pull_request", "--pr", "7", head],
         env=env,

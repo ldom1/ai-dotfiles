@@ -1,5 +1,6 @@
 """local-ci-merge-guard.py: deny `gh pr merge` unless a fresh local-ci success is on the PR head."""
 
+import importlib.util
 import json
 import os
 import stat
@@ -7,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import test_local_ci as ci
 from test_local_ci import GIT_ENV, git, make_repo
 
 HOOK = Path(__file__).resolve().parents[1] / "local-ci-merge-guard.py"
@@ -24,8 +26,8 @@ def status(
     return {"id": sid, "state": state, "context": context, "description": desc}
 
 
-def fake_gh(
-    tmp_path, statuses, total=None, head=H, base_tip=B, sha=None, listed=None, login="ldom1"
+def fake_gh(  # pylint: disable=too-many-arguments  # one keyword per knob of the gh stub
+    tmp_path, statuses, *, total=None, head=H, base_tip=B, sha=None, listed=None, login="ldom1"
 ):
     """`listed` is the `/statuses` list (the only endpoint with `creator`).
 
@@ -273,10 +275,8 @@ def test_data_shapes_that_still_run_a_merge_deny(tmp_path, command):
     assert guard(tmp_path, command, fake_gh(tmp_path, [])) is not None
 
 
-def test_git_output_option_counts_as_a_write(tmp_path):
+def test_git_output_option_counts_as_a_write():
     """Git output option counts as a write."""
-    import importlib.util
-
     spec = importlib.util.spec_from_file_location("merge_guard", HOOK)
     g = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(g)
@@ -382,7 +382,7 @@ def test_combined_status_for_another_sha_denies(tmp_path):
     )
 
 
-def raw_hook(cwd, stdin, gh="gh"):
+def raw_hook(stdin, gh="gh"):
     """Run the hook on raw stdin; return the deny reason or None (allow).
 
     The hook must always exit 0.
@@ -430,7 +430,7 @@ def test_repo_flag_from_a_directory_without_origin_denies(tmp_path):
             "cwd": str(tmp_path),
         }
     )
-    assert REPO_DIR in raw_hook(tmp_path, cmd)
+    assert REPO_DIR in raw_hook(cmd)
 
 
 def test_repo_flag_for_this_repo_is_allowed_when_guard_is_off(tmp_path):
@@ -580,17 +580,17 @@ def test_api_merge_denies_even_when_guard_is_off(tmp_path, command):
         "{bad json: gh api -X PUT repos/o/r/pulls/5/merge",
     ],
 )
-def test_crash_on_a_merge_input_denies(tmp_path, stdin):
+def test_crash_on_a_merge_input_denies(stdin):
     """Crash on a merge input denies."""
-    assert "cannot read the hook input" in raw_hook(tmp_path, stdin)
+    assert "cannot read the hook input" in raw_hook(stdin)
 
 
 @pytest.mark.parametrize(
     "stdin", ["not json", json.dumps({"tool_name": "Bash", "tool_input": None})]
 )
-def test_crash_on_another_input_allows(tmp_path, stdin):
+def test_crash_on_another_input_allows(stdin):
     """Crash on another input allows."""
-    assert raw_hook(tmp_path, stdin) is None
+    assert raw_hook(stdin) is None
 
 
 def test_missing_total_count_denies(tmp_path):
@@ -604,8 +604,6 @@ def test_missing_total_count_denies(tmp_path):
 
 def test_status_posted_by_local_ci_passes_the_guard_until_the_base_moves(tmp_path):
     """Status posted by local ci passes the guard until the base moves."""
-    import test_local_ci as ci
-
     (tmp_path / "ci").mkdir()
     repo, base, head = ci.pr_repo(tmp_path / "ci")
     r = ci.run(

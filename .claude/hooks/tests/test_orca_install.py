@@ -236,6 +236,7 @@ def test_settings_followup_when_orca_runs(env, tmp_path):
     shutil.copy(
         "/bin/bash", tmp_path / "orca-ide"
     )  # executable named orca-ide, Electron-style title
+    # pylint: disable-next=consider-using-with  # the test signals the process and waits for it itself
     p = subprocess.Popen(
         [f"{tmp_path}/orca-ide --no-sandbox", "-c", "sleep 30; :"],
         executable=str(tmp_path / "orca-ide"),

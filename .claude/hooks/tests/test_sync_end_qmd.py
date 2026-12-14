@@ -134,6 +134,7 @@ def test_second_end_skips_embed_while_locked(tmp_path):
     script, _, env, calls, log = _fixture(tmp_path)
     lock = tmp_path / "cache/qmd-brain.lock"
     lock.parent.mkdir()
+    # pylint: disable-next=consider-using-with  # the test signals the process and waits for it itself
     holder = subprocess.Popen(["flock", str(lock), "sleep", "60"])
     try:
         # flock -n fails only once the holder owns the lock

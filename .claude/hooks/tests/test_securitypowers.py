@@ -15,7 +15,7 @@ UV = shutil.which("uv") or "uv"
 GEN_ASVS = PLUGIN / "scripts/gen-asvs.py"
 
 
-def _check(project: Path, today: str = "2026-11-20", *args: str) -> subprocess.CompletedProcess:
+def _check(project: Path, *args: str, today: str = "2026-11-20") -> subprocess.CompletedProcess:
     return subprocess.run(
         [UV, "run", "--quiet", "--script", str(CHECK), *args, str(project)],
         capture_output=True,
@@ -106,7 +106,7 @@ def test_profile_hash_mode_matches(tmp_path):
     expected = hashlib.sha256(
         b"".join((p / s).read_bytes() for s in ["inventory.yml", "firewall.yml"])
     ).hexdigest()
-    r = _check(p, "2026-11-20", "--hash")
+    r = _check(p, "--hash")
     assert (r.returncode, r.stdout.strip()) == (0, expected)
 
 

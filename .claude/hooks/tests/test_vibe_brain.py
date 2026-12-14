@@ -136,6 +136,7 @@ def test_signal_runs_end_once_and_exits_128_plus_n(tmp_path, sig, code):
     """Signal runs end once and exits 128 plus n."""
     marker = tmp_path / "started"
     env = setup(tmp_path, vibe=f"touch {marker}\nexec sleep 30")
+    # pylint: disable-next=consider-using-with  # the test signals the process and waits for it itself
     p = subprocess.Popen(
         ["bash", str(VIBE_BRAIN)],
         env=env,
@@ -218,7 +219,7 @@ def test_brain_context_stays_within_budget_and_pitfalls_win(tmp_path, size, note
         assert (
             Path(env["BRAIN_ENV_FILE"])
             .parent.joinpath("vault/resources/operational/ai-agents/pitfalls.md")
-            .read_text()
+            .read_text(encoding="utf-8")
             .splitlines()[-1]
             in out
         )

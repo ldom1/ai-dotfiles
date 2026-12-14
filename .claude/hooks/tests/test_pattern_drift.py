@@ -2,8 +2,10 @@
 
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -212,7 +214,7 @@ def toml_detect(*conds) -> Any:
 UV_BUILD = {"key": "build-system.build-backend", "equals": "uv_build"}
 
 
-def test_parse_superseded(tmp_path):
+def test_parse_superseded():
     """Parse superseded."""
     found, fails = pd.parse_superseded(FIXTURES / "python-patterns-superseded.md")
     assert fails == []
@@ -481,9 +483,6 @@ def test_unexpected_json_is_incomplete(tmp_path, monkeypatch):
 
 # ---- scan ----
 
-import re
-from datetime import date, timedelta
-
 SUMMARY = re.compile(
     r"^scanned \d+ repos · skipped \d+"
     r"( \((dormant|no-path|not-cloned|git-error|unreadable|unwritable): \d+"
@@ -515,8 +514,9 @@ def git(repo: Path, *args: str, when: str = "") -> None:
     subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True)
 
 
-def world(
+def world(  # pylint: disable=too-many-arguments  # one keyword per knob of the fake world
     tmp_path: Path,
+    *,
     status: str = "active",
     age: int = 1,
     toml: str = OLD_TOML,
@@ -550,7 +550,7 @@ def road(repo: Path) -> bytes:
     return (repo / ".claude/memory/ROADMAP.md").read_bytes()
 
 
-def run_scan(vault, lab, capsys=None):
+def run_scan(vault, lab):
     """Scan the vault and the lab with a 60-day window."""
     return pd.scan(vault, lab, 60)
 
@@ -841,7 +841,7 @@ def note_with_repo(vault: Path, path: str, repo_url: str) -> None:
     )
 
 
-def test_fallback_rejects_other_remote(tmp_path, capsys):
+def test_fallback_rejects_other_remote(tmp_path):
     """Fallback rejects other remote."""
     vault, lab, repo = world(tmp_path)
     git(repo, "remote", "add", "origin", "https://github.com/o/other.git")
