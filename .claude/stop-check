@@ -1,2 +1,3 @@
-# Stop hook check for ai-dotfiles (see .claude/hooks/stop-check.sh): shellcheck changed or new shell scripts.
+# Stop hook check for ai-dotfiles (see .claude/hooks/stop-check.sh): shellcheck changed shell scripts; ruff, mypy and pylint on changed Python files (scripts/lint.sh).
 git ls-files -m -o --exclude-standard -- '*.sh' | xargs -r shellcheck --severity=warning
+git ls-files -m -o --exclude-standard -- '*.py' ':!:.claude/hooks/tests/fixtures/**' | xargs -r scripts/lint.sh

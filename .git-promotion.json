@@ -6,6 +6,10 @@
   "tag_prefix": "v",
   "gate": [
     [
+      "bash",
+      "scripts/lint.sh"
+    ],
+    [
       "uv",
       "run",
       "pytest",

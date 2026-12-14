@@ -166,7 +166,7 @@ stop-check-trust --revoke   # remove the approvals of this repo
 - Approvals live in `~/.claude/stop-check-trust` (`<sha256> <repo id>`). Worktrees of one repo share them.
 - The template denies `stop-check-trust` to the agent. Read the command before you approve it.
 
-Tests: `.claude/hooks/tests/` (part of the git-promotion gate). Run from the repo root: `uv sync`, then `uv run pytest -q -p no:cacheprovider .claude/hooks/tests`. `pyproject.toml` declares the test dependencies (dev group, locked in `uv.lock`); `uv sync` installs them in `.venv/`, for this repo only. The `.git-promotion.json` gate runs the same `uv run pytest`. CI does not run these tests.
+Tests: `.claude/hooks/tests/` (part of the git-promotion gate). Run from the repo root: `uv sync`, then `uv run pytest -q -p no:cacheprovider .claude/hooks/tests`. `pyproject.toml` declares the test dependencies (dev group, locked in `uv.lock`); `uv sync` installs them in `.venv/`, for this repo only. Lint: `scripts/lint.sh` runs ruff (check and format), mypy and pylint (`fail-under = 9.5`) on the tracked `*.py` files, config in `pyproject.toml`; pass file paths to lint only those. The `.git-promotion.json` gate runs `scripts/lint.sh`, then the same `uv run pytest`. `.claude/stop-check` runs it on the changed `*.py` files. CI does not run these tests.
 
 ### Review the agents' work
 

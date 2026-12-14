@@ -11,6 +11,8 @@
 ### Added
 - `pyproject.toml` + `uv.lock`: a dev environment for the tests (`uv sync`, then `uv run pytest`), in `.venv/` (gitignored). The version comes from the git release tag (`hatch-vcs`); the wheel ships no code (`bypass-selection`). The `.git-promotion.json` gate now runs `uv run pytest` on it: the pins live only in `pyproject.toml` and `uv.lock`. Before, plain `uvx pytest` lacked `loguru` and `pyyaml` and skipped 4 test files.
 
+- Lint: `scripts/lint.sh` runs ruff, `ruff format --check`, mypy and pylint on the tracked Python files (config in `pyproject.toml`: ruff defaults + C901, line length 100, target `py310` because hooks run with the system `python3` 3.10; pylint `fail-under = 9.5`). The `.git-promotion.json` gate runs it before the tests; `.claude/stop-check` runs it on changed `*.py` files (approve the new command with `! stop-check-trust`). Every C901 function is refactored, no `noqa`.
+
 ### Removed
 - `README-BRAIN-SYSTEM.md`: it described a `raw/` → `inbox/drafts/` → `published/` pipeline, `inbox/connections/`, a 50-file trigger and `BRAIN_MAINTENANCE_DAYS`, none of which exist. No file linked to it. `docs/brain.md` gets a short "Vault maintenance" section (run order, outputs to review); `LocalBrain.md` stays the vault map.
 - Plugins `code-simplifier`, `skill-creator` and `kpi-dashboard`: no longer in `enabledPlugins` (no use in 50 sessions). Run `claude plugin uninstall <name>@<marketplace>` once to drop the install.
