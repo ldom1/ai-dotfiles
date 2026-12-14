@@ -15,8 +15,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 
 
-@pytest.fixture
-def env(tmp_path):
+@pytest.fixture(name="env")
+def fixture_env(tmp_path):
     """A fake dotfiles tree with a vault and a clean environment."""
     dot = tmp_path / "dot"
     shutil.copytree(ROOT / "bin", dot / "bin")

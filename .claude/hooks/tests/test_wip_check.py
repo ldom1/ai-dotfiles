@@ -141,8 +141,8 @@ def test_missing_repo_path_is_skipped(tmp_path):
 # ── Active sessions (warning)
 
 
-@pytest.fixture
-def sleepers():
+@pytest.fixture(name="sleepers")
+def fixture_sleepers():
     """Factory of sleep processes, killed at the end of the test."""
     procs = []
 

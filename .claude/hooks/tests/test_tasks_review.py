@@ -16,8 +16,8 @@ tr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tr)
 
 
-@pytest.fixture
-def vault(tmp_path):
+@pytest.fixture(name="vault")
+def fixture_vault(tmp_path):
     """A vault with a project note and an empty review folder."""
     (tmp_path / "projects").mkdir()
     (tmp_path / "projects" / "dombot.md").write_text("# dombot\n")

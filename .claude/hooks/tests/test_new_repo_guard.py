@@ -9,8 +9,8 @@ import pytest
 HOOK = Path(__file__).resolve().parents[1] / "new-repo-guard.py"
 
 
-@pytest.fixture
-def lab(tmp_path: Path) -> Path:
+@pytest.fixture(name="lab")
+def fixture_lab(tmp_path: Path) -> Path:
     """A lab folder with one old deployment repo and the server-setup repo."""
     root = tmp_path / "lab"
     (root / "old-deployment").mkdir(parents=True)

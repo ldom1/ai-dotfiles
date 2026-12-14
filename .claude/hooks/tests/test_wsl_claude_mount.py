@@ -37,8 +37,8 @@ def git(*args, cwd):
     )
 
 
-@pytest.fixture
-def env(tmp_path):
+@pytest.fixture(name="env")
+def fixture_env(tmp_path):
     """A fake dotfiles tree with the install scripts copied in."""
     d = tmp_path / "dotfiles"
     (d / "scripts").mkdir(parents=True)

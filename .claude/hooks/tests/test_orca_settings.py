@@ -73,8 +73,8 @@ def row(db: Path) -> tuple[dict, int, int, str, str, int]:
     return json.loads(p), rev, upd, h, p, meta
 
 
-@pytest.fixture
-def orca(tmp_path):
+@pytest.fixture(name="orca")
+def fixture_orca(tmp_path):
     """Orca home, database path and config file for a settings test."""
     home = tmp_path / "orca"
     db = home / "profiles" / "local-default" / "profile-state.db"

@@ -37,8 +37,8 @@ echo "---"; echo "name: orca-cli"
 """
 
 
-@pytest.fixture
-def env(tmp_path):
+@pytest.fixture(name="env")
+def fixture_env(tmp_path):
     """A fake dotfiles tree, home and bin folder for the Orca installer."""
     d = tmp_path / "dotfiles"
     for rel in (
