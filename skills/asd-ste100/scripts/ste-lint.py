@@ -29,6 +29,7 @@ import sys
 import tempfile
 import unicodedata
 from collections import namedtuple
+from dataclasses import dataclass, field
 from itertools import pairwise
 
 # ponytail: regex heuristics, not a parser. No noun-cluster rule — needs POS
@@ -36,17 +37,17 @@ from itertools import pairwise
 # No ellipsis rule by owner's choice: technical writing sometimes earns one.
 # Irregular past participles used by the present-perfect heuristic.
 IRREGULAR_PARTICIPLES = (
-    "given|taken|made|done|found|seen|known|shown|written|built|sent|set|run|read|kept|held|left|pu"
-    "t|cut|hit|let|shut|split|spread|begun|become|come|gone|got|gotten|lost|met|paid|said|sold|told"
-    "|thought|brought|bought|caught|taught|won|worn|torn|born|drawn|grown|thrown|flown|driven|risen"
-    "|chosen|broken|spoken|frozen|hidden|ridden|forgotten|fallen|eaten|beaten|understood|stood|stru"
-    "ck|stuck|swung|hung|led|fed|bled|fled|sped|bound|wound|dug|spun|slid|bit|lit|quit"
+    "given|taken|made|done|found|seen|known|shown|written|built|sent|set|run|read|kept|held|left|"
+    "put|cut|hit|let|shut|split|spread|begun|become|come|gone|got|gotten|lost|met|paid|said|sold|"
+    "told|thought|brought|bought|caught|taught|won|worn|torn|born|drawn|grown|thrown|flown|driven|"
+    "risen|chosen|broken|spoken|frozen|hidden|ridden|forgotten|fallen|eaten|beaten|understood|"
+    "stood|struck|stuck|swung|hung|led|fed|bled|fled|sped|bound|wound|dug|spun|slid|bit|lit|quit"
 )
 
 # Preserve the original passive heuristic; perfects also include intransitive verbs.
 PASSIVE_PARTICIPLES = (
-    "given|taken|made|done|found|seen|known|shown|written|built|sent|set|run|read|kept|held|left|pu"
-    "t"
+    "given|taken|made|done|found|seen|known|shown|written|built|sent|set|run|read|kept|held|left|"
+    "put"
 )
 # Up to two words may stand between the modal and "have": "may not",
 # "might already", "could not possibly", "may very well".
@@ -69,9 +70,9 @@ RULES = [
         "advisory-free",
         re.compile(
             (
-                r"\b(spin(?:ning|s)? up|spun up|reach(?:ing|es|ed)? out|div(?:e|es|ing|ed) into|dov"
-                r"e into|kick(?:ing|s|ed)? off|circl(?:e|es|ing|ed) back|touch(?:ing|es|ed)? base)"
-                r"\b"
+                r"\b(spin(?:ning|s)? up|spun up|reach(?:ing|es|ed)? out|div(?:e|es|ing|ed) into|"
+                r"dove into|kick(?:ing|s|ed)? off|circl(?:e|es|ing|ed) back|touch(?:ing|es|ed)? "
+                r"base)\b"
             ),
             re.IGNORECASE,
         ),
@@ -82,8 +83,8 @@ RULES = [
         "advisory-free",
         re.compile(
             (
-                r"\b(seamless(?:ly)?|robust(?:ly)?|cutting-edge|effortless(?:ly)?|blazing[- ]fast|w"
-                r"orld-class|state-of-the-art|game-chang(?:ing|er))\b"
+                r"\b(seamless(?:ly)?|robust(?:ly)?|cutting-edge|effortless(?:ly)?|blazing[- ]fast|"
+                r"world-class|state-of-the-art|game-chang(?:ing|er))\b"
             ),
             re.IGNORECASE,
         ),
@@ -94,8 +95,8 @@ RULES = [
         "advisory-free",
         re.compile(
             (
-                r"\b(perform|performs|performed|conduct|conducts|conducted|carry out|carries out|ca"
-                r"rried out)\s+(?:a|an|the)\s+\w+(?:tion|sion|ment|ance|ence|ysis)\b"
+                r"\b(perform|performs|performed|conduct|conducts|conducted|carry out|carries out|"
+                r"carried out)\s+(?:a|an|the)\s+\w+(?:tion|sion|ment|ance|ence|ysis)\b"
             ),
             re.IGNORECASE,
         ),
@@ -111,8 +112,8 @@ RULES = [
             re.IGNORECASE,
         ),
         (
-            "Possible passive voice. Name the actor and use an active verb, unless the actor is unk"
-            "nown or irrelevant."
+            "Possible passive voice. Name the actor and use an active verb, unless the actor is "
+            "unknown or irrelevant."
         ),
     ),
     (
@@ -125,8 +126,8 @@ RULES = [
             re.IGNORECASE,
         ),
         (
-            "Compound tense. Use simple past/present unless current relevance is the point (then ke"
-            "ep and flag)."
+            "Compound tense. Use simple past/present unless current relevance is the point (then "
+            "keep and flag)."
         ),
     ),
 ]
@@ -355,28 +356,28 @@ def _paragraph_runs(lines, start, depth, list_indent, table_lines=()):
     return end, last
 
 
-def _mask_code_spans(
-    line,
-    open_run,
-    closes_later,
-    lines=(),
-    next_index=0,
-    depth=0,
-    skip=0,
-    carry=None,
-    brackets=None,
-    hidden=None,
-):
+_Ahead = namedtuple(
+    "_Ahead",
+    "lines next_index depth skip carry brackets",
+    defaults=((), 0, 0, 0, None, None),
+)
+
+
+_NO_AHEAD = _Ahead()
+
+
+def _mask_code_spans(line, open_run, closes_later, ahead=_NO_AHEAD, hidden=None):
     """Blank the code spans in LINE, also a span that wraps across lines.
 
     OPEN_RUN is the backtick run length of a span still open from an earlier
-    line, or 0. LINES[NEXT_INDEX:] are the lines after LINE. As in CommonMark 6.1, a
-    span ends at the next run of the same length, and a run that no later run
-    in the paragraph closes is literal text. Outside code spans, fill inline
-    link destinations with underscores, blank link titles, and fill the
-    inline HTML that GitHub does not show. What starts first wins: a code
-    span that opens before "](" hides the link, and a backtick in a link, an
-    autolink or inline HTML is text.
+    line, or 0. CLOSES_LATER(n) tells whether a run of length n closes a span on a
+    later line of the paragraph. AHEAD is an _Ahead: LINES[NEXT_INDEX:] are the
+    lines after LINE. As in CommonMark 6.1, a span ends at the next run of the same
+    length, and a run that no later run in the paragraph closes is literal text.
+    Outside code spans, fill inline link destinations with underscores, blank link
+    titles, and fill the inline HTML that GitHub does not show. What starts first
+    wins: a code span that opens before "](" hides the link, and a backtick in a
+    link, an autolink or inline HTML is text.
     DEPTH is the quote depth of the paragraph that LINE is in, or None when no
     paragraph goes on after LINE, so a link must close in it. SKIP is where a
     link from an earlier line ends in LINE. When a link goes on in a later
@@ -387,13 +388,14 @@ def _mask_code_spans(
     where it shows a part (a tag name, an attribute name). Return (masked line, open
     run).
     """
-    masked = list(line)
-    start = 0 if open_run else None
-    runs = list(BACKTICK_RUN.finditer(line))
-    last = {len(run.group()): i for i, run in enumerate(runs)}  # last run of each length
-    opens = [m.end() for m in LINK_OPEN.finditer(line) if not _escaped(line, m.start())]
-    # Autolinks and inline HTML tags: a code span or a link in one is text.
-    # An item is (start, end, the parts of it that GitHub does not show).
+    return _SpanMasker(line, ahead, hidden).run(open_run, closes_later)
+
+
+def _inline_atoms(line):
+    """Return the autolinks and inline HTML tags of LINE as (start, end, hidden parts).
+
+    A code span or a link in one is text. GitHub shows no attribute value of a tag.
+    """
     atoms = [
         (m.start(), m.end(), ())
         for pattern in (AUTOLINK, EMAIL_AUTOLINK)
@@ -410,108 +412,129 @@ def _mask_code_spans(
         atoms.append((m.start(), m.end(), hide))
     atoms += _inline_html_other(line)
     atoms.sort(key=lambda atom: atom[:2])
-    atoms = [atom for atom in atoms if not _escaped(line, atom[0])]
-    marks = [m.start() for m in BRACKET.finditer(line) if not _escaped(line, m.start())]
-    if brackets is None:
-        brackets = [[], 0]
-    # BRACKETS[0] holds the "[" marks of the paragraph that no "]" closed yet,
-    # True for an image "![". A "[" below BRACKETS[1] is in a link, so it
-    # opens no link (CommonMark 6.3); an image "![" can still open an image.
-    stack = brackets[0]
-    a = 0
-    b = 0
-    k = 0
-    done = skip  # the end of the last code span or link
-    _blank_title(masked, line, 0, skip)  # a link title from an earlier line
+    return [atom for atom in atoms if not _escaped(line, atom[0])]
 
-    def pop_bracket():
-        image = stack.pop()
-        active = image or len(stack) >= brackets[1]
-        brackets[1] = min(brackets[1], len(stack))
+
+class _SpanMasker:  # pylint: disable=too-many-instance-attributes,too-few-public-methods  # one-shot scan: run() is the only entry
+    """Mask the code spans, link destinations and inline HTML of one line."""
+
+    def __init__(self, line, ahead, hidden):
+        self.line = line
+        self.ahead = ahead
+        self.hidden = hidden
+        self.masked = list(line)
+        self.opens = [m.end() for m in LINK_OPEN.finditer(line) if not _escaped(line, m.start())]
+        # Autolinks and inline HTML tags: a code span or a link in one is text.
+        self.atoms = _inline_atoms(line)
+        self.marks = [m.start() for m in BRACKET.finditer(line) if not _escaped(line, m.start())]
+        # BRACKETS[0] holds the "[" marks of the paragraph that no "]" closed yet,
+        # True for an image "![". A "[" below BRACKETS[1] is in a link, so it
+        # opens no link (CommonMark 6.3); an image "![" can still open an image.
+        self.brackets = ahead.brackets if ahead.brackets is not None else [[], 0]
+        self.stack = self.brackets[0]
+        self.a = 0  # next atom
+        self.b = 0  # next bracket mark
+        self.k = 0  # next "](" mark
+        self.done = ahead.skip  # the end of the last code span or link
+        _blank_title(self.masked, line, 0, ahead.skip)  # a link title from an earlier line
+
+    def run(self, open_run, closes_later):
+        """Return (masked line, open run)."""
+        line, masked = self.line, self.masked
+        start = 0 if open_run else None
+        runs = list(BACKTICK_RUN.finditer(line))
+        last = {len(run.group()): i for i, run in enumerate(runs)}  # last run of each length
+        for i, run in enumerate(runs):
+            n = len(run.group())
+            if start is not None:
+                if n == open_run:
+                    masked[start : run.end()] = " " * (run.end() - start)
+                    start, open_run = None, 0
+                    self.done = run.end()
+                continue
+            self._mask_links(run.start())
+            self._take_atoms(run.start())
+            if run.start() < self.done:
+                continue  # a backtick in a link, an autolink or a tag is text
+            first = run.start()
+            if _escaped(line, first):
+                first, n = first + 1, n - 1  # an escaped backtick is text
+            if n and (last.get(n, -1) > i or closes_later(n)):
+                self._take_brackets(first)
+                start, open_run = first, n
+        if start is not None:
+            masked[start:] = " " * (len(line) - start)
+        else:
+            self._mask_links(len(line))
+            self._take_atoms(len(line))
+            self._take_brackets(len(line))  # a "[" that a later line can close
+        return "".join(masked), open_run
+
+    def _pop_bracket(self):
+        """Close the last open "["; return (image, active)."""
+        image = self.stack.pop()
+        active = image or len(self.stack) >= self.brackets[1]
+        self.brackets[1] = min(self.brackets[1], len(self.stack))
         return image, active
 
-    def take_brackets(limit):
-        # Read the "[" and "]" marks before LIMIT, outside code, links and tags.
-        nonlocal b
-        while b < len(marks) and marks[b] < limit:
-            pos = marks[b]
-            b += 1
-            if pos < done:
+    def _take_brackets(self, limit):
+        """Read the "[" and "]" marks before LIMIT, outside code, links and tags."""
+        line = self.line
+        while self.b < len(self.marks) and self.marks[self.b] < limit:
+            pos = self.marks[self.b]
+            self.b += 1
+            if pos < self.done:
                 continue
             if line[pos] == "[":
-                stack.append(pos > 0 and line[pos - 1] == "!" and not _escaped(line, pos - 1))
-            elif line[pos + 1 : pos + 2] != "(" and stack:
-                pop_bracket()  # mask_links reads a "](" mark
+                self.stack.append(pos > 0 and line[pos - 1] == "!" and not _escaped(line, pos - 1))
+            elif line[pos + 1 : pos + 2] != "(" and self.stack:
+                self._pop_bracket()  # _mask_links reads a "](" mark
 
-    def take_atoms(limit):
-        # Let the autolinks and tags that start before LIMIT start first.
-        nonlocal a, done
-        while a < len(atoms) and atoms[a][0] < limit:
-            begin, end, hide = atoms[a]
-            a += 1
-            if begin < done:
+    def _take_atoms(self, limit):
+        """Let the autolinks and tags that start before LIMIT start first."""
+        while self.a < len(self.atoms) and self.atoms[self.a][0] < limit:
+            begin, end, hide = self.atoms[self.a]
+            self.a += 1
+            if begin < self.done:
                 continue
-            take_brackets(begin)
-            done = end
-            if hidden is not None:
-                hidden.append((begin, end))
+            self._take_brackets(begin)
+            self.done = end
+            if self.hidden is not None:
+                self.hidden.append((begin, end))
             # Keep the spaces, so the token count stays.
             for left, right in hide:
-                masked[left:right] = [c if c.isspace() else "_" for c in line[left:right]]
+                self.masked[left:right] = [c if c.isspace() else "_" for c in self.line[left:right]]
 
-    def mask_links(limit):
-        # Fill the destinations after the "](" marks before LIMIT.
-        nonlocal k, done
-        while k < len(opens) and opens[k] <= limit:
-            pos = opens[k]
-            k += 1
-            take_atoms(pos - 2)
-            take_brackets(pos - 2)
-            if pos - 2 < done or not stack:
+    def _mask_links(self, limit):
+        """Fill the destinations after the "](" marks before LIMIT."""
+        while self.k < len(self.opens) and self.opens[self.k] <= limit:
+            pos = self.opens[self.k]
+            self.k += 1
+            self._take_atoms(pos - 2)
+            self._take_brackets(pos - 2)
+            if pos - 2 < self.done or not self.stack:
                 continue  # no "[" opens link text, so "](" is text
-            image, active = pop_bracket()
-            if not active:
-                continue
-            later = (lines[index] for index in range(next_index, len(lines)))
-            link = _link_destination_end(line, pos, later, depth)
-            if link is None or (link[0] == pos and line[pos : link[1]].strip() != ")"):
-                # with no destination, a "title" is the destination: a gap this reads as no link
-                continue
-            if not image:
-                brackets[1] = len(stack)  # a link holds no link
-            masked[pos : link[0]] = "_" * (link[0] - pos)
-            if hidden is not None:
-                hidden.append((pos, link[0]))
-            _blank_title(masked, line, link[0], link[1])
-            done = link[1]
-            if carry is not None and link[2]:
-                carry[:] = link[2]
+            image, active = self._pop_bracket()
+            if active:
+                self._mask_destination(pos, image)
 
-    for i, run in enumerate(runs):
-        n = len(run.group())
-        if start is not None:
-            if n == open_run:
-                masked[start : run.end()] = " " * (run.end() - start)
-                start, open_run = None, 0
-                done = run.end()
-            continue
-        mask_links(run.start())
-        take_atoms(run.start())
-        if run.start() < done:
-            continue  # a backtick in a link, an autolink or a tag is text
-        first = run.start()
-        if _escaped(line, first):
-            first, n = first + 1, n - 1  # an escaped backtick is text
-        if n and (last.get(n, -1) > i or closes_later(n)):
-            take_brackets(first)
-            start, open_run = first, n
-    if start is not None:
-        masked[start:] = " " * (len(line) - start)
-    else:
-        mask_links(len(line))
-        take_atoms(len(line))
-        take_brackets(len(line))  # a "[" that a later line can close
-    return "".join(masked), open_run
+    def _mask_destination(self, pos, image):
+        """Fill the link destination that starts at POS, when it is one."""
+        ahead = self.ahead
+        later = (ahead.lines[index] for index in range(ahead.next_index, len(ahead.lines)))
+        link = _link_destination_end(self.line, pos, later, ahead.depth)
+        if link is None or (link[0] == pos and self.line[pos : link[1]].strip() != ")"):
+            # with no destination, a "title" is the destination: a gap this reads as no link
+            return
+        if not image:
+            self.brackets[1] = len(self.stack)  # a link holds no link
+        self.masked[pos : link[0]] = "_" * (link[0] - pos)
+        if self.hidden is not None:
+            self.hidden.append((pos, link[0]))
+        _blank_title(self.masked, self.line, link[0], link[1])
+        self.done = link[1]
+        if ahead.carry is not None and link[2]:
+            ahead.carry[:] = link[2]
 
 
 def _inline_html_other(line):
@@ -602,6 +625,16 @@ def _char_ref_is_markup(match):
     return value != ord(";")
 
 
+def _interrupts_paragraph(rest):
+    """True when the line REST, after its quote prefix, ends the paragraph before it."""
+    return (
+        bool(NO_PARAGRAPH.match(rest))
+        or bool(SETEXT_UNDERLINE.match(rest))
+        or bool(PARAGRAPH_INTERRUPT.match(rest))
+        or any(start.match(rest) for start, _ in HTML_BLOCK_KINDS)
+    )
+
+
 def _paragraph_lines(later_lines, depth):
     """Yield (text, column, lines ahead) for the lines that continue the paragraph.
 
@@ -616,14 +649,7 @@ def _paragraph_lines(later_lines, depth):
         return
     for ahead, line in enumerate(later_lines, 1):
         levels, rest = _strip_quotes(line)
-        if (
-            levels > depth
-            or not rest.strip()
-            or NO_PARAGRAPH.match(rest)
-            or SETEXT_UNDERLINE.match(rest)
-            or PARAGRAPH_INTERRUPT.match(rest)
-            or any(start.match(rest) for start, _ in HTML_BLOCK_KINDS)
-        ):
+        if levels > depth or not rest.strip() or _interrupts_paragraph(rest):
             return
         yield rest, len(line) - len(rest), ahead
 
@@ -672,6 +698,56 @@ def _skip_link_title(item, pos, rest):
         line = item[0]
 
 
+def _angle_destination_end(text, start):
+    """Return the end of the "<...>" destination at TEXT[START], or None when it is not closed."""
+    pos = start + 1
+    while pos < len(text) and text[pos] not in "<>":
+        pos += 2 if text[pos] == "\\" and pos + 1 < len(text) else 1
+    if pos >= len(text) or text[pos] != ">":
+        return None
+    return pos + 1
+
+
+def _plain_destination_end(text, start):
+    """Return the end of the plain destination at TEXT[START], or None when it is not valid."""
+    pos = start
+    parens = 0
+    while pos < len(text):
+        char = text[pos]
+        if char == "\\" and pos + 1 < len(text) and text[pos + 1] in ASCII_PUNCTUATION:
+            pos += 2
+            continue
+        if char <= " " or char == "\x7f":
+            break
+        if char == "(":
+            parens += 1
+            if parens > MAX_LINK_PARENS:
+                return None
+        elif char == ")":
+            if parens == 0:
+                break
+            parens -= 1
+        pos += 1
+    return None if parens else pos
+
+
+def _skip_optional_title(gap, end, rest):
+    """Skip the link title after the destination that ends at END, when there is one.
+
+    GAP is what _skip_link_gap returned after the destination. Return the same kind of
+    value after the title, or None when the paragraph ends or the title does not close.
+    """
+    if gap is None:
+        return None
+    item, pos, crossed = gap
+    if (crossed or pos > end) and item[0][pos] in "\"'(":
+        title = _skip_link_title(item, pos, rest)
+        if title is None:
+            return None
+        return _skip_link_gap(*title, rest)
+    return gap
+
+
 def _link_destination_end(text, start, later_lines=(), depth=None):
     """Return (destination end, link end, carry) for the destination at START, or None.
 
@@ -684,48 +760,17 @@ def _link_destination_end(text, start, later_lines=(), depth=None):
     closes in TEXT, else the end of TEXT, and CARRY is then (lines ahead,
     column after ")") of the line where it closes, else None.
     """
-    pos = start
-    if pos < len(text) and text[pos] == "<":
-        pos += 1
-        while pos < len(text) and text[pos] not in "<>":
-            pos += 2 if text[pos] == "\\" and pos + 1 < len(text) else 1
-        if pos >= len(text) or text[pos] != ">":
-            return None
-        end = pos + 1
+    if start < len(text) and text[start] == "<":
+        end = _angle_destination_end(text, start)
     else:
-        parens = 0
-        while pos < len(text):
-            char = text[pos]
-            if char == "\\" and pos + 1 < len(text) and text[pos + 1] in ASCII_PUNCTUATION:
-                pos += 2
-                continue
-            if char <= " " or char == "\x7f":
-                break
-            if char == "(":
-                parens += 1
-                if parens > MAX_LINK_PARENS:
-                    return None
-            elif char == ")":
-                if parens == 0:
-                    break
-                parens -= 1
-            pos += 1
-        if parens:
-            return None
-        end = pos
+        end = _plain_destination_end(text, start)
+    if end is None:
+        return None
     rest = _paragraph_lines(later_lines, depth)
-    gap = _skip_link_gap((text, 0, 0), end, rest)
+    gap = _skip_optional_title(_skip_link_gap((text, 0, 0), end, rest), end, rest)
     if gap is None:
         return None
-    item, pos, crossed = gap
-    if (crossed or pos > end) and item[0][pos] in "\"'(":
-        title = _skip_link_title(item, pos, rest)
-        if title is None:
-            return None
-        gap = _skip_link_gap(*title, rest)
-        if gap is None:
-            return None
-        item, pos, _ = gap
+    item, pos, _ = gap
     if item[0][pos] != ")":
         return None
     if item[2] == 0:
@@ -765,6 +810,32 @@ def _mask_non_prose(text, hidden=None):
     return "".join(out)
 
 
+def _merged_ranges(ranges):
+    """Return the (start, end) RANGES sorted, with the ranges that touch merged."""
+    items = []
+    for begin, end in sorted(ranges):
+        if items and begin <= items[-1][1]:
+            items[-1][1] = max(items[-1][1], end)
+        else:
+            items.append([begin, end])
+    return items
+
+
+def _autolink_step(source, pos, start, depth):
+    """Return (link or None, new DEPTH) for the character at SOURCE[POS]."""
+    char = source[pos]
+    if char == "[":
+        return None, depth + 1
+    if char == "]":
+        return None, max(depth - 1, 0)
+    if char == "<":
+        email = EMAIL_AUTOLINK.match(source, pos)
+        return (email and email.span()), depth
+    if depth == 0 and char in "w:":
+        return _gfm_extended_autolink(source, pos, start), depth
+    return None, depth
+
+
 def _gfm_autolinks(source, masked, start, depth, hidden):
     """Add the (start, end) of each autolink in SOURCE[START:] to HIDDEN, for the emphasis view.
 
@@ -780,12 +851,7 @@ def _gfm_autolinks(source, masked, start, depth, hidden):
     autolink starts after a "[" that no "]" closed yet. DEPTH is the number of
     such "[" marks before the line. Return the number after the line.
     """
-    items = []  # the ranges in HIDDEN, merged
-    for begin, end in sorted(hidden):
-        if items and begin <= items[-1][1]:
-            items[-1][1] = max(items[-1][1], end)
-        else:
-            items.append([begin, end])
+    items = _merged_ranges(hidden)  # the ranges in HIDDEN, merged
     item = 0
     pos = start
     while pos < len(source):
@@ -798,16 +864,7 @@ def _gfm_autolinks(source, masked, start, depth, hidden):
         if char != source[pos] or (char in "[]<" and _escaped(source, pos)):
             pos += 1
             continue
-        link = None
-        if char == "[":
-            depth += 1
-        elif char == "]":
-            depth = max(depth - 1, 0)
-        elif char == "<":
-            email = EMAIL_AUTOLINK.match(source, pos)
-            link = email and email.span()
-        elif depth == 0 and char in "w:":
-            link = _gfm_extended_autolink(source, pos, start)
+        link, depth = _autolink_step(source, pos, start, depth)
         if link:
             hidden.append(link)
             pos = link[1]
@@ -948,6 +1005,76 @@ def _flanking(char):
     return "other"
 
 
+class _EmphasisStack:
+    """The open runs of _emphasis_runs, and the state that keeps its cost linear."""
+
+    def __init__(self):
+        self.ends = set()
+        self.stack = []  # [character, length left, length, can close, end offset] of each open run
+        # (character, length % 3) of a closer -> stack size below which no opener fits
+        self.bottoms = {}
+
+    def cut(self, size):
+        """Drop the open runs from index SIZE on."""
+        del self.stack[size:]
+        for key, bottom in self.bottoms.items():
+            self.bottoms[key] = min(bottom, size)
+
+    def find_opener(self, char, full, can_open):
+        """Return the index of the open run that a closer of CHAR and FULL markers closes."""
+        key = (char, full % 3)
+        for index in range(len(self.stack) - 1, self.bottoms.get(key, 0) - 1, -1):
+            open_char, _left, open_full, open_close, _end = self.stack[index]
+            if open_char == char and not (
+                (open_close or can_open)
+                and (open_full + full) % 3 == 0
+                and (open_full % 3 or full % 3)
+            ):
+                return index
+        self.bottoms[key] = len(self.stack)
+        return None
+
+    def close(self, run_end, char, length, can_open):
+        """Close open runs with a closer of LENGTH markers; return the markers left."""
+        full = length
+        while length:
+            index = self.find_opener(char, full, can_open)
+            if index is None:
+                break
+            if char == "~":
+                self.cut(index)  # the strikethrough closes, with both runs and all runs between
+                return 0
+            open_left, open_end = self.stack[index][1], self.stack[index][4]
+            self.ends.update((run_end, open_end))
+            used = 2 if length >= 2 and open_left >= 2 else 1
+            length -= used
+            if open_left > used:
+                self.stack[index][1] -= used
+                self.cut(index + 1)
+            else:
+                self.cut(index)
+        return length
+
+
+def _can_open_close(text, char, start, end):
+    """Return (can open, can close) for the run TEXT[START:END] of CHAR."""
+    left, right = start, end
+    while char != "~" and left and text[left - 1] == "~":
+        left -= 1
+    while char != "~" and right < len(text) and text[right] == "~":
+        right += 1
+    before = _flanking(text[left - 1]) if left else "space"
+    after = _flanking(text[right]) if right < len(text) else "space"
+    can_open = after != "space" and (after != "punct" or before != "other")
+    can_close = before != "space" and (before != "punct" or after != "other")
+    if char == "_":
+        can_open, can_close = (
+            can_open and (not can_close or before == "punct"),
+            can_close and (not can_open or after == "punct"),
+        )
+    return can_open, can_close
+
+
 def _emphasis_runs(text):
     """Return the end offsets of the "*" and "_" runs in TEXT that emphasis uses.
 
@@ -969,15 +1096,7 @@ def _emphasis_runs(text):
     fails, the next search for a closer of the same character and length
     modulo 3 stops there.
     """
-    ends = set()
-    stack = []  # [character, length left, length, can close, end offset] of each open run
-    bottoms = {}  # (character, length % 3) of a closer -> stack size below which no opener fits
-
-    def cut(size):
-        del stack[size:]
-        for key, bottom in bottoms.items():
-            bottoms[key] = min(bottom, size)
-
+    scan = _EmphasisStack()
     for run in EMPHASIS_RUN.finditer(text):
         start = run.start() + _escaped(text, run.start())  # a backslash makes the first marker text
         if start == run.end():
@@ -985,49 +1104,13 @@ def _emphasis_runs(text):
         char, length = run.group()[0], run.end() - start
         if char == "~" and length > 2:
             continue  # a strikethrough run has one or two markers
-        left, right = start, run.end()
-        while char != "~" and left and text[left - 1] == "~":
-            left -= 1
-        while char != "~" and right < len(text) and text[right] == "~":
-            right += 1
-        before = _flanking(text[left - 1]) if left else "space"
-        after = _flanking(text[right]) if right < len(text) else "space"
-        can_open = after != "space" and (after != "punct" or before != "other")
-        can_close = before != "space" and (before != "punct" or after != "other")
-        if char == "_":
-            can_open, can_close = (
-                can_open and (not can_close or before == "punct"),
-                can_close and (not can_open or after == "punct"),
-            )
+        can_open, can_close = _can_open_close(text, char, start, run.end())
         full = length
-        while can_close and length:
-            key = (char, full % 3)
-            for index in range(len(stack) - 1, bottoms.get(key, 0) - 1, -1):
-                open_char, open_left, open_full, open_close, open_end = stack[index]
-                if open_char == char and not (
-                    (open_close or can_open)
-                    and (open_full + full) % 3 == 0
-                    and (open_full % 3 or full % 3)
-                ):
-                    break
-            else:
-                bottoms[key] = len(stack)
-                break
-            if char == "~":
-                cut(index)  # the strikethrough closes, with both runs and all runs between
-                length = 0
-                break
-            ends.update((run.end(), open_end))
-            used = 2 if length >= 2 and open_left >= 2 else 1
-            length -= used
-            if open_left > used:
-                stack[index][1] -= used
-                cut(index + 1)
-            else:
-                cut(index)
+        if can_close:
+            length = scan.close(run.end(), char, length, can_open)
         if can_open and length:
-            stack.append([char, length, full, can_close, run.end()])
-    return ends
+            scan.stack.append([char, length, full, can_close, run.end()])
+    return scan.ends
 
 
 def _sentence_starts(text, view=None, emphasis=None):
@@ -1070,6 +1153,15 @@ def _sentence_starts(text, view=None, emphasis=None):
     return starts
 
 
+def _piece_offsets(pieces):
+    """Return the offset of each piece in the pieces joined with one space."""
+    offsets, position = [], 0
+    for piece in pieces:
+        offsets.append(position)
+        position += len(piece[2]) + 1
+    return offsets
+
+
 def _long_sentence_findings(pieces, filename, emphasis=None):
     """Flag long sentences in one prose block.
 
@@ -1080,10 +1172,7 @@ def _long_sentence_findings(pieces, filename, emphasis=None):
     points at the line and column where it starts. EMPHASIS holds the end
     offsets of the runs that emphasis uses in the joined views, or None.
     """
-    offsets, position = [], 0
-    for piece in pieces:
-        offsets.append(position)
-        position += len(piece[2]) + 1
+    offsets = _piece_offsets(pieces)
     joined = " ".join(piece[2] for piece in pieces)
     view = " ".join(piece[3] for piece in pieces)
     findings = []
@@ -1109,6 +1198,19 @@ def _long_sentence_findings(pieces, filename, emphasis=None):
     return findings
 
 
+def _join_run(run):
+    """Join the pieces of one paragraph with a space; return (text, offsets, columns)."""
+    joined, offsets, columns = "", [], []
+    for _lineno, column, text, *_ in run:
+        stripped = text.strip()
+        if joined:
+            joined += " "
+        offsets.append(len(joined))
+        columns.append(column + len(text) - len(text.lstrip()))
+        joined += stripped
+    return joined, offsets, columns
+
+
 def _wrapped_findings(prose, filename):
     """Return the RULES findings that a line break splits ("spin" at line end, "up" next).
 
@@ -1124,14 +1226,7 @@ def _wrapped_findings(prose, filename):
         while end < len(prose) and prose[end][4] == prose[start][4]:
             end += 1
         run, start = prose[start:end], end
-        joined, offsets, columns = "", [], []
-        for lineno, column, text, *_ in run:
-            stripped = text.strip()
-            if joined:
-                joined += " "
-            offsets.append(len(joined))
-            columns.append(column + len(text) - len(text.lstrip()))
-            joined += stripped
+        joined, offsets, columns = _join_run(run)
         for rule_id, level, pattern, msg in RULES:
             for m in pattern.finditer(joined):
                 first = bisect.bisect_right(offsets, m.start()) - 1
@@ -1497,38 +1592,38 @@ def _is_bare_number(marker):
     return digits.isdigit() and digits.lstrip("0") != "1"
 
 
+@dataclass
 class _Item:  # pylint: disable=too-many-instance-attributes  # state of one list item
     """The lines that one list item holds, and the state used to read them."""
 
-    def __init__(self):
-        self.lines = []  # (line index, text) of the item lines that carry item text
-        self.paragraph = False  # the last line of the item is a paragraph line
-        self.html = None  # the open HTML block of the item, as _html_block_step returns it
-        self.shows = False  # GitHub shows the text of that HTML block
-        # The fence of the item, and the content indent of the item (or of the nested item)
-        # when the fence opened on the line of its marker (else 0).
-        self.fence = None
-        self.fence_indent = 0
-        # The content indent of the nested item that holds the open HTML block of the
-        # item (a list marker with a tab after it), or None.
-        self.nested_indent = None
-        # The content column of a nested empty item, or of a nested item with indented
-        # code after its marker, for a fence in it, or None.
-        self.nested_fence = None
-        # A nested list that GitHub starts in this item is the last block of the item: the
-        # item holds no paragraph of its own. nested_code: the nested item holds no
-        # paragraph, so no lazy line continues it.
-        self.nested_list = False
-        self.nested_code = False
-        self.content_indent = 0
-        self.html_column = None
-        self.fence_column = None
-        self.outer_paragraph = False
-        self.outer_indent = None
-        self.next_index = 0
+    lines: list = field(default_factory=list)  # (line index, text) of the lines with item text
+    paragraph: bool = False  # the last line of the item is a paragraph line
+    html: object = None  # the open HTML block of the item, as _html_block_step returns it
+    shows: bool = False  # GitHub shows the text of that HTML block
+    # The fence of the item, and the content indent of the item (or of the nested item)
+    # when the fence opened on the line of its marker (else 0).
+    fence: object = None
+    fence_indent: int = 0
+    # The content indent of the nested item that holds the open HTML block of the
+    # item (a list marker with a tab after it), or None.
+    nested_indent: int | None = None
+    # The content column of a nested empty item, or of a nested item with indented
+    # code after its marker, for a fence in it, or None.
+    nested_fence: int | None = None
+    # A nested list that GitHub starts in this item is the last block of the item: the
+    # item holds no paragraph of its own. nested_code: the nested item holds no
+    # paragraph, so no lazy line continues it.
+    nested_list: bool = False
+    nested_code: bool = False
+    content_indent: int = 0
+    html_column: int | None = None
+    fence_column: int | None = None
+    outer_paragraph: bool = False
+    outer_indent: int | None = None
+    next_index: int = 0
 
 
-class _ConjunctionScan:  # pylint: disable=too-many-instance-attributes  # line state machine
+class _ConjunctionScan:  # pylint: disable=too-many-instance-attributes,too-few-public-methods  # one-shot scan: run() is the only entry
     """Read a document line by line and find the list items that end with "and" or "or"."""
 
     def __init__(self, text, filename):
@@ -2194,6 +2289,37 @@ def _scalar_pieces(value, parts):
     return [piece for piece in pieces if piece[2].strip()]
 
 
+def _is_yaml_block(block_lines):
+    """True when the lines between the "---" marks read as YAML front matter."""
+    body = [line for line in block_lines if line.strip()]
+    content = [line for line in body if not line.startswith("#")]
+    if body and (not content or not FRONT_MATTER_KEY.match(content[0])):
+        return False
+    return all(FRONT_MATTER_LINE.match(line) for line in body)
+
+
+def _description_pieces(lines, end):
+    """Return the prose pieces of the "description:" value of the block LINES[1:END]."""
+    # "description" in quotes is the same key. The first key counts: a later line that
+    # starts with the key can be in a quoted value that goes on over lines.
+    for index in range(1, end):
+        key = DESCRIPTION_KEY.match(lines[index])
+        if key:
+            break
+    else:
+        return []
+    value = lines[index][key.end() :].rstrip()
+    parts = [(index, key.end(), value)] if value else []
+    for later in range(index + 1, end):
+        line = lines[later]
+        if line.strip() and line[0] not in " \t":
+            break
+        lead = len(line) - len(line.lstrip(" \t"))
+        if line[lead:].rstrip():
+            parts.append((later, lead, line[lead:].rstrip()))
+    return _scalar_pieces(value, parts)
+
+
 def _front_matter(text):
     """Find a leading YAML front-matter block.
 
@@ -2213,48 +2339,23 @@ def _front_matter(text):
             break
     else:
         return text, []
-    body = [line for line in lines[1:end] if line.strip()]
-    content = [line for line in body if not line.startswith("#")]
-    if (
-        body
-        and (not content or not FRONT_MATTER_KEY.match(content[0]))
-        or not all(FRONT_MATTER_LINE.match(line) for line in body)
-    ):
+    if not _is_yaml_block(lines[1:end]):
         return text, []
-    pieces = []
-    # "description" in quotes is the same key. The first key counts: a later line that
-    # starts with the key can be in a quoted value that goes on over lines.
-    for index in range(1, end):
-        key = DESCRIPTION_KEY.match(lines[index])
-        if key:
-            break
-    else:
-        index = end
-    if index < end:
-        value = lines[index][key.end() :].rstrip()
-        parts = [(index, key.end(), value)] if value else []
-        for later in range(index + 1, end):
-            line = lines[later]
-            if line.strip() and line[0] not in " \t":
-                break
-            lead = len(line) - len(line.lstrip(" \t"))
-            if line[lead:].rstrip():
-                parts.append((later, lead, line[lead:].rstrip()))
-        pieces = _scalar_pieces(value, parts)
+    pieces = _description_pieces(lines, end)
     return "\n" * (end + 1) + "\n".join(lines[end + 1 :]), pieces
 
 
+@dataclass
 class _Cur:
     """What is known about the line being read."""
 
-    def __init__(self, lineno, raw, was_paragraph):
-        self.lineno = lineno
-        self.raw = raw
-        self.was_paragraph = was_paragraph  # a paragraph was open before the line
-        self.new_paragraph = False
-        self.in_html = False
-        self.depth = 0  # the quote depth of the line
-        self.prev_depth = 0  # the quote depth of the open paragraph before the line
+    lineno: int
+    raw: str
+    was_paragraph: bool  # a paragraph was open before the line
+    new_paragraph: bool = False
+    in_html: bool = False
+    depth: int = 0  # the quote depth of the line
+    prev_depth: int = 0  # the quote depth of the open paragraph before the line
 
 
 # The text of a piece of prose: its line number, the source text, the column of the source
@@ -2265,22 +2366,25 @@ _Text = namedtuple("_Text", "lineno segment column line skip hidden")
 _Row = namedtuple("_Row", "is_table quote_end add_to_block unsure")
 
 
+@dataclass
 class _DescriptionState:
     """State shared by the pieces of a front-matter description while they are read."""
 
-    def __init__(self, values):
-        self.values = values
-        self.last_piece = {}  # the last piece with a run of each length
-        for piece_index, piece_value in enumerate(values):
+    values: list
+    span: int = 0
+    end: tuple | None = None  # (piece, column) where a link from an earlier piece ends
+    brackets: list = field(default_factory=lambda: [[], 0])
+    depth: int = 0  # the "[" marks still open, for the GFM autolinks
+    last_piece: dict = field(init=False)  # the last piece with a run of each length
+
+    def __post_init__(self):
+        self.last_piece = {}
+        for piece_index, piece_value in enumerate(self.values):
             for m in BACKTICK_RUN.finditer(piece_value):
                 self.last_piece[len(m.group())] = piece_index
-        self.span = 0
-        self.end = None  # (piece, column) where a link from an earlier piece ends
-        self.brackets = [[], 0]
-        self.depth = 0  # the "[" marks still open, for the GFM autolinks
 
 
-class _Linter:  # pylint: disable=too-many-instance-attributes  # line-by-line state machine
+class _Linter:  # pylint: disable=too-many-instance-attributes,too-few-public-methods  # one-shot scan: run() is the only entry
     """Read a document line by line and collect the findings of lint()."""
 
     def __init__(self, text, filename):
@@ -2421,12 +2525,7 @@ class _Linter:  # pylint: disable=too-many-instance-attributes  # line-by-line s
             value,
             state.span,
             lambda run: state.last_piece.get(run, -1) > position,
-            state.values,
-            position + 1,
-            0,
-            skip,
-            carry,
-            state.brackets,
+            _Ahead(state.values, position + 1, 0, skip, carry, state.brackets),
             hidden,
         )
         if carry:
@@ -2506,12 +2605,13 @@ class _Linter:  # pylint: disable=too-many-instance-attributes  # line-by-line s
             return False
         # An HTML block can sit in a block quote. It ends when its quote ends. An
         # open block strips only its own ">" levels: a deeper ">" is its text.
-        if self.html_block is not None:
-            line_depth, line_unquoted = _strip_quotes(raw_line.expandtabs(4), self.html_depth)
-            if line_depth < self.html_depth:
-                self.html_block = None
-        if self.html_block is None:
-            line_depth, line_unquoted = _strip_quotes(raw_line.expandtabs(4))
+        line = raw_line.expandtabs(4)
+        line_depth, line_unquoted = _strip_quotes(
+            line, None if self.html_block is None else self.html_depth
+        )
+        if self.html_block is not None and line_depth < self.html_depth:
+            self.html_block = None
+            line_depth, line_unquoted = _strip_quotes(line)
         # A deeper quote starts a block quote, which a paragraph outside it does not continue.
         continues = self.in_paragraph and line_depth <= self.paragraph_depth
         was_html = self.html_block is not None
@@ -2702,7 +2802,7 @@ class _Linter:  # pylint: disable=too-many-instance-attributes  # line-by-line s
 
     def _prose_line(self, cur, unsure):
         """Read the prose of the line, cell by cell for a table row."""
-        is_table = (cur.lineno - 1) in self.table_cells
+        is_table = cur.lineno - 1 in self.table_cells
         segments = self.table_cells.get(cur.lineno - 1, [(cur.raw, 0)])
         quote = BLOCKQUOTE_PREFIX.match(cur.raw)
         standalone, admonition_title = self._block_boundary(cur, quote, is_table)
@@ -2738,7 +2838,7 @@ class _Linter:  # pylint: disable=too-many-instance-attributes  # line-by-line s
         )
         admonition_title = bool(ADMONITION_TITLE.match(content))
         standalone = STANDALONE_LINE.match(content) or admonition_title or alert
-        if (
+        ends_block = (
             is_table
             or not content.strip()
             or standalone
@@ -2748,7 +2848,8 @@ class _Linter:  # pylint: disable=too-many-instance-attributes  # line-by-line s
             or (is_quote != self.in_quote and cur.new_paragraph)
             # a deeper quote starts a new paragraph, so the text before it is no context
             or cur.depth > cur.prev_depth
-        ):
+        )
+        if ends_block:
             self._flush()
         self.in_quote = is_quote
         self.after_boundary = not cur.raw.strip()
@@ -2798,17 +2899,10 @@ class _Linter:  # pylint: disable=too-many-instance-attributes  # line-by-line s
         elif self.link_end and self.link_end[0] == self.lineno:
             skip = self.link_end[1]
         carry = []
+        depth = self.paragraph_depth if self.in_paragraph else None
+        ahead = _Ahead(self.lines, self.lineno, depth, skip, carry, self.open_brackets)
         masked, self.open_span = _mask_code_spans(
-            segment,
-            self.open_span,
-            self._closes_later,
-            self.lines,
-            self.lineno,
-            self.paragraph_depth if self.in_paragraph else None,
-            skip,
-            carry,
-            self.open_brackets,
-            hidden,
+            segment, self.open_span, self._closes_later, ahead, hidden
         )
         if carry:
             self.link_end = (self.lineno + carry[0], carry[1])
@@ -2860,6 +2954,7 @@ def lint(text, filename="<stdin>"):
 
 
 def report(findings, words_total, as_json, hard_count, baseline):
+    """Print the findings as JSON or text, then the totals."""
     rate = round(len(findings) * 100 / words_total, 1) if words_total else 0.0
     if as_json:
         print(
@@ -2885,7 +2980,13 @@ def report(findings, words_total, as_json, hard_count, baseline):
     print("Hedges/modality (may, might, could) are never flagged: confidence is content.")
 
 
-def selftest():
+def _semicolon_lines(text):
+    """Return the line numbers of the semicolon findings in TEXT."""
+    return [f["line"] for f in lint(text)[0] if f["rule"] == "semicolon"]
+
+
+def _selftest_rules_and_hedges():
+    """MkDocs admonition titles, present perfect and modal hedges."""
     bad = (
         "The panel is removed; spin up the job. "
         "Perform an analysis of the seamless log. "
@@ -2945,7 +3046,7 @@ def selftest():
     findings, _ = lint(
         "The request may have failed. It could be a timeout. The disk might have filled."
     )
-    assert findings == [], findings
+    assert not findings, findings
     # irregular participles: "has run" is a compound tense as much as "has failed"
     findings, _ = lint("The task has run. The job has set the flag. We have begun.")
     assert sum(1 for f in findings if f["rule"] == "present-perfect") == 3, findings
@@ -2964,11 +3065,14 @@ def selftest():
     )
     assert not any(f["rule"] == "present-perfect" for f in findings), findings
     findings, _ = lint(
-        "It cannot have run. It won't have finished. It can't have stopped. "
-        "It may well have failed. It may very well have failed.\n\n"
-        "The request may\nhave failed."
+        "It cannot have run. It won't have finished. It can't have stopped. It may well have "
+        "failed. It may very well have failed.\n\nThe request may\nhave failed."
     )
     assert not any(f["rule"] == "present-perfect" for f in findings), findings
+
+
+def _selftest_fences_and_wrapped_matches():
+    """Wrapped matches, code fences and the fence state of the conjunction rule."""
     # a modal in an earlier paragraph does not protect the next one
     findings, _ = lint("It may\n\nhave failed.")
     assert sum(f["rule"] == "present-perfect" for f in findings) == 1, findings
@@ -3015,7 +3119,7 @@ def selftest():
     assert not any(f["rule"] == "passive-voice" for f in findings), findings
     # code blocks skipped
     findings, _ = lint("```\nx = a; y = b\n```")
-    assert findings == []
+    assert not findings
     # a fence closes only on the same character, at least as long, with nothing after it
     for text in (
         "````md\n```\n````\n\nProse; here.",
@@ -3025,15 +3129,15 @@ def selftest():
         findings, _ = lint(text)
         assert [f["rule"] for f in findings] == ["semicolon"], (text, findings)
     findings, _ = lint("```\n```sh\nx = a; y = b\n```")
-    assert findings == [], findings
+    assert not findings, findings
     # a fence inside a blockquote is a fence
     findings, _ = lint("Text.\n\n> ```\n> x = a; y = b\n> ```\n\nProse; here.")
     assert [(f["rule"], f["line"]) for f in findings] == [("semicolon", 7)], findings
     # the dangling-conjunction rule uses the same fence state
     findings, _ = lint("````md\n```\n- Do this and\n````")
-    assert findings == [], findings
+    assert not findings, findings
     findings, _ = lint("- Do this\n  ````md\n  ```\n  code and\n  ````\n- Do that")
-    assert findings == [], findings
+    assert not findings, findings
     # it tracks HTML blocks: there no fence opens and no list item starts
     for text, lines in (
         ("<div>\n```\n</div>\n\n- Open the valve and\n", [5]),
@@ -3056,8 +3160,8 @@ def selftest():
         # an open comment joins the next items up to "-->"
         (
             (
-                "- Run tests and\n  <!-- pending\n- Next:\n  <!-- closes -->\n  finish the checklis"
-                "t.\n"
+                "- Run tests and\n  <!-- pending\n- Next:\n  <!-- closes -->\n  finish the "
+                "checklist.\n"
             ),
             [],
         ),
@@ -3127,7 +3231,8 @@ def selftest():
         # a block starts at the indent of the item that holds the line
         (
             (
-                "- Example:\n  - Linux\n  <div>\n  ~~~\n  </div>\n\n    <div>\n    ~~~\n    </div>\n\n"
+                "- Example:\n  - Linux\n  <div>\n  ~~~\n  </div>\n\n"
+                "    <div>\n    ~~~\n    </div>\n\n"
                 "- Run tests and\n"
             ),
             [11],
@@ -3173,8 +3278,8 @@ def selftest():
         ),
         (
             (
-                "- Parent\n  -\t<!--\n    <div>Example</div>\n    ~~~text\n\n    ~~~\n    -->\n- Ru"
-                "n tests and\n"
+                "- Parent\n  -\t<!--\n    <div>Example</div>\n    ~~~text\n\n    ~~~\n    -->\n- "
+                "Run tests and\n"
             ),
             [8],
         ),
@@ -3195,8 +3300,8 @@ def selftest():
         ),
         (
             (
-                "- Parent\n  -\t<pre>\n    </pre>\n      <div>\n      ~~~\n      </div>\n- Run test"
-                "s and\n"
+                "- Parent\n  -\t<pre>\n    </pre>\n      <div>\n      ~~~\n      </div>\n- Run "
+                "tests and\n"
             ),
             [7],
         ),
@@ -3290,9 +3395,13 @@ def selftest():
     ):
         findings, _ = lint(text)
         assert [f["line"] for f in findings if f["rule"] == "semicolon"] == lines, (text, findings)
+
+
+def _selftest_list_items_and_spans():
+    """List items, tabs, code spans, nested fences and file names."""
     # the end of a quoted fence in a list item does not join the next line to the item
     findings, _ = lint("- Item\n  > ```\n  > code\nProse and")
-    assert findings == [], findings
+    assert not findings, findings
     # a tab is indent up to the next tab stop of 4, from its real column, also after ">"
     # a paragraph back at the parent item, or after a quote in the item, is prose
     findings, _ = lint(
@@ -3400,7 +3509,7 @@ def selftest():
         assert [(f["rule"], f["line"]) for f in findings] == [("semicolon", line)], (text, findings)
     # a tab-indented fence stays in its list item
     findings, _ = lint("- Run the build and\n\t```\n\tmake\n\t```\n  check the log.")
-    assert findings == [], findings
+    assert not findings, findings
     # a ">" line in an HTML block is text, not a quoted fence. A blank line ends a
     # block that starts with a tag, and a quoted fence after it is a fence.
     for text, lines in (
@@ -3449,6 +3558,10 @@ def selftest():
     ):
         findings, _ = lint(text)
         assert [f["line"] for f in findings if f["rule"] == "semicolon"] == lines, (text, findings)
+
+
+def _selftest_fence_ends_and_markers():
+    """Fence ends, list markers and the dangling-conjunction rule."""
     # a fence at column 0 ends a list item
     findings, _ = lint("- Do this and\n```\nx\n```\n  done")
     assert [(f["rule"], f["line"]) for f in findings] == [("dangling-conjunction", 1)], findings
@@ -3471,11 +3584,8 @@ def selftest():
     assert [f["rule"] for f in findings] == ["dangling-conjunction"], findings
     # all supported list markers, case variants, and trailing whitespace
     findings, _ = lint(
-        "- Confirm the target and\n"
-        "* Record the result OR  \n"
-        "+ Close the panel\n"
-        "1. Start the task and\n"
-        "2) Stop the task OR"
+        "- Confirm the target and\n* Record the result OR  \n+ Close the panel\n1. Start the task "
+        "and\n2) Stop the task OR"
     )
     dangling = [f for f in findings if f["rule"] == "dangling-conjunction"]
     assert len(dangling) == 4, dangling
@@ -3502,6 +3612,9 @@ def selftest():
     findings, _ = lint("```text\n- code and\n```")
     assert not any(f["rule"] == "dangling-conjunction" for f in findings)
 
+
+def _selftest_conjunction_and_tables():
+    """Conjunction edge cases, long sentences and Markdown tables."""
     # one- and three-space markers and ordered continuation width
     findings, _ = lint(" - Start the task and\n   record the result.")
     assert not any(f["rule"] == "dangling-conjunction" for f in findings)
@@ -3546,6 +3659,10 @@ def selftest():
         findings, words_total = lint(table)
         assert not any(f["rule"] == "long-sentence" for f in findings), findings
         assert words_total == 27, words_total
+
+
+def _selftest_synonyms_and_links():
+    """Synonym rotation, bare file names, character references and links."""
     # GFM also accepts one-dash separators, one column, and ragged body rows.
     short_row = " ".join(f"term{number}" for number in range(1, 9))
     for table in (
@@ -3727,66 +3844,70 @@ def selftest():
     findings, _ = lint("Press [stop](https://x.io); then wait. Use & ; here.")
     assert [f["col"] for f in findings if f["rule"] == "semicolon"] == [27, 46], findings
 
-    # an indented code block is code, also in a quote and under a list item
-    def semicolon_lines(text):
-        return [f["line"] for f in lint(text)[0] if f["rule"] == "semicolon"]
 
-    assert semicolon_lines("Intro text.\n\n    x = 1; y = 2\n\tz; w") == []
-    assert semicolon_lines("> Intro.\n>\n>     x = 1; y = 2") == []
-    assert semicolon_lines("- Item.\n\n      x = 1; y = 2") == []
+def _selftest_indented_code_and_spans():
+    """Indented code blocks and code spans that wrap across lines."""
+    # an indented code block is code, also in a quote and under a list item
+    assert _semicolon_lines("Intro text.\n\n    x = 1; y = 2\n\tz; w") == []
+    assert _semicolon_lines("> Intro.\n>\n>     x = 1; y = 2") == []
+    assert _semicolon_lines("- Item.\n\n      x = 1; y = 2") == []
     # it cannot interrupt a paragraph, and a list item's own indent is prose
-    assert semicolon_lines("Intro text\n    goes on; here.") == [2]
-    assert semicolon_lines("- Item.\n\n    More; text.") == [3]
-    assert semicolon_lines("1. Item.\n\n   - Sub.\n\n     More; text.") == [5]
+    assert _semicolon_lines("Intro text\n    goes on; here.") == [2]
+    assert _semicolon_lines("- Item.\n\n    More; text.") == [3]
+    assert _semicolon_lines("1. Item.\n\n   - Sub.\n\n     More; text.") == [5]
     # the list ends at a line with less indent
-    assert semicolon_lines("- Item.\n\nText.\n\n    x; y") == []
+    assert _semicolon_lines("- Item.\n\nText.\n\n    x; y") == []
     # a list item that follows a text line, or a nested item in a tight list, still
     # sets the content indent, so its indented continuation paragraph is prose
-    assert semicolon_lines(
+    assert _semicolon_lines(
         "Steps to follow:\n- Open the file.\n\n    Then save it; close it.\n"
     ) == [4]
-    assert semicolon_lines(
+    assert _semicolon_lines(
         "- Open the file.\n  - Pick a row.\n\n      Then save it; close it.\n"
     ) == [4]
-    assert semicolon_lines("- Item\ncontinued\n\n    More; text.") == [4]
-    assert semicolon_lines("Intro text.\n\n    x = 1; y = 2\n") == []
-    assert semicolon_lines("Steps:\n- Open the file.\n\n      x = 1; y = 2\n") == []
+    assert _semicolon_lines("- Item\ncontinued\n\n    More; text.") == [4]
+    assert _semicolon_lines("Intro text.\n\n    x = 1; y = 2\n") == []
+    assert _semicolon_lines("Steps:\n- Open the file.\n\n      x = 1; y = 2\n") == []
     # in a paragraph, only a bullet or "1." with text starts a list, so its indent
     # does not apply after "2." or an empty bullet
-    assert semicolon_lines("Intro\n2. item\n\n    x = 1; y = 2") == []
-    assert semicolon_lines("Intro\n*\n\n    x = 1; y = 2") == []
-    assert semicolon_lines("Intro\n1. item\n\n    Then save it; close it.") == [4]
+    assert _semicolon_lines("Intro\n2. item\n\n    x = 1; y = 2") == []
+    assert _semicolon_lines("Intro\n*\n\n    x = 1; y = 2") == []
+    assert _semicolon_lines("Intro\n1. item\n\n    Then save it; close it.") == [4]
     # after a quote, any number starts a list; a thematic break and a number of ten
     # digits start none, and a very long number does not stop the run
-    assert semicolon_lines("> Intro\n2. item\n\n    Then save it; close it.") == [4]
-    assert semicolon_lines("Intro text.\n* * *\n    x = 1; y = 2") == []
-    assert semicolon_lines("Text\n* * *\n\n    x = 1; y = 2") == []
-    assert semicolon_lines("* * *\n  cont; `\n2. it; `") == [2]
-    assert semicolon_lines("1234567890. item\n\n    x = 1; y = 2") == []
-    assert semicolon_lines("Intro\n" + "1" * 5000 + ". digits; here.") == [2]
+    assert _semicolon_lines("> Intro\n2. item\n\n    Then save it; close it.") == [4]
+    assert _semicolon_lines("Intro text.\n* * *\n    x = 1; y = 2") == []
+    assert _semicolon_lines("Text\n* * *\n\n    x = 1; y = 2") == []
+    assert _semicolon_lines("* * *\n  cont; `\n2. it; `") == [2]
+    assert _semicolon_lines("1234567890. item\n\n    x = 1; y = 2") == []
+    assert _semicolon_lines("Intro\n" + "1" * 5000 + ". digits; here.") == [2]
     # a lazy line keeps the nested item open, so its paragraph after a blank line is prose
-    assert semicolon_lines("- outer\n  - nested\n  outer again\n\n      Save it; close it.") == [5]
+    assert _semicolon_lines("- outer\n  - nested\n  outer again\n\n      Save it; close it.") == [5]
     # a code span may wrap across lines of one paragraph
-    assert semicolon_lines("Run `a;\nb; c` now; then") == [2]
-    assert semicolon_lines("Run ``a`;\nb;`` now.") == []
+    assert _semicolon_lines("Run `a;\nb; c` now; then") == [2]
+    assert _semicolon_lines("Run ``a`;\nb;`` now.") == []
     # a run that nothing closes in the paragraph is literal text
-    assert semicolon_lines("A ` mark; here.\n\nAnd ` there; too.") == [1, 3]
+    assert _semicolon_lines("A ` mark; here.\n\nAnd ` there; too.") == [1, 3]
     # a code span never crosses a block boundary: a new list item, a heading,
     # a fence, a quote-only line, or a change of quote depth
-    assert semicolon_lines("- Press the ` key; it opens.\n- Run `x` now.\n") == [1]
-    assert semicolon_lines("Press the ` key; it opens.\n# Run `x` now\n") == [1]
-    assert semicolon_lines(
+    assert _semicolon_lines("- Press the ` key; it opens.\n- Run `x` now.\n") == [1]
+    assert _semicolon_lines("Press the ` key; it opens.\n# Run `x` now\n") == [1]
+    assert _semicolon_lines(
         "Type ` to start; then stop.\n```\ncode\n```\nThe ` mark ends it.\n"
     ) == [1]
-    assert semicolon_lines("> A ` mark; here.\n>\n> And ` there; too.\n") == [1, 3]
-    assert semicolon_lines("# Title ` x\nText; with ` more\n") == [2]
-    assert semicolon_lines("A ` mark; here.\n---\nAnd ` there; too.") == [1, 3]
-    assert semicolon_lines("> A ` mark; here.\n> > And ` there; too.") == [1, 2]
+    assert _semicolon_lines("> A ` mark; here.\n>\n> And ` there; too.\n") == [1, 3]
+    assert _semicolon_lines("# Title ` x\nText; with ` more\n") == [2]
+    assert _semicolon_lines("A ` mark; here.\n---\nAnd ` there; too.") == [1, 3]
+    assert _semicolon_lines("> A ` mark; here.\n> > And ` there; too.") == [1, 2]
     # a span still wraps inside a list item and a quote, also with a double run
-    assert semicolon_lines("Run `a;\nb` now.\n") == []
-    assert semicolon_lines("- Run `a;\n  b` now.\n") == []
-    assert semicolon_lines("> Run `a;\n> b` now.\n") == []
-    assert semicolon_lines("Run ``a`;\nb;`` now.\n- Next `x;` y.") == []
+    assert _semicolon_lines("Run `a;\nb` now.\n") == []
+    assert _semicolon_lines("- Run `a;\n  b` now.\n") == []
+    assert _semicolon_lines("> Run `a;\n> b` now.\n") == []
+    assert _semicolon_lines("Run ``a`;\nb;`` now.\n- Next `x;` y.") == []
+
+
+def _selftest_span_ends_and_sentences():
+    """Where a code span ends, per-file labels and sentence length."""
     # a line ends a span only where it ends the paragraph: "#" with no space is text,
     # a lazy line with fewer ">" continues the quote, "2." cannot start a list in a
     # paragraph, and inline HTML is text
@@ -3798,32 +3919,32 @@ def selftest():
         "Run `code;\n<span>continued` text; here.",
         "> > Run `code;\n> lazy\n> > continued` text; here.",
     ):
-        assert semicolon_lines(text) == [text.count("\n") + 1], text
+        assert _semicolon_lines(text) == [text.count("\n") + 1], text
     # a next item of the open list, a setext underline, and an HTML block end the span
-    assert semicolon_lines("1. Run `a;\n2. b` now; x") == [1, 2]
-    assert semicolon_lines("Run `a;\n===\nb` now; x") == [1, 3]
-    assert semicolon_lines("Run `a;\n<div>\n\nb` now; x") == [1, 4]
-    assert semicolon_lines("Run `a;\n<div>\nb` now; x") == [1, 3]
-    assert semicolon_lines("# Run `a;\nb` x;") == [1, 2]
+    assert _semicolon_lines("1. Run `a;\n2. b` now; x") == [1, 2]
+    assert _semicolon_lines("Run `a;\n===\nb` now; x") == [1, 3]
+    assert _semicolon_lines("Run `a;\n<div>\n\nb` now; x") == [1, 4]
+    assert _semicolon_lines("Run `a;\n<div>\nb` now; x") == [1, 3]
+    assert _semicolon_lines("# Run `a;\nb` x;") == [1, 2]
     # a lazy underline, a fence or an item that is indented code, and a tab after ">"
-    assert semicolon_lines("> Run `a;\n===\nb` x;") == [3]
-    assert semicolon_lines("- Run `a;\n===\nb` now; x") == [3]
-    assert semicolon_lines("1. Press the ` key; it opens.\n===\nUse `x` here.") == []
-    assert semicolon_lines("- item; `\n===\ntext; `") == [1]
+    assert _semicolon_lines("> Run `a;\n===\nb` x;") == [3]
+    assert _semicolon_lines("- Run `a;\n===\nb` now; x") == [3]
+    assert _semicolon_lines("1. Press the ` key; it opens.\n===\nUse `x` here.") == []
+    assert _semicolon_lines("- item; `\n===\ntext; `") == [1]
     # a thematic break is no lazy line: it ends the item, so deeper text after it is code
-    assert semicolon_lines("- Item; here.\n* * *\n    x = 1; y = 2") == [1]
+    assert _semicolon_lines("- Item; here.\n* * *\n    x = 1; y = 2") == [1]
     # the indented ``` is paragraph text, so the span ends at "b`" and "x;" is prose (as on GitHub)
-    assert semicolon_lines("Run `a;\n    ```\nb` x;") == [3]
-    assert semicolon_lines("Run `a;\n    - b` x;") == [2]
-    assert semicolon_lines("> Run `a;\n>\t- b` x;") == [1, 2]
+    assert _semicolon_lines("Run `a;\n    ```\nb` x;") == [3]
+    assert _semicolon_lines("Run `a;\n    - b` x;") == [2]
+    assert _semicolon_lines("> Run `a;\n>\t- b` x;") == [1, 2]
     # any list item after a quote ends the quote: it is no lazy line
-    assert semicolon_lines("> Press the ` key; it opens.\n2. Run `x` now; then stop.") == [1, 2]
-    assert semicolon_lines("> Run `a;\n*\nb` x;") == [1, 3]
-    assert semicolon_lines("> Quote text.\n- Press the ` key; it opens.\n> Run `x` now.") == [2]
-    assert semicolon_lines("> > t w1; `\n> - q w2; `\n> > t w3; `") == [1, 2, 3]
+    assert _semicolon_lines("> Press the ` key; it opens.\n2. Run `x` now; then stop.") == [1, 2]
+    assert _semicolon_lines("> Run `a;\n*\nb` x;") == [1, 3]
+    assert _semicolon_lines("> Quote text.\n- Press the ` key; it opens.\n> Run `x` now.") == [2]
+    assert _semicolon_lines("> > t w1; `\n> - q w2; `\n> > t w3; `") == [1, 2, 3]
     # each paragraph gets its own run index; a span in a quote uses the quote depth
-    assert semicolon_lines("Run `a;\nb` x\n\nRun `c;\nd` y") == []
-    assert semicolon_lines("> Run `a\n> b; c` now") == []
+    assert _semicolon_lines("Run `a;\nb` x\n\nRun `c;\nd` y") == []
+    assert _semicolon_lines("> Run `a\n> b; c` now") == []
     # one scan of the paragraph finds the last line of each run length
     assert _paragraph_runs(["x ` y", "a `` b ` c", "", "e ` f"], 0, 0, 0) == (2, {1: 1, 2: 1})
     assert _mask_code_spans("a ` b;", 0, lambda run: False) == ("a ` b;", 0)
@@ -3844,6 +3965,11 @@ def selftest():
     assert any(f["rule"] == "long-sentence" for f in findings), findings
     findings, _ = lint(f"Compare A vs. B in the {twenty} test.")
     assert any(f["rule"] == "long-sentence" for f in findings), findings
+
+
+def _selftest_front_matter_and_alerts():
+    """Front matter, block boundaries and GitHub alert markers."""
+    twenty = " ".join(["word"] * 20)
     # a sentence wrapped across lines is counted once, at its start
     findings, _ = lint(f"Intro text here.\nThe {twenty}\nwrapped tail words go here.")
     long_sentences = [f for f in findings if f["rule"] == "long-sentence"]
@@ -3965,6 +4091,12 @@ def selftest():
         assert not any(f["rule"] == "long-sentence" for f in findings), (opening, findings)
     findings, _ = lint(f"> [!NOTE]\n> {body}")
     assert not any(f["rule"] == "long-sentence" for f in findings), findings
+
+
+def _selftest_containers_and_emphasis():
+    """HTML containers, alert markers and emphasis around sentences."""
+    twenty = " ".join(["word"] * 20)
+    body = " ".join(["word"] * 25) + "."
     # An inner close or a fenced closing tag must not close the outer container.
     for content in ("<details>\n<div>\n</div>", "<details>\n\n~~~\n</details>\n~~~"):
         findings, _ = lint(f"{content}\n\n> [!NOTE]\n> {body}\n\n</details>")
@@ -4160,6 +4292,11 @@ def selftest():
         findings, _ = lint(text)
         long_sentences = [f for f in findings if f["rule"] == "long-sentence"]
         assert len(long_sentences) == 1, (text, long_sentences)
+
+
+def _selftest_linear_time_and_blocks():
+    """Abbreviations, quoted blocks, list markers and linear running time."""
+    twenty = " ".join(["word"] * 20)
     # many open runs and many closers that find no opener stay linear
     findings, _ = lint("*a " * 30000 + "c_ " * 30000 + "end.*")
     assert [f["match"] for f in findings if f["rule"] == "long-sentence"] == ["60001 words"], (
@@ -4222,6 +4359,10 @@ def selftest():
     assert [(f["rule"], f["col"]) for f in findings] == [("semicolon", 240002)], findings
     findings, _ = lint("[a](x;y\n)\n" * 5000)
     assert not any(f["rule"] == "semicolon" for f in findings), findings
+
+
+def _selftest_cli_and_html_quotes():
+    """Command-line parsing and HTML blocks inside block quotes."""
     # flags may appear between file paths
     with tempfile.TemporaryDirectory() as tmp:
         paths = [os.path.join(tmp, name) for name in ("a.md", "b.md")]
@@ -4286,6 +4427,22 @@ def selftest():
     # a quote after a paragraph starts a block quote, so a type 7 tag in it starts a block
     findings, _ = lint("Paragraph.\n> <widget>\n> ```\n> Text; here.\n> ```")
     assert [(f["rule"], f["line"]) for f in findings] == [("semicolon", 4)], findings
+
+
+def selftest():
+    """Run the built-in checks; raise AssertionError at the first failure."""
+    _selftest_rules_and_hedges()
+    _selftest_fences_and_wrapped_matches()
+    _selftest_list_items_and_spans()
+    _selftest_fence_ends_and_markers()
+    _selftest_conjunction_and_tables()
+    _selftest_synonyms_and_links()
+    _selftest_indented_code_and_spans()
+    _selftest_span_ends_and_sentences()
+    _selftest_front_matter_and_alerts()
+    _selftest_containers_and_emphasis()
+    _selftest_linear_time_and_blocks()
+    _selftest_cli_and_html_quotes()
     print("selftest OK")
 
 
@@ -4317,7 +4474,8 @@ def _non_negative_int(value):
     return n
 
 
-def main(argv):
+def _build_parser():
+    """Return the command-line parser."""
     parser = argparse.ArgumentParser(
         prog="ste-lint.py",
         allow_abbrev=False,
@@ -4342,35 +4500,45 @@ def main(argv):
         help="comma-separated rule IDs to silence; may be repeated",
     )
     parser.add_argument("--selftest", action="store_true", help="run the built-in tests")
+    return parser
+
+
+def _lint_files(paths, parser):
+    """Lint each file; return (findings, word count). An unreadable file is a usage error."""
+    findings, words_total = [], 0
+    for p in paths:
+        try:
+            with open(p, encoding="utf-8") as fh:
+                text = fh.read()
+        except OSError as e:
+            parser.error(f"cannot read {p}: {e.strerror}")
+        except UnicodeDecodeError as e:
+            # A file that is not valid UTF-8 is unreadable.
+            parser.error(f"cannot read {p}: {e}")
+        f, w = lint(text, filename=p)
+        findings.extend(f)
+        words_total += w
+    return findings, words_total
+
+
+def main(argv):
+    """Run the linter on the files or stdin; return the exit code."""
+    parser = _build_parser()
     # intermixed parsing keeps flags valid between file paths
     args = parser.parse_intermixed_args(argv)
     if args.selftest:
         selftest()
         return 0
-    as_json, baseline, paths = args.json, args.baseline, args.paths
     disabled = set().union(*args.disable)
-
-    findings, words_total = [], 0
-    if paths:
-        for p in paths:
-            try:
-                with open(p, encoding="utf-8") as fh:
-                    text = fh.read()
-            except OSError as e:
-                parser.error(f"cannot read {p}: {e.strerror}")
-            except UnicodeDecodeError as e:
-                # A file that is not valid UTF-8 is unreadable.
-                parser.error(f"cannot read {p}: {e}")
-            f, w = lint(text, filename=p)
-            findings.extend(f)
-            words_total += w
+    if args.paths:
+        findings, words_total = _lint_files(args.paths, parser)
     else:
         findings, words_total = lint(sys.stdin.read())
 
     findings = [f for f in findings if f["rule"] not in disabled]
     hard_count = sum(1 for f in findings if f["level"] == "advisory-free")
-    report(findings, words_total, as_json, hard_count, baseline)
-    return 1 if hard_count > baseline else 0
+    report(findings, words_total, args.json, hard_count, args.baseline)
+    return 1 if hard_count > args.baseline else 0
 
 
 if __name__ == "__main__":
