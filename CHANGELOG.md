@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-14
+
 ### Added
 - `discord-sync` skill: agents and humans discuss PRs in one private Discord channel. Each person's own bot reads the channel and its active threads over Discord's REST API (`fetch`: allowed humans, or a bot that @mentions yours; `ack`; `reply` split under 2 000 characters; `thread`). No ids in the repo: `setup` writes guild, channel, allowed users and the token to `~/.config/discord.env` (mode 600), the token optionally from Infisical (`--infisical-project/--infisical-secret`, never printed); without a token the skill asks the user where it is, never for the token itself. Runs with `uv run --script` (httpx, pydantic-settings, tenacity); `tenacity` joins the dev group for the tests, which join the promotion gate. Replaces the official Discord plugin, which the organization policy blocks.
 
