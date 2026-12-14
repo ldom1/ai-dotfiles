@@ -29,6 +29,7 @@ import tempfile
 import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import sources
 from model import (
@@ -208,12 +209,17 @@ def parse_npm(project: Path) -> tuple[list[Dependency], list[str]]:
                 notes.append(note)
     peers = data.get("peerDependencies") or {}
     if peers:
-        count = "1 peerDependency was" if len(peers) == 1 else f"{len(peers)} peerDependencies were"
-        notes.append(
-            f"{count} not audited: they are supplied by the consuming project rather than "
-            f"installed by this one."
-        )
+        notes.append(_peer_note(len(peers)))
     return deps, notes
+
+
+def _peer_note(count: int) -> str:
+    """The note that says peerDependencies were left out of the audit."""
+    which = "1 peerDependency was" if count == 1 else f"{count} peerDependencies were"
+    return (
+        f"{which} not audited: they are supplied by the consuming project rather than "
+        f"installed by this one."
+    )
 
 
 def _npm_dependency(
@@ -539,19 +545,26 @@ def _gomod_line_kind(line: str, block: str | None) -> tuple[str | None, str]:
         return None, "ignore"
     if block in {"replace", "exclude", "retract"} or stripped.startswith(_GOMOD_OTHER):
         return block, "directive"
-    if block not in {"require", None}:
+    if (
+        block not in {"require", None}
+        or not _GOMOD_REQUIRE.match(line)
+        or (block is None and not stripped.startswith("require "))
+    ):
         return block, "ignore"
-    if not _GOMOD_REQUIRE.match(line):
-        return block, "ignore"
-    if block is None and not stripped.startswith("require "):
-        return block, "ignore"
-    if "// indirect" in line:
-        return block, "indirect"
-    return block, "require"
+    return block, "indirect" if "// indirect" in line else "require"
+
+
+def _gomod_require_parts(line: str) -> tuple[str, str]:
+    """Split a go.mod requirement line into (module, version)."""
+    match = _GOMOD_REQUIRE.match(line)
+    if match is None:
+        raise ValueError(f"not a go.mod requirement line: {line!r}")
+    module, version = match.groups()
+    return module, version
 
 
 def _go_dependency(line: str) -> Dependency:
-    module, version = _GOMOD_REQUIRE.match(line).groups()
+    module, version = _gomod_require_parts(line)
     return Dependency(
         ecosystem="Go",
         name=module,
@@ -628,7 +641,7 @@ def _go_indirect(
     for line in text.splitlines():
         block, kind = _gomod_line_kind(line, block)
         if kind == "indirect":
-            module, version = _GOMOD_REQUIRE.match(line).groups()
+            module, version = _gomod_require_parts(line)
             out.append(("Go", module, version.removeprefix("v"), None))
     return out, [], "go.mod", None
 
@@ -1087,6 +1100,7 @@ def resolve_go_repos(http: sources.Http, deps: list[Dependency]) -> None:
 
 
 def resolve_repos(http: sources.Http, deps: list[Dependency]) -> None:
+    """Fill in each dependency's repository from deps.dev when the manifest gave none."""
     for dep in deps:
         if dep.repo or not dep.version:
             continue
@@ -1111,21 +1125,12 @@ def _advisory_map(
     return {dep.key: ids for dep, ids in zip(deps, ids_per_query, strict=True)}
 
 
-def _locked_beyond_direct(
-    project: Path, deps: list[Dependency]
-) -> tuple[dict[tuple[str, str, str], bool | None], list[Unverifiable], dict, list[str], list[str]]:
-    """Lockfile-resolved (ecosystem, name, version) triples that are not direct deps.
+def _read_lockfiles(
+    project: Path,
+) -> tuple[list[LockedPackage], list[Unverifiable], list[str], list[str]]:
+    """Read every supported lockfile.
 
-    Returns the attested triples with their dev-only markers, the unverifiable entries
-    with reasons, the ledger (distinct lockfile triples, and how many were excluded as
-    direct-covered), the lockfiles read, and notes.
-
-    Exclusion is keyed on the full triple, never on the name: the direct sweep checks a
-    direct dependency only at its own resolved version, so a nested copy of the same
-    package pinned at another version by some other dependency is still this sweep's
-    responsibility. A name-keyed exclusion silently dropped exactly that copy — a
-    genuinely installed, possibly vulnerable version checked by neither sweep while the
-    counts still balanced.
+    Returns the packages, the unverifiable entries, the lockfile names that were read, and notes.
     """
     notes: list[str] = []
     gathered: list[LockedPackage] = []
@@ -1142,12 +1147,13 @@ def _locked_beyond_direct(
             lock_sources.append(source)
         if note:
             notes.append(note)
-    direct_triples = {(d.ecosystem, d.name, d.version) for d in deps if d.version}
-    # Counted from the lock readers' output, before any exclusion or bucketing, so a
-    # triple dropped without landing in a named bucket breaks validation instead of
-    # vanishing while the remaining counts reconcile among themselves.
-    all_triples = {(e, n, v) for e, n, v, _ in gathered}
-    all_triples.update((e["ecosystem"], e["name"], e["version"]) for e in unverifiable)
+    return gathered, unverifiable, lock_sources, notes
+
+
+def _merge_locked(
+    gathered: list[LockedPackage], direct_triples: set[tuple[str, str, str]]
+) -> dict[tuple[str, str, str], bool | None]:
+    """Keep each lockfile triple that is not a direct one, with its dev-only marker."""
     merged: dict[tuple[str, str, str], bool | None] = {}
     for eco, name, version, dev in gathered:
         key = (eco, name, version)
@@ -1157,6 +1163,33 @@ def _locked_beyond_direct(
         # another; runtime wins, matching discover()'s rule for duplicate declarations.
         if key not in merged or dev is False:
             merged[key] = dev
+    return merged
+
+
+def _locked_beyond_direct(
+    project: Path, deps: list[Dependency]
+) -> tuple[dict[tuple[str, str, str], bool | None], list[Unverifiable], dict, list[str], list[str]]:
+    """Lockfile-resolved (ecosystem, name, version) triples that are not direct deps.
+
+    Returns the attested triples with their dev-only markers, the unverifiable entries
+    with reasons, the ledger (distinct lockfile triples, and how many were excluded as
+    direct-covered), the lockfiles read, and notes.
+
+    Exclusion is keyed on the full triple, never on the name: the direct sweep checks a
+    direct dependency only at its own resolved version, so a nested copy of the same
+    package pinned at another version by some other dependency is still this sweep's
+    responsibility. A name-keyed exclusion silently dropped exactly that copy — a
+    genuinely installed, possibly vulnerable version checked by neither sweep while the
+    counts still balanced.
+    """
+    gathered, unverifiable, lock_sources, notes = _read_lockfiles(project)
+    direct_triples = {(d.ecosystem, d.name, d.version) for d in deps if d.version}
+    # Counted from the lock readers' output, before any exclusion or bucketing, so a
+    # triple dropped without landing in a named bucket breaks validation instead of
+    # vanishing while the remaining counts reconcile among themselves.
+    all_triples = {(e, n, v) for e, n, v, _ in gathered}
+    all_triples.update((e["ecosystem"], e["name"], e["version"]) for e in unverifiable)
+    merged = _merge_locked(gathered, direct_triples)
     deduped = _dedup_unverifiable(unverifiable, direct_triples, set(merged))
     ledger = {
         "lockfile_entries": len(all_triples),
@@ -1223,7 +1256,7 @@ def sweep_transitive(
         The transitive accounting for the artifact, and notes for the report.
     """
     merged, unverifiable, ledger, lock_sources, notes = _locked_beyond_direct(project, deps)
-    empty = {
+    empty: dict[str, Any] = {
         "examined": False,
         "reason": None,
         "sources": [],
@@ -1253,7 +1286,7 @@ def sweep_transitive(
     if not triples:
         return {**accounted, "flagged": []}, notes
     try:
-        ids_per_query = sources.osv_advisories(http, [(e, n, v) for e, n, v in triples])
+        ids_per_query = sources.osv_advisories(http, list(triples))
     except sources.Unavailable as exc:
         notes.append(
             f"OSV was unreachable for the transitive sweep ({exc}); transitive advisory "
@@ -1564,6 +1597,7 @@ def _cache_note(http: sources.Http) -> str:
 
 
 def main() -> int:
+    """Run the collection on the project named on the command line and write the artifact."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="path to the project to audit")
     parser.add_argument("--json", type=Path, help="write the artifact here (default: stdout)")

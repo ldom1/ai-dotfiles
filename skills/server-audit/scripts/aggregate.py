@@ -9,7 +9,7 @@ SEV_ORDER = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
 SEV_NAMES = ["critical", "high", "medium", "low", "info"]
 
 
-def norm_sev(value: str) -> str:
+def norm_sev(value: str | None) -> str:
     """Return the lower-case severity, or `info` when it is missing or unknown."""
     value = (value or "info").lower()
     return value if value in SEV_ORDER else "info"

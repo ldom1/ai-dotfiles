@@ -66,6 +66,7 @@ def make_dep(
     version_source: str = "lockfile",
     downloads: int | None = 1000,
 ) -> Dependency:
+    """Build a clean dependency; by default its name is the hostile string above."""
     dep = Dependency(
         ecosystem=eco,
         name=name,
@@ -90,6 +91,7 @@ def make_dep(
 
 
 def artifact(deps: list[Dependency], transitive: dict | None = None) -> dict:
+    """Build a valid artifact from the given dependencies."""
     return to_json(deps, SCAN, ["note"], transitive or TRANSITIVE_NONE)
 
 

@@ -72,12 +72,15 @@ def test_bot_heuristic_is_conservative():
 # ------------------------------------------------------------------- OSV batching
 
 
-class RecordingHttp:
+class RecordingHttp:  # pylint: disable=too-few-public-methods  # duck-types Http.post_json only
+    """Duck-typed client that records the OSV payloads and answers from a script."""
+
     def __init__(self, responses: list[dict]):
         self.responses = list(responses)
         self.payloads: list[dict] = []
 
-    def post_json(self, url: str, payload: dict) -> dict:
+    def post_json(self, _url: str, payload: dict) -> dict:
+        """Record the payload and return the next scripted response."""
         self.payloads.append(payload)
         return self.responses.pop(0)
 
@@ -107,12 +110,12 @@ def test_osv_batches_chunk_at_500():
 # ----------------------------------------------------------------- caching client
 
 
-def seed(http: Http, method: str, url: str, payload: object, body: str = "") -> Path:
-    path = http._path(method, url, body)
-    if payload is None:
-        http._write_cache(path, {}, 404)
-    else:
-        http._write_cache(path, payload, 200)
+def seed(http: Http, method: str, url: str, payload: dict | None, body: str = "") -> Path:
+    """Write one canned response through Http's own cache writer; return its cache path."""
+    # The tests seed through Http's own cache writer, so they must reach its private methods.
+    path = http._path(method, url, body)  # pylint: disable=protected-access
+    status, data = (404, {}) if payload is None else (200, payload)
+    http._write_cache(path, data, status)  # pylint: disable=protected-access
     return path
 
 
@@ -245,7 +248,10 @@ def test_rate_limit_retries_once_then_gives_up(tmp_path: Path, monkeypatch: pyte
 
 
 class _RedirectingHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
+    """Serve a 301 on /old and a JSON body on any other path."""
+
+    def do_GET(self):  # pylint: disable=invalid-name  # http.server dispatches on this name
+        """Redirect /old to /new; answer anything else with `{"moved": true}`."""
         if self.path == "/old":
             self.send_response(301)
             self.send_header("Location", "/new")
@@ -279,13 +285,17 @@ def test_client_follows_redirects(tmp_path: Path):
 # ----------------------------------------------------------------- security policy
 
 
-class PolicyHttp:
+class PolicyHttp:  # pylint: disable=too-few-public-methods  # duck-types Http.get_json only
     """Duck-typed client that answers SECURITY.md probes from a script."""
 
-    def __init__(self, outcomes: list[object]):
+    def __init__(self, outcomes: list[dict | Exception]):
         self.outcomes = list(outcomes)
 
-    def get_json(self, url: str, headers: dict | None = None) -> dict:
+    # Mirrors Http.get_json's signature; callers pass `headers=` by keyword.
+    def get_json(  # pylint: disable=unused-argument
+        self, _url: str, headers: dict | None = None
+    ) -> dict:
+        """Raise the next scripted outcome if it is an error, else return it."""
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome

@@ -18,6 +18,7 @@ from model import (
     count_flags,
     coverage,
     to_json,
+    validate_artifact,
 )
 
 SCAN = {
@@ -40,6 +41,7 @@ TRANSITIVE_NONE = {
 
 
 def clean_dep(name: str = "pkg", eco: str = "npm", dev: bool | None = False) -> Dependency:
+    """Build a dependency whose every criterion is assessed clean."""
     dep = Dependency(
         ecosystem=eco,
         name=name,
@@ -55,6 +57,7 @@ def clean_dep(name: str = "pkg", eco: str = "npm", dev: bool | None = False) -> 
 
 
 def artifact(deps: list[Dependency] | None = None, transitive: dict | None = None) -> dict:
+    """Build a valid artifact from the given dependencies (one clean one by default)."""
     if deps is None:
         deps = [clean_dep()]
     return to_json(deps, SCAN, ["note"], transitive or TRANSITIVE_NONE)
@@ -124,8 +127,6 @@ def test_coverage_row_that_does_not_add_up_refused():
     """Coverage row that does not add up refused."""
     art = artifact()
     art["coverage"]["criteria"]["advisories"][State.CLEAN.value] += 1
-    from model import validate_artifact
-
     with pytest.raises(ReconciliationError, match="does not account"):
         validate_artifact(art)
 
@@ -134,8 +135,6 @@ def test_dependency_list_shorter_than_coverage_refused():
     """Dependency list shorter than coverage refused."""
     art = artifact(deps=[clean_dep("a"), clean_dep("b")])
     art["dependencies"].pop()
-    from model import validate_artifact
-
     with pytest.raises(ReconciliationError, match="are listed"):
         validate_artifact(art)
 
@@ -164,8 +163,6 @@ def test_artifact_without_transitive_accounting_refused():
     """Artifact without transitive accounting refused."""
     art = artifact()
     del art["transitive"]
-    from model import validate_artifact
-
     with pytest.raises(ReconciliationError, match="transitive"):
         validate_artifact(art)
 

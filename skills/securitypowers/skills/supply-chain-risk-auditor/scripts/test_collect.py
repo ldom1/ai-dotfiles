@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -38,6 +39,7 @@ from collect import (
     parse_go,
     parse_npm,
     parse_pypi,
+    resolve_from_registry,
     sweep_transitive,
 )
 from model import Dependency, ReconciliationError, State, _validate_transitive
@@ -93,6 +95,7 @@ REG = "https://registry.npmjs.org"
 
 
 def registry_entry(name: str, version: str, **extra: object) -> dict:
+    """Build the package-lock entry of a registry package."""
     return {
         "version": version,
         "resolved": f"{REG}/{name}/-/{name}-{version}.tgz",
@@ -212,19 +215,10 @@ def test_requirements_filename_hints_dev(tmp_path: Path):
 def test_uv_lock_closure_skips_the_project_itself(tmp_path: Path):
     """Uv lock closure skips the project itself."""
     (tmp_path / "uv.lock").write_text(
-        "\n".join(
-            [
-                "[[package]]",
-                'name = "demo"',
-                'version = "0.1.0"',
-                'source = { editable = "." }',
-                "",
-                "[[package]]",
-                'name = "Left_Pad"',
-                'version = "1.0.0"',
-                'source = { registry = "https://pypi.org/simple" }',
-            ]
-        )
+        '[[package]]\nname = "demo"\nversion = "0.1.0"\n'
+        'source = { editable = "." }\n\n'
+        '[[package]]\nname = "Left_Pad"\nversion = "1.0.0"\n'
+        'source = { registry = "https://pypi.org/simple" }'
     )
     packages, unverifiable, source, note = _uv_all_locked(tmp_path)
     assert source == "uv.lock" and note is None
@@ -235,24 +229,12 @@ def test_uv_lock_closure_skips_the_project_itself(tmp_path: Path):
 def test_uv_lock_non_registry_sources_are_unverifiable(tmp_path: Path):
     """Uv lock non registry sources are unverifiable."""
     (tmp_path / "uv.lock").write_text(
-        "\n".join(
-            [
-                "[[package]]",
-                'name = "internal-lib"',
-                'version = "3.0.0"',
-                'source = { git = "ssh://git@github.com/acme/internal-lib" }',
-                "",
-                "[[package]]",
-                'name = "vendored-flask"',
-                'version = "1.0.2"',
-                'source = { directory = "../vendor/flask" }',
-                "",
-                "[[package]]",
-                'name = "real"',
-                'version = "2.0.0"',
-                'source = { registry = "https://pypi.org/simple" }',
-            ]
-        )
+        '[[package]]\nname = "internal-lib"\nversion = "3.0.0"\n'
+        'source = { git = "ssh://git@github.com/acme/internal-lib" }\n\n'
+        '[[package]]\nname = "vendored-flask"\nversion = "1.0.2"\n'
+        'source = { directory = "../vendor/flask" }\n\n'
+        '[[package]]\nname = "real"\nversion = "2.0.0"\n'
+        'source = { registry = "https://pypi.org/simple" }'
     )
     packages, unverifiable, _, _ = _uv_all_locked(tmp_path)
     assert [n for _, n, _, _ in packages] == ["real"]
@@ -380,19 +362,21 @@ def test_concentration_judgement():
 # ------------------------------------------------------------------- offline seeding
 
 
-def seeded_http(cache_dir: Path, responses: dict[tuple[str, str, str], object]) -> sources.Http:
+def seeded_http(
+    cache_dir: Path, responses: Mapping[tuple[str, str, str], dict | None]
+) -> sources.Http:
     """Write canned responses through Http's own cache writer, then serve offline."""
     http = sources.Http(cache_dir, offline=True)
     for (method, url, body), payload in responses.items():
-        path = http._path(method, url, body)
-        if payload is None:
-            http._write_cache(path, {}, 404)
-        else:
-            http._write_cache(path, payload, 200)
+        # The tests seed through Http's own cache writer, so they must reach its private methods.
+        path = http._path(method, url, body)  # pylint: disable=protected-access
+        status, data = (404, {}) if payload is None else (200, payload)
+        http._write_cache(path, data, status)  # pylint: disable=protected-access
     return http
 
 
-def osv_body(triples: list[tuple[str, str, str | None]]) -> str:
+def osv_body(triples: Sequence[tuple[str, str, str | None]]) -> str:
+    """Build the OSV querybatch request body for the given (ecosystem, name, version) triples."""
     queries = []
     for eco, name, version in triples:
         query: dict = {"package": {"name": name, "ecosystem": eco}}
@@ -518,8 +502,6 @@ PROXY = "https://proxy.golang.org"
 def test_go_existence_is_measured_not_asserted(tmp_path: Path):
     """The skill's worst prior bug: a comment claimed a proxy check no code performed,
     so nonexistent Go modules read as assessed-clean the moment OSV had nothing."""
-    from collect import resolve_from_registry
-
     real = Dependency(ecosystem="Go", name="github.com/real/mod", version="1.0.0")
     ghost = Dependency(ecosystem="Go", name="github.com/none/xyzzy", version="9.9.9")
     http = seeded_http(
@@ -570,7 +552,7 @@ def seed_full_project(tmp_path: Path) -> Path:
     )
     pushed = (datetime.now(UTC) - timedelta(days=10)).isoformat()
     gh = "https://api.github.com/repos"
-    responses = {
+    responses: dict[tuple[str, str, str], dict | None] = {
         ("GET", "https://registry.npmjs.org/tiny-dep", ""): {
             "dist-tags": {"latest": "1.2.3"},
             "versions": {"1.2.3": {"dist": {}}},
@@ -771,11 +753,15 @@ TEXT_IO_ATTRS = ("read_text", "write_text")
 
 def _is_binary_call(node: ast.Call) -> bool:
     """True when the call names a binary mode, where an encoding is meaningless."""
-    modes = [a for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+    modes = [a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
     modes += [
-        kw.value for kw in node.keywords if kw.arg == "mode" and isinstance(kw.value, ast.Constant)
+        kw.value.value
+        for kw in node.keywords
+        if kw.arg == "mode"
+        and isinstance(kw.value, ast.Constant)
+        and isinstance(kw.value.value, str)
     ]
-    return any("b" in m.value for m in modes if isinstance(getattr(m, "value", None), str))
+    return any("b" in m for m in modes)
 
 
 def _text_io_without_encoding(source: str) -> list[str]:
@@ -930,6 +916,7 @@ def test_no_text_io_relies_on_the_platform_default_encoding():
             ],
             capture_output=True,
             text=True,
+            check=False,
             cwd=scripts_dir,
             env=env,
         )

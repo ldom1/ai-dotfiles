@@ -242,7 +242,8 @@ def _finding_rows(hits: list[tuple[dict, list]]) -> list[str]:
     for dep, flags in sorted(hits, key=lambda x: (-len(x[1]), x[0]["name"])):
         detail = _safe_text("; ".join(s["detail"] for _, s in flags))
         rows.append(
-            f"| `{_safe_code_cell(dep['name'])}` | {_safe_text(_version_label(dep))} | {_volume(dep)} | {detail} |"
+            f"| `{_safe_code_cell(dep['name'])}` | {_safe_text(_version_label(dep))} "
+            f"| {_volume(dep)} | {detail} |"
         )
     return rows
 
@@ -294,10 +295,10 @@ def findings_section(artifact: dict, criteria: tuple[str, ...], heading: str) ->
             ),
         ),
     )
-    for rows, heading, preamble in groups:
+    for rows, group_heading, preamble in groups:
         if not rows:
             continue
-        out += [f"### {heading}", ""]
+        out += [f"### {group_heading}", ""]
         if preamble:
             out += [preamble, ""]
         out += _finding_rows(rows)
@@ -325,9 +326,12 @@ def _transitive_summary(transitive: dict) -> str:
             f"be checked**: {transitive['reason'] or 'the sweep did not complete'}."
         )
     if transitive["flagged"]:
+        carries = plural(
+            len(transitive["flagged"]), "transitive package carries", "transitive packages carry"
+        )
         return (
-            f"- **{plural(len(transitive['flagged']), 'transitive package carries', 'transitive packages carry')} "
-            f"known advisories** at the locked versions — see Transitive advisories." + caveat
+            f"- **{carries} known advisories** at the locked versions — see Transitive advisories."
+            + caveat
         )
     if not checkable:
         return (
@@ -489,8 +493,8 @@ def production_section(artifact: dict) -> list[str]:
             LABELS.get(c, c) for c in dep["flagged"] if c != "advisories" and c not in UPSTREAM_ONLY
         ]
         out.append(
-            f"| `{_safe_code_cell(dep['name'])}` | {_safe_text(_version_label(dep))} | {_safe_text(verdict)} "
-            f"| {_safe_text(', '.join(others) or '—')} |"
+            f"| `{_safe_code_cell(dep['name'])}` | {_safe_text(_version_label(dep))} "
+            f"| {_safe_text(verdict)} | {_safe_text(', '.join(others) or '—')} |"
         )
     out.append("")
     return out
@@ -805,6 +809,7 @@ def render(artifact: dict) -> str:
 
 
 def main() -> int:
+    """Render the collector JSON named on the command line as a Markdown report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifact", type=Path, help="collector JSON")
     parser.add_argument("--out", type=Path, help="write Markdown here (default: stdout)")
