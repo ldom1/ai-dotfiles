@@ -9,12 +9,14 @@ SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "install-act.sh"
 
 
 def stub(bin_dir, name, body):
+    """Write an executable stub script with the given body into a bin dir."""
     p = bin_dir / name
     p.write_text(f"#!/usr/bin/env bash\n{body}\n")
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
 
 
 def test_installs_into_a_missing_local_bin(tmp_path):
+    """The script creates `~/.local/bin` and installs `act` there."""
     bin_dir, home = tmp_path / "stubs", tmp_path / "home"
     bin_dir.mkdir()
     home.mkdir()
@@ -22,7 +24,8 @@ def test_installs_into_a_missing_local_bin(tmp_path):
     stub(
         bin_dir,
         "curl",
-        'out=$3; case "$4" in *checksums.txt) echo "x  act_Linux_x86_64.tar.gz" > "$out";; *) : > "$out";; esac',
+        'out=$3; case "$4" in *checksums.txt) echo "x  act_Linux_x86_64.tar.gz" > "$out";; '
+        '*) : > "$out";; esac',
     )
     stub(bin_dir, "sha256sum", "cat > /dev/null")
     # tar -xzf <archive> -C <dir> act: write a fake act binary.

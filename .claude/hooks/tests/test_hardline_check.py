@@ -1,7 +1,8 @@
-"""hardline-check.py: a tripwire for a short list of destructive Bash commands (deny tier 1, ask tier 2).
+"""hardline-check.py: a tripwire for a short list of destructive Bash commands.
 
-It is not a security boundary. BYPASS lists the documented holes: each one must keep passing (or only
-asking), so a change that starts to catch one fails here and the hook header is updated with it.
+Tier 1 denies and tier 2 asks. It is not a security boundary. BYPASS lists the documented holes:
+each one must keep passing (or only asking), so a change that starts to catch one fails here and
+the hook header is updated with it.
 """
 
 import json
@@ -14,6 +15,7 @@ HOOK = Path(__file__).resolve().parents[1] / "hardline-check.py"
 
 
 def decision(command: str, tmp_path: Path) -> str:
+    """Run the hook on a Bash command and return its decision (allow when silent)."""
     event = {
         "hook_event_name": "PreToolUse",
         "tool_name": "Bash",
@@ -141,25 +143,30 @@ BYPASS = [
 
 @pytest.mark.parametrize("command", DENY)
 def test_deny(command, tmp_path):
+    """Each tier-1 command is denied."""
     assert decision(command, tmp_path) == "deny"
 
 
 @pytest.mark.parametrize("command", ASK)
 def test_ask(command, tmp_path):
+    """Each tier-2 command asks for confirmation."""
     assert decision(command, tmp_path) == "ask"
 
 
 @pytest.mark.parametrize("command", PASS)
 def test_pass(command, tmp_path):
+    """Each harmless command passes."""
     assert decision(command, tmp_path) == "allow"
 
 
 @pytest.mark.parametrize("command,expected", BYPASS)
 def test_documented_bypass_is_not_caught(command, expected, tmp_path):
+    """Each documented bypass keeps its expected decision and is never denied."""
     assert decision(command, tmp_path) == expected
 
 
 def reason(command: str, tmp_path: Path) -> str:
+    """Run the hook on a Bash command and return its decision reason."""
     out = subprocess.run(
         [str(HOOK)],
         input=json.dumps({"tool_input": {"command": command}}),
@@ -172,19 +179,23 @@ def reason(command: str, tmp_path: Path) -> str:
 
 
 def test_deny_reason_names_the_rule_and_the_bang_escape(tmp_path):
+    """A deny reason names the rule and says that the user can run the command with `!`."""
     assert reason("rm -rf ~", tmp_path) == (
-        "hardline-check rm-recursive-force-root: recursive force delete of a protected target (/, home, . or ..)."
-        " Not run. If this is intended, the user runs it themselves with ! after checking the target."
+        "hardline-check rm-recursive-force-root: recursive force delete of a protected target "
+        "(/, home, . or ..). Not run. If this is intended, the user runs it themselves with ! "
+        "after checking the target."
     )
 
 
 @pytest.mark.parametrize("command", DENY + ["sudo /bin/rm -r -f /"])
 def test_deny_reason_never_echoes_the_command(command, tmp_path):
+    """A deny reason never repeats the denied command."""
     # A ready-to-paste `! <cmd>` would turn the tripwire into a copy-paste wipe.
     assert command not in reason(command, tmp_path)
 
 
 def test_template_runs_the_hook_first_and_asks_for_infra_commands():
+    """The settings template runs the hook first and asks before infra commands."""
     tpl = json.loads((HOOK.parents[1] / "settings.json.tpl").read_text())
     assert tpl["hooks"]["PreToolUse"][0] == {
         "matcher": "Bash",
@@ -201,6 +212,7 @@ def test_template_runs_the_hook_first_and_asks_for_infra_commands():
 
 
 def test_bypasses_are_listed_in_the_hook_header():
+    """The hook header lists every documented bypass."""
     header = HOOK.read_text().split('"""')[1]
     for name in ("variable expansion", "interpreters", "script", "nested", "aliases"):
         assert name in header

@@ -10,6 +10,7 @@ ENV_PATH = "/usr/bin:/bin"
 
 
 def git(*args, cwd):
+    """Run a git command in `cwd` with a fixed identity and a clean environment."""
     subprocess.run(
         ["git", *args],
         cwd=cwd,
@@ -27,6 +28,7 @@ def git(*args, cwd):
 
 
 def fake_repo(tmp_path: Path) -> Path:
+    """Build a small dotfiles repo with a copy of install.sh and a stub merge script."""
     d = tmp_path / "dotfiles"
     (d / "scripts").mkdir(parents=True)
     shutil.copy(REPO / "scripts" / "install.sh", d / "scripts" / "install.sh")
@@ -42,6 +44,7 @@ def fake_repo(tmp_path: Path) -> Path:
 
 
 def install(script: Path, home: Path, *args):
+    """Run install.sh with a fake home and return the process."""
     return subprocess.run(
         ["bash", str(script), *args],
         capture_output=True,
@@ -52,6 +55,7 @@ def install(script: Path, home: Path, *args):
 
 
 def test_main_checkout_passes_the_guard(tmp_path):
+    """A main checkout passes the guard and links `~/.claude`."""
     d = fake_repo(tmp_path)
     r = install(d / "scripts" / "install.sh", tmp_path / "home")
     assert r.returncode == 7, r.stdout + r.stderr
@@ -59,17 +63,19 @@ def test_main_checkout_passes_the_guard(tmp_path):
 
 
 def test_unknown_argument_is_refused_before_any_change(tmp_path):
+    """An unknown argument exits with code 2 and leaves the home dir empty."""
     d = fake_repo(tmp_path)
     r = install(d / "scripts" / "install.sh", tmp_path / "home", "--dry-run")
     assert r.returncode == 2, r.stdout + r.stderr
     assert "unknown argument: --dry-run" in r.stderr
-    assert list((tmp_path / "home").iterdir()) == []
+    assert not list((tmp_path / "home").iterdir())
 
 
 def test_linked_worktree_is_refused_before_any_change(tmp_path):
+    """A linked worktree exits with code 2 and leaves the home dir empty."""
     d = fake_repo(tmp_path)
     git("worktree", "add", "-q", str(tmp_path / "wt"), cwd=d)
     r = install(tmp_path / "wt" / "scripts" / "install.sh", tmp_path / "home")
     assert r.returncode == 2, r.stdout + r.stderr
     assert "linked git worktree" in r.stderr and str(d) in r.stderr
-    assert list((tmp_path / "home").iterdir()) == []
+    assert not list((tmp_path / "home").iterdir())
