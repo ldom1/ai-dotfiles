@@ -7,6 +7,7 @@ fixtures shaped like their real output (`gh search prs --json`, GitLab `merge_re
 import json
 import os
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -60,7 +61,9 @@ def stub(bin_dir: Path, name: str, body: str) -> None:
     path.chmod(0o755)
 
 
-def run(tmp_path: Path, repos: list[Path] = (), source: str = "startup", **env: str) -> dict | None:
+def run(
+    tmp_path: Path, repos: Sequence[Path] = (), source: str = "startup", **env: str
+) -> dict | None:
     vault = tmp_path / "vault"
     (vault / "projects").mkdir(parents=True, exist_ok=True)
     (tmp_path / "sessions").mkdir(exist_ok=True)

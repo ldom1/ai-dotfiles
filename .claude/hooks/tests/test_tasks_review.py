@@ -11,6 +11,7 @@ SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "tasks-review.py"
 TODAY = date(2026, 11, 6)
 
 spec = importlib.util.spec_from_file_location("tasks_review", SCRIPT)
+assert spec is not None and spec.loader is not None
 tr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tr)
 

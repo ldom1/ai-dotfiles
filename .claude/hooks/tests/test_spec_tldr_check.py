@@ -49,6 +49,6 @@ def test_other_files_are_ignored():
 
 def test_bad_input_fails_open():
     out = subprocess.run(
-        [sys.executable, str(HOOK)], input="not json", capture_output=True, text=True
+        [sys.executable, str(HOOK)], input="not json", capture_output=True, text=True, check=False
     )
     assert out.returncode == 0 and out.stdout.strip() == ""

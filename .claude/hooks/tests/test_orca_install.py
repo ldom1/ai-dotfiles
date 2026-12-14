@@ -114,6 +114,7 @@ def run(e, platform="linux", **extra):
         text=True,
         env=env,
         timeout=120,
+        check=False,
     )
 
 

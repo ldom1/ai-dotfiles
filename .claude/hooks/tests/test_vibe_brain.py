@@ -43,7 +43,12 @@ def setup(tmp_path: Path, sync: str = "", context: str = STUB_CONTEXT, vibe: str
 
 def run(env: dict, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["bash", str(VIBE_BRAIN), *args], env=env, capture_output=True, text=True, timeout=30
+        ["bash", str(VIBE_BRAIN), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
 
 

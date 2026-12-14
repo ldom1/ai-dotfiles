@@ -104,6 +104,7 @@ def test_no_vault_is_silent(tmp_path):
         capture_output=True,
         text=True,
         env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "BRAIN_ENV_FILE": "/nonexistent"},
+        check=False,
     )
     assert r.returncode == 0
 

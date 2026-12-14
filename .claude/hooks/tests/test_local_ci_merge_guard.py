@@ -62,6 +62,7 @@ def guard(tmp_path, command, gh, guard_on=True):
         capture_output=True,
         text=True,
         env={**os.environ, **GIT_ENV, "LOCAL_CI_GH": str(gh), "LOCAL_CI_IMAGE_ID": IMG},
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     return (
@@ -232,8 +233,11 @@ GPM, API = "gh pr merge 7", "repos/o/r/pulls/5/merge"
         f"BROWSER='sh -c \"{GPM}\"' gh pr view 7 --web",
         f"echo merge;\n{GPM}",
         # a line that plants a hook or a config entry, then runs git or gh
-        f"cp .git/hooks/pre-commit.sample .git/hooks/pre-commit\ncat > .git/hooks/pre-commit <<'EOF'\n#!/bin/sh\n{GPM}\nEOF\n"
-        "git commit --allow-empty -m 'ci(x): y'",
+        (
+            "cp .git/hooks/pre-commit.sample .git/hooks/pre-commit\n"
+            f"cat > .git/hooks/pre-commit <<'EOF'\n#!/bin/sh\n{GPM}\nEOF\n"
+            "git commit --allow-empty -m 'ci(x): y'"
+        ),
         f"cat > .git/hooks/post-checkout <<'EOF'\n{GPM}\nEOF\ngit worktree add ../w",
         f"echo '[core] pager = sh -c \"{GPM}\"' >> .git/config\ngit log -1",
         f"cat >> .git/config <<'EOF'\n[core]\n\teditor = sh -c \"{GPM}\"\nEOF\ngit commit",
@@ -342,6 +346,7 @@ def raw_hook(cwd, stdin, gh="gh"):
         capture_output=True,
         text=True,
         env={**os.environ, **GIT_ENV, "LOCAL_CI_GH": str(gh), "LOCAL_CI_IMAGE_ID": IMG},
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     return (

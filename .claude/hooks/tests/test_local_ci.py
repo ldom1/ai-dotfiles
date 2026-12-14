@@ -87,6 +87,7 @@ def run(tmp_path, repo, sha, *args, act=None, extra_env=None):
         capture_output=True,
         text=True,
         env=env,
+        check=False,
     )
 
 
@@ -436,7 +437,7 @@ def test_pr_run_killed_posts_failure_not_pending(tmp_path, signum):
 
 
 def test_pr_merge_conflict_posts_failure(tmp_path):
-    repo, base, head = pr_repo(tmp_path)
+    repo, _base, head = pr_repo(tmp_path)
     git(repo, "checkout", "-q", "main")
     (repo / "a.txt").write_text("conflict")
     git(repo, "add", ".")
@@ -726,6 +727,7 @@ def test_push_run_without_ref_fails(tmp_path):
         capture_output=True,
         text=True,
         env=base_env(tmp_path, fake_act(tmp_path)),
+        check=False,
     )
     assert r.returncode != 0
     assert "pass --ref refs/heads/<branch>" in r.stdout + r.stderr

@@ -23,7 +23,7 @@ def vault(tmp_path: Path) -> Path:
 
 def run(brain: Path, rules: Path) -> subprocess.CompletedProcess:
     r = subprocess.run(
-        ["bash", str(SCRIPT), str(brain), str(rules)], capture_output=True, text=True
+        ["bash", str(SCRIPT), str(brain), str(rules)], capture_output=True, text=True, check=False
     )
     assert r.returncode == 0, r.stderr
     return r

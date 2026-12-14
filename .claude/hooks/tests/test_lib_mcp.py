@@ -45,6 +45,7 @@ def test_lib_mcp_default_is_brain_db(tmp_path):
         env=_clean_env(HOME=str(home)),
         capture_output=True,
         text=True,
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     claude = (home / ".claude.json").read_text()
@@ -75,6 +76,7 @@ def test_lib_mcp_drops_retired_servers(tmp_path):
         env=_clean_env(HOME=str(home)),
         capture_output=True,
         text=True,
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     for target in (home / ".claude.json", home / ".cursor/mcp.json"):
@@ -100,6 +102,7 @@ def test_search_sh_honours_brain_env_file(tmp_path):
         env=_clean_env(BRAIN_ENV_FILE=str(env_file), PATH=f"{bin_dir}:{os.environ['PATH']}"),
         capture_output=True,
         text=True,
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == str(index)

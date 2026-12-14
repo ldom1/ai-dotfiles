@@ -283,6 +283,7 @@ def trust(tmp_path: Path, *args: str, cwd: Path | None = None) -> subprocess.Com
         text=True,
         cwd=cwd,
         env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+        check=False,
     )
 
 

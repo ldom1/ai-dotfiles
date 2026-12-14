@@ -67,6 +67,7 @@ def run(vault, stub, unresolved, skills, **env):
             "STUB_MODIFIED": str(int(time.time() * 1000) + 60000),
             **env,
         },
+        check=False,
     )
 
 

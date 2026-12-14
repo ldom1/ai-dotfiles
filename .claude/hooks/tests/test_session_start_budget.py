@@ -68,6 +68,7 @@ UV = shutil.which("uv")
 
 def uv_env() -> dict:
     """Lets `uv run --script` resolve pyyaml from the real cache, offline, with a fake HOME."""
+    assert UV is not None
     cache = subprocess.run(
         [UV, "cache", "dir"], capture_output=True, text=True, check=True
     ).stdout.strip()
@@ -324,6 +325,7 @@ def test_load_rejects_an_unknown_option(tmp_path):
         text=True,
         env={**uv_env(), "BRAIN_ENV_FILE": str(tmp_path / "brain.env")},
         cwd=tmp_path,
+        check=False,
     )
     assert r.returncode == 64
     assert "usage:" in r.stderr and "--max-bytes" in r.stderr

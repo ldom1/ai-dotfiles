@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[3]
 ENV_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 pytestmark = pytest.mark.skipif(
-    subprocess.run(["unshare", "-rm", "true"], capture_output=True).returncode != 0,
+    subprocess.run(["unshare", "-rm", "true"], capture_output=True, check=False).returncode != 0,
     reason="unprivileged mount namespaces are not available",
 )
 
@@ -70,6 +70,7 @@ def in_ns(script: str, home: Path, fstab: Path, platform: str = "wsl"):
             "AIF_FSTAB": str(fstab),
             "AIF_PLATFORM": platform,
         },
+        check=False,
     )
 
 

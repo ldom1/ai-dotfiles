@@ -48,7 +48,11 @@ def _repo(base: Path, name: str) -> Path:
 
 def _run(dot, clean, *args):
     return subprocess.run(
-        ["bash", str(dot / "bin/ai-dotfiles"), *args], env=clean, capture_output=True, text=True
+        ["bash", str(dot / "bin/ai-dotfiles"), *args],
+        env=clean,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 

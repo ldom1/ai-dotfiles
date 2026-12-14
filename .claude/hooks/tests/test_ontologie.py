@@ -5,6 +5,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "ontologie.py"
 spec = importlib.util.spec_from_file_location("ontologie", SCRIPT)
+assert spec is not None and spec.loader is not None
 onto = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(onto)
 
@@ -459,7 +460,7 @@ def test_mentions_second_run_changes_nothing_and_keeps_the_text_above(tmp_path, 
     run(capsys, "mentions", str(v))
     first = note.read_text(encoding="utf-8")
     assert first == SLURM + "\nMy own paragraph.\n\n## Dans le vault\n- Projets (1) : [[hpc]]\n"
-    code, out = run(capsys, "mentions", str(v))
+    _code, out = run(capsys, "mentions", str(v))
     assert out.strip() == "OK 4 notes, 0 changed" and note.read_text(encoding="utf-8") == first
 
 
@@ -481,11 +482,11 @@ def test_mentions_keeps_the_ten_notes_with_most_matches(tmp_path, capsys):
             v, f"inbox/daily/implementation/x/2026-01-{i:02d}-n.md", "slurm " * (3 if i == 2 else 1)
         )
     run(capsys, "mentions", str(v))
-    line = [
+    line = next(
         l
         for l in vault_section(v / "ontologie/technologies/slurm.md").splitlines()
         if l.startswith("- Notes")
-    ][0]
+    )
     assert line.startswith(
         "- Notes d'implémentation (12) : [[2026-01-02-n]] · [[2026-01-12-n]] · [[2026-01-11-n]]"
     )
@@ -522,11 +523,11 @@ def test_mentions_shows_as_many_notes_as_the_setting_says(tmp_path, capsys, monk
         write(v, f"inbox/daily/implementation/x/2026-01-0{i}-n.md", "slurm\n")
     monkeypatch.setenv("ONTOLOGIE_SHOWN", "3")
     run(capsys, "mentions", str(v))
-    line = [
+    line = next(
         l
         for l in vault_section(v / "ontologie/technologies/slurm.md").splitlines()
         if l.startswith("- Notes")
-    ][0]
+    )
     assert (
         line
         == "- Notes d'implémentation (5) : [[2026-01-05-n]] · [[2026-01-04-n]] · [[2026-01-03-n]] · …"

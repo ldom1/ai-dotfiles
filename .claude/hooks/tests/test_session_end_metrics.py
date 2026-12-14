@@ -45,7 +45,9 @@ def setup(tmp_path: Path, metrics_stub: str | None = None) -> dict:
 
 def run_end(env: dict, payload: dict | str) -> subprocess.CompletedProcess:
     stdin = payload if isinstance(payload, str) else json.dumps(payload)
-    return subprocess.run(["bash", str(END)], input=stdin, capture_output=True, text=True, env=env)
+    return subprocess.run(
+        ["bash", str(END)], input=stdin, capture_output=True, text=True, env=env, check=False
+    )
 
 
 def lines(tmp_path: Path) -> list:
@@ -110,6 +112,7 @@ def test_session_start_exports_id(tmp_path):
         capture_output=True,
         text=True,
         env=env,
+        check=False,
     )
     assert r.returncode == 0
     assert "export CLAUDE_SESSION_ID=abc\n" in env_out.read_text()
@@ -126,6 +129,7 @@ def test_session_start_exports_lab_root(tmp_path):
         capture_output=True,
         text=True,
         env=env,
+        check=False,
     )
     assert r.returncode == 0
     assert "export LAB_ROOT=/x/lab\n" in env_out.read_text()

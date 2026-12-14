@@ -31,8 +31,10 @@ def run(tmp_path: Path, text: str | None) -> list[str]:
 
 def test_normal_exit_is_one_line(tmp_path):
     assert run(tmp_path, LOG) == [
-        "[last exit] brain: committed · 3 file(s) changed · pushed → main"
-        " | projects: 2 synced, 2 missing (scrimmo, legal_tech)"
+        (
+            "[last exit] brain: committed · 3 file(s) changed · pushed → main"
+            " | projects: 2 synced, 2 missing (scrimmo, legal_tech)"
+        )
     ]
 
 

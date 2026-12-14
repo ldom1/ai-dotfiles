@@ -95,6 +95,7 @@ def run(cmd: str, home: Path, cfg: Path, proc_dir: Path | None = None, real_proc
         text=True,
         timeout=30,
         env=env,
+        check=False,
     )
 
 

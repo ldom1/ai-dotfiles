@@ -46,6 +46,7 @@ def adapt(hook: Path, event: dict, tmp_path: Path) -> subprocess.CompletedProces
         capture_output=True,
         text=True,
         env={"PATH": ENV_PATH, "HOME": str(tmp_path)},
+        check=False,
     )
 
 
@@ -282,6 +283,7 @@ def test_install_links_user_hooks_toml(tmp_path):
         capture_output=True,
         text=True,
         env={"PATH": ENV_PATH, "HOME": str(home)},
+        check=False,
     )
     assert r.returncode == 7, r.stdout + r.stderr
     assert os.readlink(home / ".vibe" / "hooks.toml") == str(d / ".vibe" / "user-hooks.toml")

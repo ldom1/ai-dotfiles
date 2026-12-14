@@ -51,9 +51,12 @@ def test_sync_end_does_not_wait_for_qmd(tmp_path):
 # ── embed lock and commit guard ───────────────────────────────────────────────
 # Every path (script copy, vault, HOME, XDG_CACHE_HOME, PATH) lives under tmp_path:
 # the copied sync.sh has no sync-project.sh beside it, so the real repo and vault stay untouched.
-GIT_ENV = dict(
-    GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t"
-)
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@t",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@t",
+}
 
 
 def _fixture(tmp_path, *, with_qmd=True, path=None):
@@ -125,7 +128,9 @@ def test_second_end_skips_embed_while_locked(tmp_path):
     holder = subprocess.Popen(["flock", str(lock), "sleep", "60"])
     try:
         # flock -n fails only once the holder owns the lock
-        assert _wait(lambda: subprocess.run(["flock", "-n", str(lock), "true"]).returncode != 0)
+        assert _wait(
+            lambda: subprocess.run(["flock", "-n", str(lock), "true"], check=False).returncode != 0
+        )
         _end(script, env)
         assert _wait(lambda: log.exists() and "qmd embed already running" in log.read_text())
         assert not calls.exists()  # the message is printed before any qmd call would start
@@ -153,7 +158,7 @@ def test_no_flock_still_embeds_once(tmp_path):
         "cat",
     ):
         (bin_dir / tool).symlink_to(shutil.which(tool))
-    script, _, env, calls, log = _fixture(tmp_path, path=str(bin_dir))
+    script, _, env, calls, _log = _fixture(tmp_path, path=str(bin_dir))
     assert shutil.which("flock", path=env["PATH"]) is None
     result = _end(script, env)
     assert "no flock" in result.stderr

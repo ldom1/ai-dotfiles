@@ -21,6 +21,7 @@ def _check(project: Path, today: str = "2026-11-20", *args: str) -> subprocess.C
         capture_output=True,
         text=True,
         env={**os.environ, "TODAY": today},
+        check=False,
     )
 
 
@@ -167,7 +168,10 @@ def _gen(tmp_path: Path, rows: str) -> tuple[subprocess.CompletedProcess, str]:
     csv_path, out = tmp_path / "asvs.csv", tmp_path / "asvs.md"
     csv_path.write_text(ASVS_HEADER + rows, encoding="utf-8")
     r = subprocess.run(
-        ["python3", str(GEN_ASVS), str(csv_path), str(out)], capture_output=True, text=True
+        ["python3", str(GEN_ASVS), str(csv_path), str(out)],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     return r, out.read_text() if out.exists() else ""
 

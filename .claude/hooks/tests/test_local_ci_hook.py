@@ -27,6 +27,7 @@ def pre_push(tmp_path, repo, lines):
         capture_output=True,
         text=True,
         env=hook_env(tmp_path),
+        check=False,
     )
 
 
@@ -138,6 +139,7 @@ def test_failure_blocks_push(tmp_path):
         capture_output=True,
         text=True,
         input=f"refs/heads/main {sha} refs/heads/main {ZERO}\n",
+        check=False,
     )
     assert r.returncode == 1
 

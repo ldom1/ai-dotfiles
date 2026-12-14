@@ -5,11 +5,13 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "pattern-drift.py"
 spec = importlib.util.spec_from_file_location("pattern_drift", SCRIPT)
+assert spec is not None and spec.loader is not None
 pd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pd)
 
@@ -174,13 +176,13 @@ def repo_of(tmp_path: Path, files: dict[str, str]) -> Path:
     return repo
 
 
-def fixture_detect() -> "pd.Detect":
+def fixture_detect() -> Any:
     found, fails = pd.parse_superseded(FIXTURES / "python-patterns-superseded.md")
     assert fails == [] and len(found) == 1
     return found[0].detect
 
 
-def toml_detect(*conds) -> "pd.Detect":
+def toml_detect(*conds) -> Any:
     return pd.Detect(lang="toml", files=["pyproject.toml"], all=[pd.TomlCond(**c) for c in conds])
 
 
@@ -495,13 +497,13 @@ def run_scan(vault, lab, capsys=None):
 
 
 def test_active_by_commit(tmp_path):
-    vault, lab, repo = world(tmp_path)
+    vault, lab, _repo = world(tmp_path)
     repos, skipped = pd.active_repos(vault, lab, 60)
     assert [r.slug for r in repos] == ["proj"] and not skipped
 
 
 def test_active_by_session_log(tmp_path):
-    vault, lab, repo = world(tmp_path, age=200)
+    vault, lab, _repo = world(tmp_path, age=200)
     assert pd.active_repos(vault, lab, 60)[0] == []
     logs = vault / "inbox/daily/implementation/proj"
     logs.mkdir(parents=True)
@@ -510,7 +512,7 @@ def test_active_by_session_log(tmp_path):
 
 
 def test_dormant_skipped(tmp_path):
-    vault, lab, repo = world(tmp_path, age=200)
+    vault, lab, _repo = world(tmp_path, age=200)
     repos, skipped = pd.active_repos(vault, lab, 60)
     assert repos == [] and skipped == {"dormant": 1}
 
@@ -566,12 +568,12 @@ def test_warn_lines_printed(tmp_path, capsys):
 
 
 def test_fallback_path_under_lab_root(tmp_path):
-    vault, lab, repo = world(tmp_path, path=False)
+    vault, lab, _repo = world(tmp_path, path=False)
     assert [r.slug for r in pd.active_repos(vault, lab, 60)[0]] == ["proj"]
 
 
 def test_inactive_note_not_counted(tmp_path):
-    vault, lab, repo = world(tmp_path, status="archived", age=200)
+    vault, lab, _repo = world(tmp_path, status="archived", age=200)
     assert pd.active_repos(vault, lab, 60) == ([], {})
 
 
@@ -715,7 +717,7 @@ def test_dormant_open_task_listed(tmp_path, capsys):
 
 def test_dormant_rejected_marker_not_listed(tmp_path, capsys):
     text = f"# R\n\n## Next\n- a\n\n## Rejected\n- Migrate: ^p9 → ^p31 (x) in `p` {MARK}\n"
-    vault, lab, repo = world(tmp_path, age=200, roadmap=text)
+    vault, lab, _repo = world(tmp_path, age=200, roadmap=text)
     run_scan(vault, lab)
     assert "dormant proj" not in capsys.readouterr().out
 
@@ -764,7 +766,7 @@ def test_fallback_accepts_same_remote_other_form(tmp_path):
 
 
 def test_non_utf8_project_note_skipped(tmp_path, capsys):
-    vault, lab, repo = world(tmp_path)
+    vault, lab, _repo = world(tmp_path)
     (vault / "projects/bad.md").write_bytes(b"---\nstatus: active\npath: \xff\xfe\n---\n")
     summary = pd.scan(vault, lab, 60)
     assert "WARN unreadable bad" in capsys.readouterr().out
@@ -772,7 +774,7 @@ def test_non_utf8_project_note_skipped(tmp_path, capsys):
 
 
 def test_non_utf8_superseded_note_skipped(tmp_path, capsys):
-    vault, lab, repo = world(tmp_path)
+    vault, lab, _repo = world(tmp_path)
     (vault / "resources/knowledge/patterns/zed-patterns-superseded.md").write_bytes(b"# T\n\xff\n")
     summary = pd.scan(vault, lab, 60)
     assert "WARN unreadable zed-patterns-superseded.md" in capsys.readouterr().out
