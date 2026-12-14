@@ -3,17 +3,25 @@
 # requires-python = ">=3.12"
 # dependencies = ["ruamel.yaml==0.19.1", "loguru==0.7.3", "pydantic-settings==2.7.1"]
 # ///
-"""domain.py: keep the map of each vault domain (`resources/knowledge/<domain>/index.md`) consistent.
+"""domain.py: keep the map of each vault domain consistent with its `index.md`.
 
-  map [DOMAIN] [--vault VAULT]     write `resources/knowledge/<domain>/map.md` from the `map:` header of the index
-  check [DOMAIN] [--vault VAULT]   print FAIL <file>: <reason> per problem (exit 1), or OK <domain>: <n> topics (exit 0)
+The index is `resources/knowledge/<domain>/index.md`. Commands:
 
-VAULT defaults to $BRAIN_PATH. Without DOMAIN, the command runs on every domain whose index has a `map:` header.
+  map [DOMAIN] [--vault VAULT]
+      write `resources/knowledge/<domain>/map.md` from the `map:` header of the index
+  check [DOMAIN] [--vault VAULT]
+      print FAIL <file>: <reason> per problem (exit 1), or OK <domain>: <n> topics (exit 0)
 
-The header holds one entry per topic: `topic`, `question` and `notes` (file names, without `[[ ]]`).
-`map` writes one line per topic to `map.md`, the small file the SessionStart hook `domain-map.sh` injects.
-`check` fails on a note that has no file in the vault (`archive/` excluded) and on a `map.md` that differs
-from the header. The rest of the phase 2 (stale, setup) waits for the measurement gate
+VAULT defaults to $BRAIN_PATH.
+Without DOMAIN, the command runs on every domain whose index has a `map:` header.
+
+The header holds one entry per topic: `topic`, `question` and `notes`
+(file names, without `[[ ]]`).
+`map` writes one line per topic to `map.md`, the small file the SessionStart hook
+`domain-map.sh` injects.
+`check` fails on a note that has no file in the vault (`archive/` excluded)
+and on a `map.md` that differs from the header.
+The rest of the phase 2 (stale, setup) waits for the measurement gate
 of the spec 2026-11-24-harness-domaine-design.
 """
 
@@ -33,14 +41,18 @@ SKIPPED_DIRS = {".git", ".obsidian", ".trash", "archive"}
 
 
 class Settings(BaseSettings):
+    """Settings read from the environment."""
+
     brain_path: Path | None = None
 
 
 def index_path(vault: Path, name: str) -> Path:
+    """Path of the index note of a domain."""
     return vault / KNOWLEDGE / name / "index.md"
 
 
 def map_path(vault: Path, name: str) -> Path:
+    """Path of the generated map note of a domain."""
     return vault / KNOWLEDGE / name / "map.md"
 
 
@@ -56,7 +68,7 @@ def topics(text: str) -> list | None:
     return data.get("map") if isinstance(data, dict) else None
 
 
-def valid(entry) -> bool:
+def valid(entry: object) -> bool:
     """An entry has a non-empty topic and question, and a non-empty list of note names."""
     if not isinstance(entry, dict):
         return False
@@ -71,6 +83,7 @@ def valid(entry) -> bool:
 
 
 def render(name: str, entries: list) -> str:
+    """Build the text of `map.md` from the header entries."""
     lines = [
         f"- **{e['topic']}** : {e['question']} → {', '.join(f'[[{n}]]' for n in e['notes'])}"
         for e in entries
@@ -79,7 +92,10 @@ def render(name: str, entries: list) -> str:
         f"# {name} — carte",
         "",
         f"Générée par `domain.py map {name}` depuis l'en-tête `map:` de `index.md`. Ne pas éditer.",
-        f"Registre, ordre d'autorité et trous : `resources/knowledge/{name}/index.md`. Brief : `/domain-brief <sujet>`.",
+        (
+            f"Registre, ordre d'autorité et trous : `resources/knowledge/{name}/index.md`."
+            " Brief : `/domain-brief <sujet>`."
+        ),
         "",
     ]
     return "\n".join([*head, *lines]) + "\n"
@@ -92,12 +108,14 @@ def domains(vault: Path) -> list[str]:
 
 
 def note_names(vault: Path) -> set[str]:
+    """Stems of every note in the vault, skipped folders excluded."""
     return {
         p.stem for p in vault.rglob("*.md") if not SKIPPED_DIRS & set(p.relative_to(vault).parts)
     }
 
 
 def write_map(vault: Path, name: str) -> int:
+    """Write `map.md` for one domain. Return 1 when the header is invalid."""
     path = index_path(vault, name)
     text = path.read_text(encoding="utf-8")
     entries = topics(text)
@@ -113,6 +131,7 @@ def write_map(vault: Path, name: str) -> int:
 
 
 def check(vault: Path, name: str) -> int:
+    """Print the problems of one domain map. Return 1 when there is one."""
     path = index_path(vault, name)
     text = path.read_text(encoding="utf-8")
     entries = topics(text)
@@ -149,6 +168,7 @@ def check(vault: Path, name: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the `map` or `check` command on the chosen domains."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

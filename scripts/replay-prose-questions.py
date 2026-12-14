@@ -6,7 +6,8 @@ Usage: replay-prose-questions.py [--days N]   (default 30; read-only)
 - Turn: the assistant records between two user prompts (a tool_result is not a prompt).
   Its last assistant text is what the Stop hook receives as last_assistant_message.
 - Rule (same as the Stop branch of bin/aif-agent-hook): the last non-empty line ends with ? or ？,
-  is not inside a fenced block (odd count of lines starting with ```) and is not a URL holding a "?".
+  is not inside a fenced block (odd count of lines starting with ```)
+  and is not a URL holding a "?".
 - Active day: a UTC date with >= 1 turn.
 - Output: matches, turns, active_days, matches_per_active_day, then 20 sampled last lines.
   Only the last line of a message is printed, never more.
@@ -33,14 +34,16 @@ def is_question(message):
 
 
 def last_line(message):
+    """Return the last line of a message, trailing whitespace removed."""
     return re.sub(r"\s+$", "", message).split("\n")[-1]
 
 
 def turns(days):
+    """Yield (UTC day, last assistant text) for each turn of the last `days` days."""
     since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)
     for f in sorted((Path.home() / ".claude" / "projects").glob("*/*.jsonl")):
         text, day = None, None
-        for raw in f.open(errors="replace"):
+        for raw in f.open(encoding="utf-8", errors="replace"):
             if '"type":"assistant"' not in raw and '"type":"user"' not in raw:
                 continue
             try:
@@ -71,6 +74,7 @@ def turns(days):
 
 
 def main():
+    """Print the match statistics and a sample of matching last lines."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=30)
     args = ap.parse_args()
@@ -82,7 +86,8 @@ def main():
             hits.append(last_line(text)[:200])
     per_day = len(hits) / len(active) if active else 0
     print(
-        f"matches={len(hits)} turns={n} active_days={len(active)} matches_per_active_day={per_day:.1f}"
+        f"matches={len(hits)} turns={n} active_days={len(active)}"
+        f" matches_per_active_day={per_day:.1f}"
     )
     for line in random.Random(0).sample(hits, min(20, len(hits))):
         print("-", line)

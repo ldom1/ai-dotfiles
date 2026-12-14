@@ -7,16 +7,20 @@ Usage: fit-sections.py FILE MAX_BYTES
 
 import re
 import sys
+from pathlib import Path
 
 NOTE_RESERVE = 400
 
 
 def main(path: str, cap: int) -> None:
-    text = open(path, encoding="utf-8").read().replace("\r\n", "\n")
+    """Print the file at path, or its leading whole sections when it exceeds cap bytes."""
+    text = Path(path).read_text(encoding="utf-8").replace("\r\n", "\n")
     if len(text.encode()) <= cap:
         sys.stdout.write(text)
         return
-    room, used, kept, dropped = cap - NOTE_RESERVE, 0, [], []
+    room, used = cap - NOTE_RESERVE, 0
+    kept: list[str] = []
+    dropped: list[str] = []
     for block in re.split(r"(?m)^(?=## )", text):
         size = len(block.encode())
         if not dropped and used + size <= room:
