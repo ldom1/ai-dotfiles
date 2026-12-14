@@ -62,6 +62,13 @@
       "source": "./skills/why",
       "category": "productivity",
       "homepage": "https://github.com/ldom1/ai-dotfiles"
+    },
+    {
+      "name": "discord-sync",
+      "description": "Read and answer a private Discord channel and its threads with your own bot, so agents and humans discuss PRs there.",
+      "source": "./skills/discord-sync",
+      "category": "productivity",
+      "homepage": "https://github.com/ldom1/ai-dotfiles"
     }
   ]
 }

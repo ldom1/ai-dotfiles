@@ -22,7 +22,8 @@
       "skills/python-tests/scripts/tests",
       "skills/brain-sync/scripts/tests",
       "skills/domain-brief/tests",
-      "skills/brain-load/scripts/tests"
+      "skills/brain-load/scripts/tests",
+      "skills/discord-sync/scripts/tests"
     ]
   ],
   "changelog": "CHANGELOG.md"
