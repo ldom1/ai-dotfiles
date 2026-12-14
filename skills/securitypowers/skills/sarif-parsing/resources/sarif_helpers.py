@@ -364,8 +364,8 @@ def summary(findings: list[Finding]) -> dict:
         "total": len(findings),
         "by_level": count_by_level(findings),
         "by_rule": count_by_rule(findings),
-        "files_affected": len(set(f.file_path for f in findings if f.file_path)),
-        "rules_triggered": len(set(f.rule_id for f in findings)),
+        "files_affected": len({f.file_path for f in findings if f.file_path}),
+        "rules_triggered": len({f.rule_id for f in findings}),
     }
 
 

@@ -29,6 +29,7 @@ def _cell(text: str) -> str:
 
 
 def render(rows: list[dict[str, str]]) -> str:
+    """Return the Markdown document: a header, then one table per chapter."""
     levels = Counter((r.get("L") or "").strip() or "?" for r in rows)
     out = [
         HEADER.format(
@@ -48,6 +49,7 @@ def render(rows: list[dict[str, str]]) -> str:
 
 
 def main(argv: list[str]) -> int:
+    """Read the CSV given in argv[1] and write the Markdown grid to argv[2]."""
     if len(argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2

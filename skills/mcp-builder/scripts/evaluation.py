@@ -72,29 +72,25 @@ def parse_evaluation_file(file_path: Path) -> list[dict[str, Any]]:
                 )
 
         return evaluations
-    except Exception as e:
+    except (ET.ParseError, OSError) as e:
         print(f"Error parsing evaluation file {file_path}: {e}")
         return []
 
 
-def extract_xml_content(text: str, tag: str) -> str | None:
+def extract_xml_content(text: str | None, tag: str) -> str | None:
     """Extract content from XML tags."""
+    if text is None:
+        return None
     pattern = rf"<{tag}>(.*?)</{tag}>"
     matches = re.findall(pattern, text, re.DOTALL)
     return matches[-1].strip() if matches else None
 
 
-async def agent_loop(
-    client: Anthropic,
-    model: str,
-    question: str,
-    tools: list[dict[str, Any]],
-    connection: Any,
-) -> tuple[str, dict[str, Any]]:
-    """Run the agent loop with MCP tools."""
-    messages = [{"role": "user", "content": question}]
-
-    response = await asyncio.to_thread(
+async def _create_message(
+    client: Anthropic, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+) -> Any:
+    """Ask Claude for the next message without blocking the event loop."""
+    return await asyncio.to_thread(
         client.messages.create,
         model=model,
         max_tokens=4096,
@@ -103,32 +99,51 @@ async def agent_loop(
         tools=tools,
     )
 
+
+async def _call_tool(connection: Any, tool_name: str, tool_input: Any) -> str:
+    """Call one MCP tool and return its result as text; a failure becomes an error text."""
+    try:
+        tool_result = await connection.call_tool(tool_name, tool_input)
+        return (
+            json.dumps(tool_result) if isinstance(tool_result, (dict, list)) else str(tool_result)
+        )
+    # Any tool failure goes back to the model as text, so the broad catch is intended.
+    except Exception as e:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        return f"Error executing tool {tool_name}: {e!s}\n" + traceback.format_exc()
+
+
+def _record_tool_call(
+    tool_metrics: dict[str, dict[str, Any]], tool_name: str, duration: float
+) -> None:
+    """Count one call of a tool and keep its duration."""
+    if tool_name not in tool_metrics:
+        tool_metrics[tool_name] = {"count": 0, "durations": []}
+    tool_metrics[tool_name]["count"] += 1
+    tool_metrics[tool_name]["durations"].append(duration)
+
+
+async def agent_loop(
+    client: Anthropic,
+    model: str,
+    question: str,
+    tools: list[dict[str, Any]],
+    connection: Any,
+) -> tuple[str | None, dict[str, Any]]:
+    """Run the agent loop with MCP tools."""
+    messages: list[dict[str, Any]] = [{"role": "user", "content": question}]
+
+    response = await _create_message(client, model, messages, tools)
+
     messages.append({"role": "assistant", "content": response.content})
 
-    tool_metrics = {}
+    tool_metrics: dict[str, dict[str, Any]] = {}
 
     while response.stop_reason == "tool_use":
         tool_use = next(block for block in response.content if block.type == "tool_use")
-        tool_name = tool_use.name
-        tool_input = tool_use.input
 
         tool_start_ts = time.time()
-        try:
-            tool_result = await connection.call_tool(tool_name, tool_input)
-            tool_response = (
-                json.dumps(tool_result)
-                if isinstance(tool_result, (dict, list))
-                else str(tool_result)
-            )
-        except Exception as e:
-            tool_response = f"Error executing tool {tool_name}: {e!s}\n"
-            tool_response += traceback.format_exc()
-        tool_duration = time.time() - tool_start_ts
-
-        if tool_name not in tool_metrics:
-            tool_metrics[tool_name] = {"count": 0, "durations": []}
-        tool_metrics[tool_name]["count"] += 1
-        tool_metrics[tool_name]["durations"].append(tool_duration)
+        tool_response = await _call_tool(connection, tool_use.name, tool_use.input)
+        _record_tool_call(tool_metrics, tool_use.name, time.time() - tool_start_ts)
 
         messages.append(
             {
@@ -143,14 +158,7 @@ async def agent_loop(
             }
         )
 
-        response = await asyncio.to_thread(
-            client.messages.create,
-            model=model,
-            max_tokens=4096,
-            system=EVALUATION_PROMPT,
-            messages=messages,
-            tools=tools,
-        )
+        response = await _create_message(client, model, messages, tools)
         messages.append({"role": "assistant", "content": response.content})
 
     response_text = next(
@@ -166,12 +174,10 @@ async def evaluate_single_task(
     qa_pair: dict[str, Any],
     tools: list[dict[str, Any]],
     connection: Any,
-    task_index: int,
 ) -> dict[str, Any]:
     """Evaluate a single QA pair with the given tools."""
     start_time = time.time()
 
-    print(f"Task {task_index + 1}: Running task with question: {qa_pair['question']}")
     response, tool_metrics = await agent_loop(client, model, qa_pair["question"], tools, connection)
 
     response_value = extract_xml_content(response, "response")
@@ -226,28 +232,8 @@ TASK_TEMPLATE = """
 """
 
 
-async def run_evaluation(
-    eval_path: Path,
-    connection: Any,
-    model: str = "claude-sonnet-5",
-) -> str:
-    """Run evaluation with MCP server tools."""
-    print("🚀 Starting Evaluation")
-
-    client = Anthropic()
-
-    tools = await connection.list_tools()
-    print(f"📋 Loaded {len(tools)} tools from MCP server")
-
-    qa_pairs = parse_evaluation_file(eval_path)
-    print(f"📋 Loaded {len(qa_pairs)} evaluation tasks")
-
-    results = []
-    for i, qa_pair in enumerate(qa_pairs):
-        print(f"Processing task {i + 1}/{len(qa_pairs)}")
-        result = await evaluate_single_task(client, model, qa_pair, tools, connection, i)
-        results.append(result)
-
+def _build_report(qa_pairs: list[dict[str, Any]], results: list[dict[str, Any]]) -> str:
+    """Format the summary header and one section per task as Markdown."""
     correct = sum(r["score"] for r in results)
     accuracy = (correct / len(results)) * 100 if results else 0
     average_duration_s = sum(r["total_duration"] for r in results) / len(results) if results else 0
@@ -279,13 +265,38 @@ async def run_evaluation(
             for i, (qa_pair, result) in enumerate(zip(qa_pairs, results))
         ]
     )
-
     return report
+
+
+async def run_evaluation(
+    eval_path: Path,
+    connection: Any,
+    model: str = "claude-sonnet-5",
+) -> str:
+    """Run evaluation with MCP server tools."""
+    print("🚀 Starting Evaluation")
+
+    client = Anthropic()
+
+    tools = await connection.list_tools()
+    print(f"📋 Loaded {len(tools)} tools from MCP server")
+
+    qa_pairs = parse_evaluation_file(eval_path)
+    print(f"📋 Loaded {len(qa_pairs)} evaluation tasks")
+
+    results = []
+    for i, qa_pair in enumerate(qa_pairs):
+        print(f"Processing task {i + 1}/{len(qa_pairs)}")
+        print(f"Task {i + 1}: Running task with question: {qa_pair['question']}")
+        result = await evaluate_single_task(client, model, qa_pair, tools, connection)
+        results.append(result)
+
+    return _build_report(qa_pairs, results)
 
 
 def parse_headers(header_list: list[str]) -> dict[str, str]:
     """Parse header strings in format 'Key: Value' into a dictionary."""
-    headers = {}
+    headers: dict[str, str] = {}
     if not header_list:
         return headers
 
@@ -300,7 +311,7 @@ def parse_headers(header_list: list[str]) -> dict[str, str]:
 
 def parse_env_vars(env_list: list[str]) -> dict[str, str]:
     """Parse environment variable strings in format 'KEY=VALUE' into a dictionary."""
-    env = {}
+    env: dict[str, str] = {}
     if not env_list:
         return env
 
@@ -314,6 +325,7 @@ def parse_env_vars(env_list: list[str]) -> dict[str, str]:
 
 
 async def main():
+    """Parse the command line, connect to the MCP server and run the evaluation."""
     parser = argparse.ArgumentParser(
         description="Evaluate MCP servers using test questions",
         formatter_class=argparse.RawDescriptionHelpFormatter,

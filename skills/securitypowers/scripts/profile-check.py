@@ -24,7 +24,7 @@ FRONT_MATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
 
 
 class Stale(Exception):
-    pass
+    """The security profile is present but out of date or unreadable."""
 
 
 def _front_matter(profile: Path) -> dict:
@@ -69,6 +69,7 @@ def _reviewed(value: object) -> date:
 
 
 def check(project: Path, today: date, max_age: int) -> str:
+    """Return `ok` or `missing`; raise `Stale` when the profile is out of date."""
     profile = project / ".agents/security-profile.md"
     if not profile.is_file():
         return "missing"
@@ -85,6 +86,7 @@ def check(project: Path, today: date, max_age: int) -> str:
 
 
 def main(argv: list[str]) -> int:
+    """Run the freshness check (or print the sources hash) and return the exit code."""
     args = argv[1:]
     hash_only = bool(args) and args[0] == "--hash"
     if hash_only:

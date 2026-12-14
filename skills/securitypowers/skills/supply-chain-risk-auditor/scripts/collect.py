@@ -116,8 +116,10 @@ def _npm_all_locked(
                 [],
                 [],
                 None,
-                f"{lockname} predates npm 7's flat package table, so the transitive tree "
-                f"was not read from it.",
+                (
+                    f"{lockname} predates npm 7's flat package table, so the transitive tree "
+                    f"was not read from it."
+                ),
             )
         out: list[LockedPackage] = []
         unverifiable: list[Unverifiable] = []
@@ -616,8 +618,10 @@ def _go_indirect(
             [],
             [],
             None,
-            "go.mod declares a go directive older than 1.17 (or none), so its indirect "
-            "module list is incomplete and the transitive tree was not read from it.",
+            (
+                "go.mod declares a go directive older than 1.17 (or none), so its indirect "
+                "module list is incomplete and the transitive tree was not read from it."
+            ),
         )
     out: list[LockedPackage] = []
     block: str | None = None
@@ -781,7 +785,7 @@ def _staleness_signal(pushed: str | None) -> Signal:
     if not pushed:
         return Signal.unassessable("repository reports no last-push date")
     try:
-        when = datetime.fromisoformat(pushed.replace("Z", "+00:00"))
+        when = datetime.fromisoformat(pushed)
     except ValueError:
         return Signal.unassessable(f"could not read the last-push date ({pushed!r})")
     if when.tzinfo is None:
@@ -1305,8 +1309,10 @@ def _tooling_notes(deps: list[Dependency], found: dict[str, list[str]]) -> list[
     present = sorted(name for name, ok in tools.items() if ok)
     absent = sorted(name for name, ok in tools.items() if not ok)
     notes = [
-        f"Optional tooling detected: {', '.join(present) or 'none'}. "
-        f"Not installed, so not used: {', '.join(absent) or 'none'}."
+        (
+            f"Optional tooling detected: {', '.join(present) or 'none'}. "
+            f"Not installed, so not used: {', '.join(absent) or 'none'}."
+        )
     ]
     if tools.get("pip-audit"):
         cross = _cross_check_pip_audit(deps, found)
@@ -1413,19 +1419,25 @@ def _version_notes(deps: list[Dependency]) -> list[str]:
     for source, wording in (
         (
             "latest-release",
-            "are specified as a version range with no lockfile, so their advisories were "
-            "matched against the current latest release rather than against what this "
-            "project installs — commit a lockfile for an exact answer",
+            (
+                "are specified as a version range with no lockfile, so their advisories were "
+                "matched against the current latest release rather than against what this "
+                "project installs — commit a lockfile for an exact answer"
+            ),
         ),
         (
             "unresolved",
-            "had no resolvable version, so their advisory results are historical for the "
-            "package rather than version-matched",
+            (
+                "had no resolvable version, so their advisory results are historical for the "
+                "package rather than version-matched"
+            ),
         ),
         (
             "go-mod-minimum",
-            "come from go.mod, which records a minimum version; module-version selection "
-            "may build something higher",
+            (
+                "come from go.mod, which records a minimum version; module-version selection "
+                "may build something higher"
+            ),
         ),
     ):
         named = sorted(d.name for d in deps if d.version_source == source)

@@ -1,30 +1,29 @@
 #!/usr/bin/env python3
+"""Merge the per-check JSON files of a server audit into one sorted report."""
+
 import json
 import sys
 from pathlib import Path
 
 SEV_ORDER = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+SEV_NAMES = ["critical", "high", "medium", "low", "info"]
 
 
 def norm_sev(value: str) -> str:
+    """Return the lower-case severity, or `info` when it is missing or unknown."""
     value = (value or "info").lower()
     return value if value in SEV_ORDER else "info"
 
 
-def main() -> int:
-    if len(sys.argv) != 3:
-        print("usage: aggregate.py <checks_dir> <report_path>", file=sys.stderr)
-        return 2
-
-    checks_dir = Path(sys.argv[1])
-    report_path = Path(sys.argv[2])
+def _load_checks(checks_dir: Path) -> list[dict]:
+    """Read every `*.json` check file; an unreadable file becomes a high-severity error check."""
     checks = []
     for p in sorted(checks_dir.glob("*.json")):
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
             data["severity"] = norm_sev(data.get("severity"))
             checks.append(data)
-        except Exception as exc:
+        except (OSError, ValueError, AttributeError) as exc:
             checks.append(
                 {
                     "check": p.stem,
@@ -36,13 +35,11 @@ def main() -> int:
                     "meta": {},
                 }
             )
+    return checks
 
-    checks.sort(key=lambda c: SEV_ORDER[norm_sev(c.get("severity"))], reverse=True)
 
-    severity_counts = {k: 0 for k in ["critical", "high", "medium", "low", "info"]}
-    for c in checks:
-        severity_counts[norm_sev(c.get("severity"))] += 1
-
+def _collect(checks: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Return the flat list of issues and the de-duplicated fixes, worst severity first."""
     issues = []
     fixes = []
     for c in checks:
@@ -60,6 +57,40 @@ def main() -> int:
         if key not in seen:
             seen.add(key)
             unique_fixes.append(f)
+    return issues, unique_fixes
+
+
+def _print_summary(severity_counts: dict[str, int], issues: list[dict], fixes: list[dict]) -> None:
+    """Print the severity line, the ten worst issues and the ten first fixes."""
+    print("Infrastructure audit summary")
+    print("Severity: " + " ".join(f"{k.upper()}={severity_counts[k]}" for k in SEV_NAMES))
+    rank = 1
+    for item in issues[:10]:
+        print(f"{rank}. [{item['severity'].upper()}] {item['check']}: {item['message']}")
+        rank += 1
+    if not issues:
+        print("1. [INFO] No issues detected.")
+    print("Suggested fixes:")
+    for fix in fixes[:10]:
+        print(f"- [{fix['severity'].upper()}] {fix['check']}: {fix['fix']}")
+
+
+def main() -> int:
+    """Aggregate the checks in argv[1] into the JSON report at argv[2] and print a summary."""
+    if len(sys.argv) != 3:
+        print("usage: aggregate.py <checks_dir> <report_path>", file=sys.stderr)
+        return 2
+
+    checks_dir = Path(sys.argv[1])
+    report_path = Path(sys.argv[2])
+    checks = _load_checks(checks_dir)
+    checks.sort(key=lambda c: SEV_ORDER[norm_sev(c.get("severity"))], reverse=True)
+
+    severity_counts = dict.fromkeys(SEV_NAMES, 0)
+    for c in checks:
+        severity_counts[norm_sev(c.get("severity"))] += 1
+
+    issues, unique_fixes = _collect(checks)
 
     report = {
         "summary": {
@@ -74,23 +105,7 @@ def main() -> int:
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-    print("Infrastructure audit summary")
-    print(
-        "Severity: "
-        + " ".join(
-            f"{k.upper()}={severity_counts[k]}"
-            for k in ["critical", "high", "medium", "low", "info"]
-        )
-    )
-    rank = 1
-    for item in issues[:10]:
-        print(f"{rank}. [{item['severity'].upper()}] {item['check']}: {item['message']}")
-        rank += 1
-    if not issues:
-        print("1. [INFO] No issues detected.")
-    print("Suggested fixes:")
-    for fix in unique_fixes[:10]:
-        print(f"- [{fix['severity'].upper()}] {fix['check']}: {fix['fix']}")
+    _print_summary(severity_counts, issues, unique_fixes)
     return 0
 
 

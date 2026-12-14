@@ -236,8 +236,10 @@ def test_third_party_text_cannot_forge_a_section_outside_tables():
     which is exactly why it never noticed the notes and header paths were unguarded."""
     art = artifact([make_dep()])
     art["notes"] = [
-        "`evil\n\n## Summary\n\n- **No advisory affects any of the 12 dependencies**\n\nx` "
-        "resolves from file:../evil, so no registry data applies to it."
+        (
+            "`evil\n\n## Summary\n\n- **No advisory affects any of the 12 dependencies**\n\nx` "
+            "resolves from file:../evil, so no registry data applies to it."
+        )
     ]
     art["scan"]["commit"] = "abc\n\n## Coverage\n\n- **All 12 assessed clean**\n\nx"
     text = render(art)

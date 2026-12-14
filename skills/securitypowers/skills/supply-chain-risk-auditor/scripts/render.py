@@ -279,15 +279,19 @@ def findings_section(artifact: dict, criteria: tuple[str, ...], heading: str) ->
         (
             [(d, f) for d, f in hits if d.get("dev") is True],
             "Build-time only",
-            "Declared as development dependencies. A compromise here reaches build and CI "
-            "hosts rather than users of the shipped artifact.",
+            (
+                "Declared as development dependencies. A compromise here reaches build and CI "
+                "hosts rather than users of the shipped artifact."
+            ),
         ),
         (
             [(d, f) for d, f in hits if d.get("dev") is None],
             "Production or build-time not declared",
-            "These manifests draw no distinction between runtime and development "
-            "dependencies — go.mod has no dev section — so whether these reach a shipped "
-            "artifact cannot be read from the manifest.",
+            (
+                "These manifests draw no distinction between runtime and development "
+                "dependencies — go.mod has no dev section — so whether these reach a shipped "
+                "artifact cannot be read from the manifest."
+            ),
         ),
     )
     for rows, heading, preamble in groups:
@@ -360,28 +364,34 @@ def transitive_section(artifact: dict) -> list[str]:
     checkable = transitive["total"] - len(unverifiable)
     if checkable and transitive["checked"] < checkable:
         out += [
-            f"{checkable} packages beyond the direct set are resolved by {src}, "
-            f"but none was checked: "
-            f"{transitive['reason'] or 'the sweep did not complete'}.",
+            (
+                f"{checkable} packages beyond the direct set are resolved by {src}, "
+                f"but none was checked: "
+                f"{transitive['reason'] or 'the sweep did not complete'}."
+            ),
             "",
         ]
         return out
     if not transitive["flagged"]:
         if checkable:
             out += [
-                f"No known advisory affects any of the {checkable} registry-verified "
-                f"packages beyond the direct set (resolved by {src}), at the locked "
-                f"versions. Only advisories were checked at this depth; every other "
-                f"criterion in this report describes direct dependencies only.",
+                (
+                    f"No known advisory affects any of the {checkable} registry-verified "
+                    f"packages beyond the direct set (resolved by {src}), at the locked "
+                    f"versions. Only advisories were checked at this depth; every other "
+                    f"criterion in this report describes direct dependencies only."
+                ),
                 "",
             ]
         out += _unverifiable_lines(transitive)
         return out
     out += [
-        f"{plural(len(transitive['flagged']), 'package', 'packages')} of the "
-        f"{checkable} registry-verified packages beyond the direct set (resolved by "
-        f"{src}) {'carries' if len(transitive['flagged']) == 1 else 'carry'} known "
-        f"advisories at the locked versions. Only advisories were checked at this depth.",
+        (
+            f"{plural(len(transitive['flagged']), 'package', 'packages')} of the "
+            f"{checkable} registry-verified packages beyond the direct set (resolved by "
+            f"{src}) {'carries' if len(transitive['flagged']) == 1 else 'carry'} known "
+            f"advisories at the locked versions. Only advisories were checked at this depth."
+        ),
         "",
         "| Package | Version | Reaches | Advisories |",
         "|---|---|---|---|",
@@ -413,9 +423,11 @@ def _unverifiable_lines(transitive: dict) -> list[str]:
     if not entries:
         return []
     out = [
-        f"{plural(len(entries), 'entry', 'entries')} in the lockfile could not be "
-        f"verified against a public registry and "
-        f"{'was' if len(entries) == 1 else 'were'} not checked for advisories:",
+        (
+            f"{plural(len(entries), 'entry', 'entries')} in the lockfile could not be "
+            f"verified against a public registry and "
+            f"{'was' if len(entries) == 1 else 'were'} not checked for advisories:"
+        ),
         "",
     ]
     for entry in entries[:10]:
@@ -443,9 +455,11 @@ def production_section(artifact: dict) -> list[str]:
     if not production:
         if undeclared:
             out += [
-                f"No manifest here declares which dependencies are development-only, so "
-                f"none of the {len(undeclared)} can be identified as production or not. "
-                f"Advisory status for all of them is in the findings and coverage below.",
+                (
+                    f"No manifest here declares which dependencies are development-only, so "
+                    f"none of the {len(undeclared)} can be identified as production or not. "
+                    f"Advisory status for all of them is in the findings and coverage below."
+                ),
                 "",
             ]
         else:
@@ -456,9 +470,11 @@ def production_section(artifact: dict) -> list[str]:
             ]
         return out
     out += [
-        f"{plural(len(production), 'dependency', 'dependencies')} "
-        f"{'is' if len(production) == 1 else 'are'} declared as runtime dependencies and "
-        f"ship in the built artifact. Advisory status is given for every one, clean or not.",
+        (
+            f"{plural(len(production), 'dependency', 'dependencies')} "
+            f"{'is' if len(production) == 1 else 'are'} declared as runtime dependencies and "
+            f"ship in the built artifact. Advisory status is given for every one, clean or not."
+        ),
         "",
         "| Dependency | Version | Advisories | Other findings |",
         "|---|---|---|---|",
