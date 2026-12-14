@@ -1,4 +1,7 @@
-"""ontologie.py: project activity of each element and consistency of the links (spec 2026-11-20-ontologie-design)."""
+"""ontologie.py: project activity of each element and consistency of the links.
+
+Spec: 2026-11-20-ontologie-design.
+"""
 
 import importlib.util
 from pathlib import Path
@@ -37,7 +40,10 @@ def write(vault: Path, rel: str, text: str) -> Path:
 
 def element(level: str, title: str, extra: str = "") -> str:
     """Text of an ontology note of a given level and title."""
-    return f'---\ntitle: "{title}"\ncreated: 2026-11-20\ntags: [ontologie, {level}]\nstatus: active\n{extra}---\n\n# {title}\n'
+    return (
+        f'---\ntitle: "{title}"\ncreated: 2026-11-20\ntags: [ontologie, {level}]\n'
+        f"status: active\n{extra}---\n\n# {title}\n"
+    )
 
 
 def project(vault: Path, slug: str, links: str, logs: tuple[str, ...] = ()) -> Path:
@@ -47,7 +53,10 @@ def project(vault: Path, slug: str, links: str, logs: tuple[str, ...] = ()) -> P
     return write(
         vault,
         f"projects/{slug}.md",
-        f'---\ntitle: {slug}\ncaps: "[[Artelys]]"\n---\n\n# {slug}\n\n## Links\n- none\n\n## Ontologie\n{links}\n',
+        (
+            f'---\ntitle: {slug}\ncaps: "[[Artelys]]"\n---\n\n# {slug}\n\n## Links\n- none\n\n## '
+            f"Ontologie\n{links}\n"
+        ),
     )
 
 
@@ -212,7 +221,10 @@ def test_check_project_section_link_to_a_note_outside_ontologie(tmp_path, capsys
     code, out = run(capsys, "check", str(v))
     assert (
         code == 1
-        and "FAIL projects/hpc.md: link [[docker-patterns]] in ## Ontologie has no note in ontologie/"
+        and (
+            "FAIL projects/hpc.md: link [[docker-patterns]] in ## Ontologie"
+            " has no note in ontologie/"
+        )
         in out
     )
 
@@ -233,13 +245,13 @@ def test_check_property_link_to_the_wrong_level(tmp_path, capsys):
     code, out = run(capsys, "check", str(v))
     assert code == 1
     assert (
-        "FAIL ontologie/technologies/dagster.md: concepts link [[monte-carlo]] is not a note in ontologie/concepts/"
-        in out
-    )
+        "FAIL ontologie/technologies/dagster.md: concepts link [[monte-carlo]] is not a note "
+        "in ontologie/concepts/"
+    ) in out
     assert (
-        "FAIL ontologie/technologies/dagster.md: concepts link [[nowhere]] is not a note in ontologie/concepts/"
-        in out
-    )
+        "FAIL ontologie/technologies/dagster.md: concepts link [[nowhere]] is not a note in "
+        "ontologie/concepts/"
+    ) in out
 
 
 def test_check_duplicate_file_name_in_the_vault(tmp_path, capsys):
@@ -290,13 +302,13 @@ def test_check_values_outside_the_allowed_lists(tmp_path, capsys):
     code, out = run(capsys, "check", str(v))
     assert code == 1
     assert (
-        "FAIL ontologie/sujets/monte-carlo.md: asked_by value 'client' is not one of moi, clients, prospects"
-        in out
-    )
+        "FAIL ontologie/sujets/monte-carlo.md: asked_by value 'client' is not one of moi, "
+        "clients, prospects"
+    ) in out
     assert (
-        "FAIL ontologie/technologies/python.md: level value 'expert' is not one of maîtrise, pratique, notion"
-        in out
-    )
+        "FAIL ontologie/technologies/python.md: level value 'expert' is not one of maîtrise, "
+        "pratique, notion"
+    ) in out
 
 
 def test_check_sujet_without_asked_by(tmp_path, capsys):
@@ -384,7 +396,10 @@ def test_links_with_alias_or_heading_and_a_section_that_is_not_last(tmp_path, ca
     write(
         v,
         "projects/hpc.md",
-        "---\ntitle: hpc\n---\n\n## Ontologie\n[[slurm|Slurm 25]] [[python#usage]] [[monte-carlo]]\n\n## Links\n- [[gone]]\n",
+        (
+            "---\ntitle: hpc\n---\n\n## Ontologie\n[[slurm|Slurm 25]] [[python#usage]] "
+            "[[monte-carlo]]\n\n## Links\n- [[gone]]\n"
+        ),
     )
     code, out = run(capsys, "check", str(v))
     assert (code, out.strip()) == (0, "OK 4 elements")  # [[gone]] is outside the section
@@ -569,9 +584,8 @@ def test_mentions_shows_as_many_notes_as_the_setting_says(tmp_path, capsys, monk
         for l in vault_section(v / "ontologie/technologies/slurm.md").splitlines()
         if l.startswith("- Notes")
     )
-    assert (
-        line
-        == "- Notes d'implémentation (5) : [[2026-01-05-n]] · [[2026-01-04-n]] · [[2026-01-03-n]] · …"
+    assert line == (
+        "- Notes d'implémentation (5) : [[2026-01-05-n]] · [[2026-01-04-n]] · [[2026-01-03-n]] · …"
     )
 
 
@@ -593,7 +607,10 @@ def test_check_fails_on_a_match_value_that_is_not_a_regular_expression(tmp_path,
     code, out = run(capsys, "check", str(v))
     assert (
         code == 1
-        and "FAIL ontologie/technologies/python.md: match value 'py(thon' is not a regular expression"
+        and (
+            "FAIL ontologie/technologies/python.md:"
+            " match value 'py(thon' is not a regular expression"
+        )
         in out
     )
 

@@ -1,4 +1,4 @@
-"""securitypowers plugin: profile freshness check, ASVS generator, router and sub-skill contracts."""
+"""securitypowers plugin: profile check, ASVS generator, router and sub-skill contracts."""
 
 import hashlib
 import json
@@ -149,7 +149,7 @@ def _write_raw(project: Path, front: str) -> None:
 
 
 def test_profile_yaml_variants_are_ok(tmp_path):
-    """Blank line and comment inside the list, quoted date, trailing comment, CRLF: all valid YAML."""
+    """Blank line and comment in the list, quoted date, trailing comment, CRLF: all valid YAML."""
     p = _project(tmp_path)
     digest = hashlib.sha256(
         (p / "inventory.yml").read_bytes() + (p / "firewall.yml").read_bytes()

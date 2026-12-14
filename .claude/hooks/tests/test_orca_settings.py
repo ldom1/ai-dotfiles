@@ -43,7 +43,8 @@ def make_db(path: Path, payload: dict, revision: int = 4, meta_revision: int = 8
         "CREATE TABLE profile_state_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)"
     )
     c.execute(
-        "CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL,"
+        "CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY NOT NULL, payload TEXT"
+        " NOT NULL,"
         " domain_version INTEGER NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,"
         " content_hash TEXT NOT NULL)"
     )
@@ -84,8 +85,11 @@ def fixture_orca(tmp_path):
 
 
 def run(cmd: str, home: Path, cfg: Path, proc_dir: Path | None = None, real_proc: bool = False):
-    """ORCA_PROC_DIR for the script: an empty dir by default, so a real Orca on the test machine
-    (always running on the target Ubuntu) never turns apply into exit 3; real_proc=True keeps /proc."""
+    """ORCA_PROC_DIR for the script: an empty dir by default.
+
+    A real Orca on the test machine (always running on the target Ubuntu) never turns apply
+    into exit 3. `real_proc=True` keeps /proc.
+    """
     env = dict(os.environ)
     env.pop("ORCA_PROC_DIR", None)
     if not real_proc:
@@ -244,7 +248,7 @@ def test_apply_ignores_other_programs_named_like_orca(orca, tmp_path):
 
 
 def test_apply_reads_processes_from_orca_proc_dir(orca, tmp_path):
-    """ORCA_PROC_DIR isolates the other tests from a real Orca (the target machine always runs one)."""
+    """ORCA_PROC_DIR isolates the other tests from a real Orca (the target always runs one)."""
     home, db, cfg = orca
     make_db(db, LIVE)
     proc = fake_process(tmp_path, "--no-sandbox")

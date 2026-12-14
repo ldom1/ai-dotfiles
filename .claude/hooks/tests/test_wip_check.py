@@ -1,7 +1,10 @@
-"""scripts/wip-check.py (SessionStart hook body): JSON with a [wip] systemMessage and additionalContext.
+"""scripts/wip-check.py (SessionStart hook body).
 
-Sessions: real `sleep` processes. Work streams: real git repos. PR/MR: `gh` and `glab` stubs on PATH that print
-fixtures shaped like their real output (`gh search prs --json`, GitLab `merge_requests` API).
+It prints JSON with a [wip] systemMessage and additionalContext.
+
+Sessions: real `sleep` processes. Work streams: real git repos. PR/MR: `gh` and `glab` stubs on
+PATH that print fixtures shaped like their real output (`gh search prs --json`, GitLab
+`merge_requests` API).
 """
 
 import json
@@ -232,10 +235,14 @@ def test_old_requests_from_github_and_each_gitlab_host_are_listed_oldest_first(t
     stub(
         tmp_path / "bin",
         "glab",
-        f'[ "$3" = git.one ] && {{ echo \'{json.dumps([mr])}\'; echo "trailing"; exit 0; }}; exit 1',
+        (
+            f'[ "$3" = git.one ] && {{ echo \'{json.dumps([mr])}\'; echo "trailing"; exit 0; }}; '
+            f"exit 1"
+        ),
     )
     assert message(run(tmp_path, WIP_GITLAB_HOSTS="git.one git.two")) == (
-        "[wip] 2 open PR/MR older than 7 days, oldest first: team/app!7 (2025-03-01), me/tool#18 (2026-01-05). "
+        "[wip] 2 open PR/MR older than 7 days, oldest first:"
+        " team/app!7 (2025-03-01), me/tool#18 (2026-01-05). "
         "Close or finish them."
     )
 

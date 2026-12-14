@@ -63,7 +63,8 @@ def test_missing_notes_warning_is_kept(tmp_path):
     """Missing notes warning is kept."""
     log = (
         LOG
-        + "\n⚠️  [brain-session-end] No implementation notes found for 2026-10-06\n    Next session: run /capture\n"
+        + "\n⚠️  [brain-session-end] No implementation notes found for 2026-10-06\n"
+        + "    Next session: run /capture\n"
     )
     assert run(tmp_path, log)[1:] == [
         "⚠️  [brain-session-end] No implementation notes found for 2026-10-06"

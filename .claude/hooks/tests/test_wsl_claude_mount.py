@@ -1,7 +1,10 @@
-"""~/.claude as a bind mount (WSL): wsl-claude-mount.sh switches the symlink, install.sh keeps the mount.
+"""~/.claude as a bind mount (WSL).
+
+wsl-claude-mount.sh switches the symlink. install.sh keeps the mount.
 
 Windows cannot follow a WSL symlink over \\\\wsl.localhost, so Orca's agent session history saw no
-Claude session. Each test runs in a private mount namespace (`unshare -rm`): no sudo, no host change.
+Claude session. Each test runs in a private mount namespace (`unshare -rm`): no sudo, no host
+change.
 """
 
 import shutil

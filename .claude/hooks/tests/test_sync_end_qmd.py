@@ -1,4 +1,7 @@
-"""sync.sh end returns before qmd finishes: Claude Code cancels the SessionEnd hook ~20 s after exit."""
+"""sync.sh end returns before qmd finishes.
+
+Claude Code cancels the SessionEnd hook about 20 s after exit.
+"""
 
 import os
 import shutil
@@ -205,7 +208,8 @@ def test_qmd_sync_skill_embed_uses_the_sync_lock():
     """Qmd sync skill embed uses the sync lock."""
     text = (SYNC.parents[3] / "skills/brain-audit/skills/qmd-sync/SKILL.md").read_text()
     assert (
-        'flock -n "${XDG_CACHE_HOME:-$HOME/.cache}/qmd-brain.lock" env INDEX_PATH="$QMD_INDEX_PATH" '
+        'flock -n "${XDG_CACHE_HOME:-$HOME/.cache}/qmd-brain.lock" env '
+        'INDEX_PATH="$QMD_INDEX_PATH" '
         'qmd embed --collection brain || echo "embed already running"'
     ) in text
     assert "pgrep -af '[q]md.*embed' &&" not in text

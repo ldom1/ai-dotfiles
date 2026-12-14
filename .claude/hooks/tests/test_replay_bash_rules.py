@@ -1,4 +1,7 @@
-"""replay-bash-rules.py replays past Bash calls through hardline-check's classify() and the template ask list."""
+"""replay-bash-rules.py replays past Bash calls through classify() and the template ask list.
+
+classify() is the one of hardline-check.
+"""
 
 import json
 import subprocess

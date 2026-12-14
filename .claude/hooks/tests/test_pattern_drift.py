@@ -141,7 +141,10 @@ def test_supersede_target_must_be_active(tmp_path):
         },
     )
     assert replaced == [
-        "FAIL python-patterns-superseded.md: ^p1 supersede target ^p3 is not an active rule at line 8"
+        (
+            "FAIL python-patterns-superseded.md: ^p1 supersede target ^p3 is not an active rule at "
+            "line 8"
+        )
     ]
 
 
@@ -239,8 +242,14 @@ def test_basesettings_config_absent(tmp_path):
 @needs_ast_grep
 def test_migrated_config_with_logger_absent(tmp_path):
     """Migrated config with logger absent."""
-    config = 'import logging\nfrom typing import TypeVar\n\nLOGGER = logging.getLogger(__name__)\nT = TypeVar("T")\n'
-    settings = "from pydantic_settings import BaseSettings\n\n\nclass Settings(BaseSettings):\n    x: int = 1\n"
+    config = (
+        "import logging\nfrom typing import TypeVar\n\n"
+        'LOGGER = logging.getLogger(__name__)\nT = TypeVar("T")\n'
+    )
+    settings = (
+        "from pydantic_settings import BaseSettings\n\n\nclass Settings(BaseSettings):\n    x: int "
+        "= 1\n"
+    )
     detect = fixture_detect()
     assert (
         pd.evaluate(
@@ -337,7 +346,8 @@ def test_ast_grep_missing_is_incomplete(tmp_path, monkeypatch):
 def test_invalid_detect_is_incomplete(tmp_path):
     """Invalid detect is incomplete."""
     bad = (
-        "# T\n\n## Superseded\n- ~~a~~ → ^p2 (2026-11-25, why) ^p1\n  detect:\n    lang: ruby\n    files: [x]\n"
+        "# T\n\n## Superseded\n- ~~a~~ → ^p2 (2026-11-25, why) ^p1\n"
+        "  detect:\n    lang: ruby\n    files: [x]\n"
         "- ~~b~~ → ^p2 (2026-11-25, why) ^p3\n  detect:\n    lang: [unclosed\n"
     )
     vault, rules = setup(
@@ -395,7 +405,8 @@ def test_toml_without_conditions_is_incomplete(tmp_path):
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads anything")
 def test_unreadable_directory_is_incomplete(tmp_path):
-    # tracked file in a directory that becomes unreadable: a candidate that matches the glob cannot be read
+    # tracked file in a directory that becomes unreadable:
+    # a candidate that matches the glob cannot be read
     """Unreadable directory is incomplete."""
     repo = repo_of(tmp_path, {"locked/config.py": OLD})
     subprocess.run(["git", "add", "locked/config.py"], cwd=repo, check=True)
@@ -474,8 +485,10 @@ import re
 from datetime import date, timedelta
 
 SUMMARY = re.compile(
-    r"^scanned \d+ repos · skipped \d+( \((dormant|no-path|not-cloned|git-error|unreadable|unwritable): \d+"
-    r"(, (dormant|no-path|not-cloned|git-error|unreadable|unwritable): \d+)*\))? · matches \d+ · opened \d+"
+    r"^scanned \d+ repos · skipped \d+"
+    r"( \((dormant|no-path|not-cloned|git-error|unreadable|unwritable): \d+"
+    r"(, (dormant|no-path|not-cloned|git-error|unreadable|unwritable): \d+)*\))?"
+    r" · matches \d+ · opened \d+"
     r" · closed \d+ · incomplete \d+$"
 )
 SUP = (
@@ -812,7 +825,9 @@ def test_pitfalls_letter_allowed_in_pattern_note(tmp_path):
         tmp_path,
         {
             "git-patterns.md": note("- a ^g1\n- moved from pitfalls ^v12\n"),
-            "python-patterns-superseded.md": "# T\n\n## Superseded\n- ~~a~~ → ^g1 (2026-11-25, w) ^p1\n",
+            "python-patterns-superseded.md": (
+                "# T\n\n## Superseded\n- ~~a~~ → ^g1 (2026-11-25, w) ^p1\n"
+            ),
         },
     )
     rules.write_text("Letters in `pitfalls.md`: `v` Verification. " + RULES_DOC, encoding="utf-8")

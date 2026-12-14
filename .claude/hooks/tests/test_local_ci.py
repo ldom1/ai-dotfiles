@@ -1,4 +1,4 @@
-"""bin/local-ci run: clean clone of one commit, push payload, one act call per listed job, fail closed."""
+"""bin/local-ci run: clean clone of one commit, push payload, one act call per job, fail closed."""
 
 import json
 import os
@@ -65,7 +65,9 @@ def fake_act(tmp_path, body='echo "== 3 passed in 0.1s =="'):
     p.write_text(f"""#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "{tmp_path}/act-calls"
 ls -A > "{tmp_path}/act-cwd-$$"
-for ((i=1;i<=$#;i++)); do [[ "${{!i}}" == -e ]] && {{ j=$((i+1)); cp "${{!j}}" "{tmp_path}/payload.json"; }}; done
+for ((i=1;i<=$#;i++)); do
+  [[ "${{!i}}" == -e ]] && {{ j=$((i+1)); cp "${{!j}}" "{tmp_path}/payload.json"; }}
+done
 {body}
 """)
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
@@ -73,7 +75,10 @@ for ((i=1;i<=$#;i++)); do [[ "${{!i}}" == -e ]] && {{ j=$((i+1)); cp "${{!j}}" "
 
 
 def run(tmp_path, repo, sha, *args, act=None, extra_env=None):
-    """A push run gets `--ref refs/heads/main` unless the test passes its own `--ref` (local-ci requires one)."""
+    """A push run gets `--ref refs/heads/main` unless the test passes its own `--ref`.
+
+    local-ci requires a ref.
+    """
     env = {
         **os.environ,
         **GIT_ENV,
@@ -124,7 +129,7 @@ def test_clone_excludes_untracked_and_ignored(tmp_path):
 
 
 def test_clone_is_standalone_inside_the_job(tmp_path):
-    """The job container cannot see the host repo: the clone must not borrow its objects (alternates)."""
+    """The job container cannot see the host repo: the clone must not borrow its objects."""
     repo, sha = make_repo(tmp_path)
     act = fake_act(
         tmp_path,
@@ -173,7 +178,7 @@ def test_push_payload_ref(tmp_path):
 
 
 def test_act_gets_an_empty_github_token(tmp_path):
-    """Without a GITHUB_TOKEN secret act runs `gh auth token` and hands the user's token to the job."""
+    """Without a GITHUB_TOKEN secret act runs `gh auth token` and passes the user's token on."""
     repo, sha = make_repo(tmp_path)
     assert run(tmp_path, repo, sha, "--record-baseline").returncode == 0
     for c in (tmp_path / "act-calls").read_text().splitlines():
@@ -310,7 +315,10 @@ def test_quiet_pytest_summary_with_act_prefix_is_counted(tmp_path):
     repo, sha = make_repo(tmp_path)
     act = fake_act(
         tmp_path,
-        body='printf "[ci/check]   | \\033[32m436 passed\\033[0m, 2 skipped, 1 warning in 7.23s (0:00:07)\\n"',
+        body=(
+            'printf "[ci/check]   | \\033[32m436 passed\\033[0m, 2 skipped, 1 warning'
+            ' in 7.23s (0:00:07)\\n"'
+        ),
     )
     assert run(tmp_path, repo, sha, "--record-baseline", act=act).returncode == 0
     rec = json.loads(
@@ -324,7 +332,10 @@ def test_non_summary_lines_are_not_counted(tmp_path):
     repo, sha = make_repo(tmp_path)
     act = fake_act(
         tmp_path,
-        body='echo "Downloaded 3 packages in 0.5s"; echo "ok 3 passed in review"; echo "see 3 passed in 0.5s"',
+        body=(
+            'echo "Downloaded 3 packages in 0.5s"; echo "ok 3 passed in review";'
+            ' echo "see 3 passed in 0.5s"'
+        ),
     )
     assert run(tmp_path, repo, sha, "--record-baseline", act=act).returncode == 0
     rec = json.loads(
@@ -344,12 +355,19 @@ def test_fast_jobs_matching_no_job_fails(tmp_path):
 
 
 def fake_gh(tmp_path, head, base_sha, base_ref="main", fail_state=None):
-    """A `gh` stub: answers pr view and branch lookups, logs every status POST. `fail_state` makes that POST fail."""
+    """A `gh` stub: answers pr view and branch lookups, logs every status POST.
+
+    `fail_state` makes that POST fail.
+    """
     p = tmp_path / "gh"
+    pr_view = json.dumps(
+        {"number": 7, "headRefOid": head, "headRefName": "feat/x", "baseRefName": base_ref},
+        separators=(",", ":"),
+    )
     p.write_text(f"""#!/usr/bin/env bash
 echo "$*" >> "{tmp_path}/gh-calls"
 case "$*" in
-  "pr view"*) echo '{{"number":7,"headRefOid":"{head}","headRefName":"feat/x","baseRefName":"{base_ref}"}}';;
+  "pr view"*) echo '{pr_view}';;
   *"/branches/{base_ref}"*) echo "{base_sha}";;
   *"/statuses/"*"state={fail_state}"*) echo "HTTP 502 boom" >&2; exit 1;;
   *"/statuses/"*) ;;
@@ -677,7 +695,8 @@ def test_signal_removes_act_containers_and_networks(tmp_path):
 
 
 def test_second_sigint_during_cleanup_still_posts_failure(tmp_path):
-    # `timeout -s INT` or Ctrl-C: uv forwards SIGINT, so Python gets two ~0.2 s apart; the second lands in `finally`.
+    # `timeout -s INT` or Ctrl-C: uv forwards SIGINT, so Python gets two ~0.2 s apart;
+    # the second lands in `finally`.
     """Second sigint during cleanup still posts failure."""
     repo, base, head = pr_repo(tmp_path)
     act = fake_act(tmp_path, body=f'echo $$ > "{tmp_path}/act-pid"; sleep 30')

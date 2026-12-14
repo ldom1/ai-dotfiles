@@ -1,4 +1,7 @@
-"""scripts/vibe-claude-hook.py runs a Claude Code hook as a Vibe hook. Only exact refusal shapes become a deny."""
+"""scripts/vibe-claude-hook.py runs a Claude Code hook as a Vibe hook.
+
+Only exact refusal shapes become a deny.
+"""
 
 import json
 import os
@@ -70,7 +73,7 @@ def make_repo(path: Path, check: str) -> Path:
 
 
 def trust(repo: Path, tmp_path: Path) -> None:
-    """Approve the repo's stop-check in the temp HOME, as the user does with `! stop-check-trust`."""
+    """Approve the stop-check of the repo in the temp HOME, as `! stop-check-trust` does."""
     subprocess.run(
         ["bash", str(REPO / "bin" / "stop-check-trust"), str(repo)],
         check=True,
@@ -156,7 +159,8 @@ def stub(tmp_path: Path, stdout: str = "", rc: int = 0, stderr: str = "") -> Pat
     (tmp_path / "err.txt").write_text(stderr)
     hook = tmp_path / "hook.sh"
     hook.write_text(
-        f"#!/bin/bash\ncat > {tmp_path}/stdin.json\ncat {tmp_path}/out.txt\ncat {tmp_path}/err.txt >&2\nexit {rc}\n"
+        f"#!/bin/bash\ncat > {tmp_path}/stdin.json\ncat {tmp_path}/out.txt\ncat "
+        f"{tmp_path}/err.txt >&2\nexit {rc}\n"
     )
     hook.chmod(0o755)
     return hook

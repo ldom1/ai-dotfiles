@@ -1,4 +1,8 @@
-"""qmd index wiring: brain.env exports INDEX_PATH, lib-mcp defaults to brain.db and drops retired servers, search.sh honours BRAIN_ENV_FILE."""
+"""qmd index wiring.
+
+brain.env exports INDEX_PATH, lib-mcp defaults to brain.db and drops retired servers,
+search.sh honours BRAIN_ENV_FILE.
+"""
 
 import json
 import os

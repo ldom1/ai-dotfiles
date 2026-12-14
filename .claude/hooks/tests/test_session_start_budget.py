@@ -1,4 +1,6 @@
-"""brain-session-start.sh keeps its whole output under the 9,500 B budget and drops no pitfalls rule silently.
+"""brain-session-start.sh keeps its whole output under the 9,500 B budget.
+
+It drops no pitfalls rule silently.
 
 Dependencies of the hook (sync, load, vendored check) are stubs with realistic output sizes
 (measured 2026-10-06: project note 2,099 B, vendored warnings 375 B).
@@ -17,7 +19,10 @@ EXIT_LOG = (
     "\n".join(
         [f"{E}[1m{E}[0;36m━━━ brain-sync · session end · 2026-10-06T14:26:49 ━━━{E}[0m", ""]
         + [
-            f"[sync-project] proj{i}: syncing /home/u/p{i}/.claude/memory ↔ /mnt/c/vault/projects/proj{i}"
+            (
+                f"[sync-project] proj{i}: syncing /home/u/p{i}/.claude/memory ↔ "
+                f"/mnt/c/vault/projects/proj{i}"
+            )
             for i in range(9)
         ]
         + [f"[sync-project] proj{i}: done." for i in range(9)]
@@ -93,7 +98,10 @@ def env_for(
     note = "\n".join(f"note line {i:02d} " + "n" * 56 for i in range(30))
     exe(
         dot / "skills/brain-load/scripts/load.sh",
-        f"[[ \"${{1:-}}\" == --slug-only ]] && {{ echo slug=proj; exit 0; }}\ncat <<'EOF'\n{note}\nEOF",
+        (
+            f"[[ \"${{1:-}}\" == --slug-only ]] && {{ echo slug=proj; exit 0; }}\ncat <<'EOF'\n"
+            f"{note}\nEOF"
+        ),
     )
     exe(dot / "scripts/log-skill-usage.sh", "exit 0")
     exe(dot / "scripts/check-vendored-skill-updates.sh", "printf 'w%.0s' {1..374}; echo")
@@ -140,8 +148,10 @@ def run_real_load(
     exit_log: str | None = None,
     review: str | None = None,
 ) -> str:
-    """Runs the hook with the REAL load.sh on a fixture vault: `projects/proj.md` holds `note` (none: no note file),
-    the cwd is `proj/`."""
+    """Runs the hook with the REAL load.sh on a fixture vault.
+
+    `projects/proj.md` holds `note` (none: no note file). The cwd is `proj/`.
+    """
     env = env_for(tmp_path, pitfalls_text or pitfalls(1000), exit_log, review)
     scripts = Path(env["AI_DOTFILES"]) / "skills/brain-load/scripts"
     (scripts / "load.sh").unlink()
@@ -155,7 +165,7 @@ def run_real_load(
 
 
 def note_text(out: str) -> str:
-    """The injected project note: what sits between the header and the footer, without the truncation marker."""
+    """The injected project note: between the header and the footer, without the cut marker."""
     body = out.split("--- PROJECT NOTE: proj ---\n", 1)[1].split("--- END NOTE ---", 1)[0]
     return "".join(
         line for line in body.splitlines(keepends=True) if "[brain-load] note truncated" not in line
@@ -225,9 +235,9 @@ def test_exit_log_is_one_status_line_and_kept_as_prev(tmp_path):
     env = env_for(tmp_path, pitfalls(1000), EXIT_LOG)
     out = run_hook(env)
     assert (
-        "[last exit] brain: committed · 3 file(s) changed · pushed → main | projects: 9 synced, 7 missing"
-        in out
-    )
+        "[last exit] brain: committed · 3 file(s) changed · pushed → main | projects: 9 "
+        "synced, 7 missing"
+    ) in out
     assert "syncing /home/u/p0" not in out
     logs = Path(env["HOME"]) / ".claude/logs"
     assert not (logs / "brain-sync-end.log").exists()
@@ -371,7 +381,7 @@ def lines_note(size: int) -> str:
 
 
 def with_and_without(tmp_path, size: int) -> tuple[str, str, str]:
-    """Hook output for a note of `size` bytes without, then with, the `## Ontologie` last section."""
+    """Hook output for a note of `size` bytes, without then with a last `## Ontologie` section."""
     note, text = lines_note(size), real_size_pitfalls()
     assert len(note.encode()) == size and 200 <= len(ONTOLOGIE.encode()) <= 300
     (tmp_path / "a").mkdir()
@@ -392,8 +402,11 @@ def test_ontologie_section_on_a_note_over_the_cap_injects_the_same_text(tmp_path
 
 
 def test_ontologie_section_never_pushes_out_a_line_of_the_note(tmp_path):
-    """With real-size pitfalls the note gets less than 3,000 B. Whatever the note size, the lines that were
-    injected without the section are still injected with it, and the cut keeps whole lines."""
+    """With real-size pitfalls the note gets less than 3,000 B.
+
+    Whatever the note size, the lines injected without the section are still injected with it,
+    and the cut keeps whole lines.
+    """
     for size in (2000, 2300, 2500, 2700, 2950, 3050):
         (tmp_path / str(size)).mkdir()
         note, plain, linked = with_and_without(tmp_path / str(size), size)

@@ -1,4 +1,4 @@
-"""local-ci-merge-guard.py: deny `gh pr merge` unless a fresh local-ci/pull_request success is on the PR head."""
+"""local-ci-merge-guard.py: deny `gh pr merge` unless a fresh local-ci success is on the PR head."""
 
 import json
 import os
@@ -27,7 +27,10 @@ def status(
 def fake_gh(
     tmp_path, statuses, total=None, head=H, base_tip=B, sha=None, listed=None, login="ldom1"
 ):
-    """`listed` is the `/statuses` list (the only endpoint with `creator`); default: `statuses` created by `login`."""
+    """`listed` is the `/statuses` list (the only endpoint with `creator`).
+
+    Default: `statuses` created by `login`.
+    """
     p = tmp_path / "gh"
     combined = {
         "sha": sha or head,
@@ -237,7 +240,10 @@ GPM, API = "gh pr merge 7", "repos/o/r/pulls/5/merge"
         f"$SHELL <<'EOF'\n{GPM}\nEOF",
         f"\"b\"ash <<'EOF'\n{GPM}\nEOF",
         f"awk -f /dev/stdin <<'EOF'\nBEGIN{{system(\"{GPM}\")}}\nEOF",
-        "gh api graphql -F query=@- <<'EOF'\nmutation { mergePullRequest(input:{pullRequestId:\"X\"}) { x } }\nEOF",
+        (
+            "gh api graphql -F query=@- <<'EOF'\nmutation { "
+            'mergePullRequest(input:{pullRequestId:"X"}) { x } }\nEOF'
+        ),
         f"curl -K - <<'EOF'\nurl = \"https://api.github.com/{API}\"\nrequest = PUT\nEOF",
         # data sent to an executor, an output process substitution, an assignment prefix
         f"echo '{GPM}' | sh",
@@ -287,11 +293,17 @@ def test_git_output_option_counts_as_a_write(tmp_path):
         "gh pr edit 7 --body 'after review: gh pr merge 7 --squash'",
         "gh pr view 7 --json state --jq '.state' # gh pr merge later",
         "git commit -m 'doc: explain gh pr merge'",
-        "git commit -m \"$(cat <<'EOF'\ndoc: explain the guard\n\ngh pr merge 7 needs local-ci\nEOF\n)\"",
+        (
+            "git commit -m \"$(cat <<'EOF'\ndoc: explain the guard\n\ngh pr merge 7 needs "
+            'local-ci\nEOF\n)"'
+        ),
         "cat > notes.md <<'EOF'\nrun gh pr merge 7 --squash\nEOF",
         "cat <<-'EOF' > n.md\n\tgh pr merge 7\n\tEOF\nwc -l n.md",
         'cat >> $BRAIN_PATH/log.md <<"EOF"\ngh pr merge 7 landed\nEOF',
-        'gh pr create --base develop --title "x" --body "$(cat <<\'EOF\'\nThen gh pr merge 7.\nEOF\n)"',
+        (
+            'gh pr create --base develop --title "x" --body "$(cat <<\'EOF\'\nThen gh pr merge 7.\n'
+            'EOF\n)"'
+        ),
         "grep mergePullRequest notes.md",
         "grep -n 'pulls/5/merge' log.txt",
     ],
@@ -371,7 +383,10 @@ def test_combined_status_for_another_sha_denies(tmp_path):
 
 
 def raw_hook(cwd, stdin, gh="gh"):
-    """Run the hook on raw stdin; return the deny reason or None (allow). The hook must always exit 0."""
+    """Run the hook on raw stdin; return the deny reason or None (allow).
+
+    The hook must always exit 0.
+    """
     r = subprocess.run(
         [str(HOOK)],
         input=stdin,
@@ -534,7 +549,10 @@ API_MERGE = "merge PRs with a plain `gh pr merge <N>` from the repo directory"
     "command",
     [
         "gh api -X PUT repos/ldom1/notion-pilot/pulls/5/merge",
-        "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
+        (
+            'gh api graphql -f query=\'mutation { mergePullRequest(input: {pullRequestId: "x"}) { '
+            "clientMutationId } }'"
+        ),
         "gh api graphql -f query=@q.graphql # MERGEPULLREQUEST",
         "gh api -X PUT repos/o/r/pulls/$N/merge",
         "gh api -X PUT repos/o/r/pulls/${N}/merge",

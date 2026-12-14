@@ -22,9 +22,13 @@ case "$*" in
     echo "${STUB_TOTAL:-82}" ;;
   # Real CLI (1.15.0): `count` only with `counts`, `sources` only with `verbose`.
   "unresolved format=json") jq -c 'map({link})' "$STUB_UNRESOLVED_JSON" ;;
-  "unresolved format=json counts verbose") if [ -n "$STUB_JSON_RAW" ]; then echo "$STUB_JSON_RAW"; else cat "$STUB_UNRESOLVED_JSON"; fi ;;
-  "orphans") printf '%s\\n' inbox/daily/2026-01-01.md projects/x/a.md projects/x.md resources/o.md ;;
-  file\\ path=*) [ -n "$STUB_MODIFIED" ] && printf 'path       %s\\nmodified   %s\\n' "${2#path=}" "$STUB_MODIFIED" || { echo "File not found" >&2; exit 1; } ;;
+  "unresolved format=json counts verbose")
+    if [ -n "$STUB_JSON_RAW" ]; then echo "$STUB_JSON_RAW"; else cat "$STUB_UNRESOLVED_JSON"; fi ;;
+  "orphans")
+    printf '%s\\n' inbox/daily/2026-01-01.md projects/x/a.md projects/x.md resources/o.md ;;
+  file\\ path=*)
+    [ -n "$STUB_MODIFIED" ] || { echo "File not found" >&2; exit 1; }
+    printf 'path       %s\\nmodified   %s\\n' "${2#path=}" "$STUB_MODIFIED" ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
 esac
 }

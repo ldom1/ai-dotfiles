@@ -1,6 +1,7 @@
 """scripts/orca-install.sh: Orca on native Ubuntu (.deb, guarded), settings, CLI and skills checks.
 
-stdout lines are what the human must do (install.sh repeats them as end warnings); logs go to stderr.
+stdout lines are what the human must do (install.sh repeats them as end warnings);
+logs go to stderr.
 `curl`, `dpkg-query` and `orca-ide` are stubs on PATH; the API JSON has the shape of the GitHub
 release API for stablyai/orca v1.4.256 (asset `digest` = "sha256:<hex>").
 """
@@ -26,7 +27,10 @@ out=""; while (( $# )); do [[ $1 == -o ]] && { out=$2; shift; }; shift; done
 if [[ -n $out ]]; then cp "$STUB_DIR/fake.deb" "$out"; else cat "$STUB_DIR/api.json"; fi
 """
 DPKG = """#!/bin/bash
-[[ -n ${DPKG_INSTALLED:-} ]] || { echo "dpkg-query: no packages found matching orca-ide" >&2; exit 1; }
+[[ -n ${DPKG_INSTALLED:-} ]] || {
+  echo "dpkg-query: no packages found matching orca-ide" >&2
+  exit 1
+}
 printf 'install ok installed\\t1.4.256'
 """
 ORCA = """#!/bin/bash
@@ -71,7 +75,9 @@ def fixture_env(tmp_path):
                     {
                         "name": DEB,
                         "digest": f"sha256:{digest}",
-                        "browser_download_url": f"https://github.com/stablyai/orca/releases/download/v1.4.256/{DEB}",
+                        "browser_download_url": (
+                            f"https://github.com/stablyai/orca/releases/download/v1.4.256/{DEB}"
+                        ),
                     },
                 ],
             }
@@ -218,7 +224,8 @@ def test_settings_followup_when_orca_runs(env, tmp_path):
         "CREATE TABLE profile_state_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)"
     )
     c.execute(
-        "CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL,"
+        "CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY NOT NULL,"
+        " payload TEXT NOT NULL,"
         " domain_version INTEGER NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,"
         " content_hash TEXT NOT NULL)"
     )

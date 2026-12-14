@@ -1,5 +1,8 @@
-"""bin/vibe-brain (sync start, context file, vibe, sync end), scripts/brain-context.sh (size budget) and the
-Cursor prewarm that uses it. Stubs stand in for sync.sh, brain-context.sh and vibe; HOME is a tmp dir."""
+"""bin/vibe-brain, scripts/brain-context.sh and the Cursor prewarm that uses it.
+
+bin/vibe-brain runs sync start, the context file, vibe and sync end. brain-context.sh sets the
+size budget. Stubs stand in for sync.sh, brain-context.sh and vibe. HOME is a tmp dir.
+"""
 
 import os
 import signal
@@ -14,7 +17,10 @@ VIBE_BRAIN = REPO / "bin" / "vibe-brain"
 CONTEXT = REPO / "scripts" / "brain-context.sh"
 PREWARM = REPO / "scripts" / "brain-hooks-prewarm.sh"
 BUDGET = 9500
-STUB_CONTEXT = "echo note; echo '--- AI-AGENTS PITFALLS (constraints) ---'; echo rule; echo '--- END PITFALLS ---'"
+STUB_CONTEXT = (
+    "echo note; echo '--- AI-AGENTS PITFALLS (constraints) ---'; echo rule; echo '--- END PITFALLS "
+    "---'"
+)
 
 
 def exe(path: Path, body: str) -> None:
@@ -25,7 +31,10 @@ def exe(path: Path, body: str) -> None:
 
 
 def setup(tmp_path: Path, sync: str = "", context: str = STUB_CONTEXT, vibe: str = "") -> dict:
-    """A fake ai-dotfiles with stub sync.sh and brain-context.sh, a stub `vibe` on PATH. Every call is logged."""
+    """A fake ai-dotfiles with stub sync.sh and brain-context.sh and a stub `vibe` on PATH.
+
+    Every call is logged.
+    """
     dot, home, bin_dir = tmp_path / "dot", tmp_path / "home", tmp_path / "bin"
     home.mkdir()
     log = tmp_path / "log"
@@ -258,8 +267,8 @@ def test_brain_context_names_the_project_memory_and_a_missing_note(tmp_path):
         check=True,
     ).stdout
     assert (
-        "Project memory: read .claude/memory/OBJECTIVES.md and .claude/memory/CONTEXT.md if present."
-        in out
-    )
+        "Project memory: read .claude/memory/OBJECTIVES.md and .claude/memory/CONTEXT.md if "
+        "present."
+    ) in out
     assert any("PROJECT_NOTE_MISSING" in line for line in out.splitlines())
     assert "--- AI-AGENTS PITFALLS" in out and len(out.encode()) <= BUDGET

@@ -115,7 +115,8 @@ def test_pre_push_skips_delete_and_tag(tmp_path):
 
 
 def test_pre_push_blank_line_when_git_rejected_every_ref(tmp_path):
-    # git leaves rejected refs (non-fast-forward) out of stdin; the hook's <<<"$input" then sends one blank line
+    # git leaves rejected refs (non-fast-forward) out of stdin;
+    # the hook's <<<"$input" then sends one blank line
     """Pre push blank line when git rejected every ref."""
     repo, _ = installed(tmp_path)
     r = pre_push(tmp_path, repo, [""])

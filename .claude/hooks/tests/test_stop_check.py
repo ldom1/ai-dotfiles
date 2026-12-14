@@ -1,4 +1,6 @@
-"""stop-check.sh runs the project's .claude/stop-check after a turn and blocks the stop only on failure.
+"""stop-check.sh runs the project's .claude/stop-check after a turn.
+
+It blocks the stop only on failure.
 
 The check runs only when its normalized command is approved in ~/.claude/stop-check-trust."""
 
@@ -40,7 +42,7 @@ def repo_id(repo: Path) -> str:
 
 
 def approve(repo: Path, tmp_path: Path, text: str | None = None) -> None:
-    """Append the trust line for `text` (default: the repo's current check) to the temp HOME's store."""
+    """Append the trust line for `text` (default: the current check of the repo) to the store."""
     text = text if text is not None else (repo / ".claude" / "stop-check").read_text()
     digest = hashlib.sha256(normalize(text).encode()).hexdigest()
     store = tmp_path / ".claude" / "stop-check-trust"
@@ -222,7 +224,9 @@ def test_missing_trust_script_warns_once_per_session_and_never_blocks(tmp_path):
     (tmp_path / "tmp").mkdir(exist_ok=True)
     first = fire_copy("m1")
     assert first == {
-        "systemMessage": "[stop-check] skipped: cannot verify trust (bin/stop-check-trust not found)"
+        "systemMessage": (
+            "[stop-check] skipped: cannot verify trust (bin/stop-check-trust not found)"
+        )
     }
     assert fire_copy("m1") == {}
     assert "systemMessage" in fire_copy("m2")
