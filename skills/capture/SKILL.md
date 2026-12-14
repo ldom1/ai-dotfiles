@@ -1,6 +1,6 @@
 ---
 name: capture
-description: End-of-session workflow — write the session log, refresh the project memory, run the mandatory ontology step, save the session into the harness (`/harness-save` when the workspace has one, else the repo `AGENTS.md`), propose an SOP (`sop-builder`) for a new process, add cross-project pitfalls, sync the brain vault. Invoke when user types /capture or asks to end the session.
+description: End-of-session workflow — write the session log, refresh the project memory, run the mandatory ontology step, save the session into the harness (`/harness-save` when the workspace has one, else the repo `AGENTS.md`), add cross-project pitfalls, sync the brain vault. Invoke when user types /capture or asks to end the session.
 user-invocable: true
 ---
 
@@ -209,17 +209,6 @@ uv run --script ~/ai-dotfiles/scripts/domain.py check <d>
 - The repo index or README that lists them (for example `HOMELAB.md`).
 
 Rewrite in place, keep `AGENTS.md` with its imports under 200 lines (longer files cost context and adherence; move rules that matter for part of the code to path-scoped rules), and add a `CHANGELOG.md` line. If nothing is stale, write nothing.
-
-## 3c. Procedures (SOP)
-
-Run this step when the session set up or changed a process that the owner will do again: a setup, deploy, release, migration, recovery or manual procedure. Skip it for a code change with no procedure and for a lookup session.
-
-1. Search for an SOP that covers the process: `ls "$BRAIN_PATH"/resources/knowledge/sops/`, and `resources/knowledge/<d>/sops/` when the project note has `domain: <d>`.
-2. Ask the owner one question: "Create an SOP for <process>?" or "Update [[<slug>-sop]] with <change>?" The owner can say no.
-3. On yes, invoke `sop-builder` (under Cursor or Vibe, read `~/ai-dotfiles/skills/sop-builder/SKILL.md` and follow it). Give it this session's log as the source. For a domain project, tell it to write to `resources/knowledge/<d>/sops/`; else it writes to `resources/knowledge/sops/`.
-4. Add `**SOP:** [[<slug>-sop]]` to today's session log (step 2).
-
-Never write an SOP without the owner's yes.
 
 ## 4. Pitfalls & lessons (only if cross-project)
 

@@ -6,7 +6,8 @@ description: >-
   resources/operational/ai-agents/pitfalls.md, or to the Rules of a
   resources/knowledge/patterns/*-patterns.md note. Asks inline when an entry is
   ambiguous. Also audits existing rules for project-specific content that
-  leaked in. Use when: "compile notes", "promote pitfalls", "review inbox",
+  leaked in. Proposes an SOP (sop-builder) for a procedure repeated in 2+
+  session logs. Use when: "compile notes", "promote pitfalls", "review inbox",
   or after /capture.
 user-invocable: true
 ---
@@ -41,6 +42,16 @@ For each notable mistake, decision or working approach:
     "<entry, max 2 sentences>"
   → cross-project rule, or <project>-specific (skip)?
   ```
+
+## 2b — Procedures (SOP)
+
+Find the procedures that the owner did again: a setup, deploy, release, migration, recovery or manual procedure that appears in 2 or more session logs of step 1. A code change with no procedure does not count.
+
+1. For each one, search for an SOP that covers it: `ls "$BRAIN_PATH"/resources/knowledge/sops/`, and `resources/knowledge/<d>/sops/` when the project note has `domain: <d>`.
+2. Ask the owner one question per procedure: "Create an SOP for <process> (seen in [[<log-1>]], [[<log-2>]])?" or "Update [[<slug>-sop]] with <change>?" The owner can say no.
+3. On yes, invoke `sop-builder` (under Cursor or Vibe, read `~/ai-dotfiles/skills/sop-builder/SKILL.md` and follow it). Give it the session logs as sources. For a domain project, tell it to write to `resources/knowledge/<d>/sops/`; else it writes to `resources/knowledge/sops/`.
+
+Never write an SOP without the owner's yes.
 
 ## 3 — Write pattern notes
 
@@ -80,4 +91,5 @@ brain-audit:compile complete
   Rules added: N · sharpened: N · pattern notes created / updated: N
   Skipped (project-specific): N · ambiguous resolved: N
   Flagged existing rules: N
+  SOPs proposed / written: N / N
 ```

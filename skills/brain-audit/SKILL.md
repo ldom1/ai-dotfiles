@@ -1,6 +1,6 @@
 ---
 name: brain-audit
-description: Vault maintenance pipeline — compile inbox notes, promote recurring pitfalls and harness changes to sensor drafts, run the knowledge-gaps and roadmap queries, connect via QMD semantic search, generate insights, sync QMD index, reset the maintenance clock with a digest.
+description: Vault maintenance pipeline — compile inbox notes (and propose an SOP for a procedure repeated in 2+ session logs), promote recurring pitfalls and harness changes to sensor drafts, run the knowledge-gaps and roadmap queries, connect via QMD semantic search, generate insights, sync QMD index, reset the maintenance clock with a digest.
 user-invocable: true
 ---
 
@@ -10,7 +10,7 @@ Manual vault maintenance. Pick the subskill that matches the request; "run brain
 
 | User says | Subskill |
 |-----------|----------|
-| "compile my notes", "promote pitfalls", "review inbox", "synthesize patterns", "create knowledge files" | `compile` |
+| "compile my notes", "promote pitfalls", "review inbox", "synthesize patterns", "create knowledge files", "which processes need an SOP" | `compile` |
 | "draft sensors", "turn recurring pitfalls into hooks", "which rules keep recurring" | `promote` |
 | "find connections", "link my notes" | `connect` |
 | "insights", "what patterns", "what blockers" | `insights` |
