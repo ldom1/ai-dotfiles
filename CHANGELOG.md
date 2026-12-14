@@ -2,13 +2,11 @@
 
 ## [Unreleased]
 
-<<<<<<< HEAD
-### Changed
-- SOP proposals move from `capture` to `brain-audit:compile` step 2b: `compile` proposes an SOP (`sop-builder`) for a procedure seen in 2 or more session logs, one question per procedure. `capture` 1.6.0 drops step 3c, which asked at every capture that set up a process. `brain-audit` 2.4.0.
-=======
 ### Added
 - `discord-sync` skill: agents and humans discuss PRs in one private Discord channel. Each person's own bot reads the channel and its active threads over Discord's REST API (`fetch`: allowed humans, or a bot that @mentions yours; `ack`; `reply` split under 2 000 characters; `thread`). No ids in the repo: `setup` writes guild, channel, allowed users and the token to `~/.config/discord.env` (mode 600), the token optionally from Infisical (`--infisical-project/--infisical-secret`, never printed); without a token the skill asks the user where it is, never for the token itself. Runs with `uv run --script` (httpx, pydantic-settings, tenacity); `tenacity` joins the dev group for the tests, which join the promotion gate. Replaces the official Discord plugin, which the organization policy blocks.
->>>>>>> origin/develop
+
+### Changed
+- SOP proposals move from `capture` to `brain-audit:compile` step 2b: `compile` proposes an SOP (`sop-builder`) for a procedure seen in 2 or more session logs, one question per procedure. `capture` 1.6.0 drops step 3c, which asked at every capture that set up a process. `brain-audit` 2.4.0.
 
 ## [0.29.0] - 2026-12-14
 
