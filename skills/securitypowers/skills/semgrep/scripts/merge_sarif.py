@@ -40,6 +40,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 Key = tuple[str, str, int]
 
@@ -79,10 +80,11 @@ def failed_sarifs(scans_json: Path) -> set[Path]:
     it is whatever semgrep produced before it stopped. Those files must not be held to the
     post-filter requirement, or one dead process denies every healthy scan a deliverable.
     """
-    data = json.loads(scans_json.read_text())
+    data = json.loads(scans_json.read_text(encoding="utf-8"))
     failed = data.get("failed")
     if not isinstance(failed, list):
-        raise ValueError(
+        # ValueError, not TypeError: it is this module's error contract, caught in main().
+        raise ValueError(  # noqa: TRY004
             f"{scans_json} has no .failed array; it is not a scans.json written by run-scans.sh"
         )
     return {
@@ -114,12 +116,13 @@ def surviving_keys(sarif_files: list[Path]) -> set[Key]:
             missing.append(filtered.name)
             continue
         try:
-            data = json.loads(filtered.read_text())
+            data = json.loads(filtered.read_text(encoding="utf-8"))
         except json.JSONDecodeError as e:
             raise ValueError(f"{filtered} is not valid JSON: {e}") from e
         results = data.get("results")
         if not isinstance(results, list):
-            raise ValueError(
+            # ValueError, not TypeError: it is this module's error contract, caught in main().
+            raise ValueError(  # noqa: TRY004
                 f"{filtered} has no .results array; it is not a filtered semgrep result file"
             )
         for result in results:
@@ -151,6 +154,27 @@ def filter_to_keys(merged: dict, keys: set[Key]) -> tuple[int, int]:
     return kept, dropped
 
 
+def _add_run(
+    run: dict,
+    seen_rules: dict[str, dict],
+    seen_results: set[Key],
+    all_results: list[dict],
+) -> None:
+    """Add the new rules and the not-yet-seen results of one SARIF run to the merge state."""
+    driver = run.get("tool", {}).get("driver", {})
+    for rule in driver.get("rules", []):
+        rule_id = rule.get("id", "")
+        if rule_id and rule_id not in seen_rules:
+            seen_rules[rule_id] = rule
+
+    for result in run.get("results", []):
+        dedup_key = sarif_key(result)
+        if dedup_key in seen_results:
+            continue
+        seen_results.add(dedup_key)
+        all_results.append(result)
+
+
 def merge_sarif_pure_python(sarif_files: list[Path]) -> tuple[dict, list[str]]:
     """Merge every SARIF into one run, deduplicating results by sarif_key.
 
@@ -162,7 +186,7 @@ def merge_sarif_pure_python(sarif_files: list[Path]) -> tuple[dict, list[str]]:
     The dedup is what makes the merged total meaningful: one finding flagged by two
     rulesets is one row here and two in a sum of per-scan counts.
     """
-    merged = {
+    merged: dict[str, Any] = {
         "version": "2.1.0",
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "runs": [],
@@ -176,7 +200,7 @@ def merge_sarif_pure_python(sarif_files: list[Path]) -> tuple[dict, list[str]]:
 
     for sarif_file in sorted(sarif_files):
         try:
-            data = json.loads(sarif_file.read_text())
+            data = json.loads(sarif_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError as e:
             print(f"Warning: Failed to parse {sarif_file}: {e}", file=sys.stderr)
             skipped_files.append(str(sarif_file))
@@ -186,21 +210,10 @@ def merge_sarif_pure_python(sarif_files: list[Path]) -> tuple[dict, list[str]]:
             if tool_info is None and run.get("tool"):
                 tool_info = run["tool"]
 
-            driver = run.get("tool", {}).get("driver", {})
-            for rule in driver.get("rules", []):
-                rule_id = rule.get("id", "")
-                if rule_id and rule_id not in seen_rules:
-                    seen_rules[rule_id] = rule
-
-            for result in run.get("results", []):
-                dedup_key = sarif_key(result)
-                if dedup_key in seen_results:
-                    continue
-                seen_results.add(dedup_key)
-                all_results.append(result)
+            _add_run(run, seen_rules, seen_results, all_results)
 
     if all_results:
-        merged_run = {
+        merged_run: dict[str, Any] = {
             "tool": tool_info or {"driver": {"name": "semgrep", "rules": []}},
             "results": all_results,
         }
@@ -210,8 +223,11 @@ def merge_sarif_pure_python(sarif_files: list[Path]) -> tuple[dict, list[str]]:
     return merged, skipped_files
 
 
-def main() -> int:
-    argv = sys.argv[1:]
+def _parse_cli(argv: list[str]) -> tuple[bool, Path | None, Path, Path] | None:
+    """Parse the command line into (important, scans_json, raw_dir, output_file).
+
+    Prints the problem and returns None when the arguments are wrong.
+    """
     important = "--important" in argv
     argv = [a for a in argv if a != "--important"]
 
@@ -220,7 +236,7 @@ def main() -> int:
         i = argv.index("--scans")
         if i + 1 >= len(argv):
             print("--scans needs the path to scans.json", file=sys.stderr)
-            return 1
+            return None
         scans_json = Path(argv[i + 1])
         del argv[i : i + 2]
 
@@ -229,14 +245,77 @@ def main() -> int:
             f"Usage: {sys.argv[0]} RAW_DIR OUTPUT_FILE [--important] [--scans scans.json]",
             file=sys.stderr,
         )
-        return 1
+        return None
 
-    raw_dir = Path(argv[0])
-    output_file = Path(argv[1])
+    return important, scans_json, Path(argv[0]), Path(argv[1])
 
+
+def _drop_failed_scans(sarif_files: list[Path], scans_json: Path) -> list[Path] | None:
+    """Remove the SARIF files of failed scans; return None (after printing why) on an error."""
+    try:
+        excluded = failed_sarifs(scans_json)
+    except (OSError, json.JSONDecodeError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return None
+    kept = [p for p in sarif_files if p.resolve() not in excluded]
+    if len(kept) != len(sarif_files):
+        names = sorted(p.name for p in sarif_files if p.resolve() in excluded)
+        print(
+            f"excluding {len(sarif_files) - len(kept)} SARIF file(s) from failed scans: "
+            f"{', '.join(names)}"
+        )
+    # Every scan failed. Writing an empty merge here would report a clean run over nothing.
+    if not kept:
+        print(
+            f"Error: every scan in {scans_json} failed, so there is nothing to merge",
+            file=sys.stderr,
+        )
+        return None
+    return kept
+
+
+def _report_unparseable(unparseable: list[str], total: int) -> None:
+    """Tell, on stdout, which SARIF files could not be parsed and are missing from the merge."""
+    # stdout, alongside the --scans exclusions, because that is the stream the Report phase
+    # reads and it must give these their own section. On stderr this was invisible to the
+    # summary: the scan sits in .scans as a success carrying its finding count, so nothing
+    # in scans.json or results.sarif shows that those findings went missing.
+    names = ", ".join(sorted(Path(p).name for p in unparseable))
+    print(
+        f"unparseable: {len(unparseable)} of {total} SARIF files could not be "
+        f"parsed and are missing from the merge: {names}"
+    )
+
+
+def _filter_important(merged: dict, keys: set[Key], output_file: Path, raw_dir: Path) -> bool:
+    """Keep only the findings that survived the post-filter; return False on suspected drift."""
+    before = sum(len(run.get("results", [])) for run in merged.get("runs", []))
+    kept, dropped = filter_to_keys(merged, keys)
+    print(f"important-only: kept {kept} of {before} merged findings, dropped {dropped}")
+    # Unreachable while the two formats agree: every key came from the *-important.json
+    # sibling of a SARIF in this merge, so at least one must match something. Reaching it
+    # means sarif_key and json_key are no longer reading one identity out of two shapes —
+    # semgrep changed an output format — and every finding was dropped for that reason
+    # rather than by the filter. Writing anyway ships an empty results.sarif that reads as
+    # a clean important-only run, which is the failure this whole flag exists to prevent.
+    # Guarded on keys: a filter that legitimately kept nothing is a real zero, not drift.
+    if keys and before and not kept:
+        print(
+            f"Error: the post-filter kept {len(keys)} findings and the merge read {before}, "
+            "but none of them matched. The JSON and SARIF records of a finding no longer "
+            "reduce to the same (rule, file, line), so refusing to write a zero-finding "
+            f"{output_file}. Compare a raw *.json against its *.sarif in {raw_dir}.",
+            file=sys.stderr,
+        )
+        return False
+    return True
+
+
+def _collect_sarif_files(raw_dir: Path, scans_json: Path | None) -> list[Path] | None:
+    """List the SARIF files to merge; return None (after printing why) when there is none."""
     if not raw_dir.is_dir():
         print(f"Error: {raw_dir} is not a directory", file=sys.stderr)
-        return 1
+        return None
 
     # Collect SARIF files from raw directory only
     sarif_files = sorted(raw_dir.glob("*.sarif"))
@@ -244,57 +323,52 @@ def main() -> int:
 
     if not sarif_files:
         print("No SARIF files found, nothing to merge", file=sys.stderr)
-        return 1
+        return None
 
-    # Before the post-filter requirement below, so a dead scan is dropped rather than held to it.
+    # Before the post-filter requirement, so a dead scan is dropped rather than held to it.
     if scans_json is not None:
-        try:
-            excluded = failed_sarifs(scans_json)
-        except (OSError, json.JSONDecodeError, ValueError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            return 1
-        kept = [p for p in sarif_files if p.resolve() not in excluded]
-        if len(kept) != len(sarif_files):
-            names = sorted(p.name for p in sarif_files if p.resolve() in excluded)
-            print(
-                f"excluding {len(sarif_files) - len(kept)} SARIF file(s) from failed scans: "
-                f"{', '.join(names)}"
-            )
-        sarif_files = kept
-        # Every scan failed. Writing an empty merge here would report a clean run over nothing.
-        if not sarif_files:
-            print(
-                f"Error: every scan in {scans_json} failed, so there is nothing to merge",
-                file=sys.stderr,
-            )
-            return 1
+        return _drop_failed_scans(sarif_files, scans_json)
+    return sarif_files
 
+
+def _load_surviving_keys(sarif_files: list[Path]) -> set[Key] | None:
+    """Read the post-filter keys; return None (after printing why) when the filter is broken."""
     # Resolved before the merge, not after: a post-filter that did not run is a broken run,
     # and finding that out first costs nothing while finding it out afterwards means either
     # a wrong results.sarif on disk or a merge thrown away.
+    try:
+        keys = surviving_keys(sarif_files)
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return None
+    print(f"important-only: {len(keys)} findings survived the post-filter")
+    return keys
+
+
+def main() -> int:
+    """Merge the SARIF files of RAW_DIR into OUTPUT_FILE; return the process exit code."""
+    parsed = _parse_cli(sys.argv[1:])
+    if parsed is None:
+        return 1
+    important, scans_json, raw_dir, output_file = parsed
+
+    sarif_files = _collect_sarif_files(raw_dir, scans_json)
+    if sarif_files is None:
+        return 1
+
     keys: set[Key] = set()
     if important:
-        try:
-            keys = surviving_keys(sarif_files)
-        except ValueError as e:
-            print(f"Error: {e}", file=sys.stderr)
+        loaded = _load_surviving_keys(sarif_files)
+        if loaded is None:
             return 1
-        print(f"important-only: {len(keys)} findings survived the post-filter")
+        keys = loaded
 
     # Ensure output directory exists
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
     merged, unparseable = merge_sarif_pure_python(sarif_files)
     if unparseable:
-        # stdout, alongside the --scans exclusions, because that is the stream the Report phase
-        # reads and it must give these their own section. On stderr this was invisible to the
-        # summary: the scan sits in .scans as a success carrying its finding count, so nothing
-        # in scans.json or results.sarif shows that those findings went missing.
-        names = ", ".join(sorted(Path(p).name for p in unparseable))
-        print(
-            f"unparseable: {len(unparseable)} of {len(sarif_files)} SARIF files could not be "
-            f"parsed and are missing from the merge: {names}"
-        )
+        _report_unparseable(unparseable, len(sarif_files))
     # Nothing was read at all, so "0 findings" would be a clean run rather than a broken one.
     if unparseable and len(unparseable) == len(sarif_files):
         print(
@@ -304,32 +378,14 @@ def main() -> int:
         )
         return 1
 
-    if important:
-        before = sum(len(run.get("results", [])) for run in merged.get("runs", []))
-        kept, dropped = filter_to_keys(merged, keys)
-        print(f"important-only: kept {kept} of {before} merged findings, dropped {dropped}")
-        # Unreachable while the two formats agree: every key came from the *-important.json
-        # sibling of a SARIF in this merge, so at least one must match something. Reaching it
-        # means sarif_key and json_key are no longer reading one identity out of two shapes —
-        # semgrep changed an output format — and every finding was dropped for that reason
-        # rather than by the filter. Writing anyway ships an empty results.sarif that reads as
-        # a clean important-only run, which is the failure this whole flag exists to prevent.
-        # Guarded on keys: a filter that legitimately kept nothing is a real zero, not drift.
-        if keys and before and not kept:
-            print(
-                f"Error: the post-filter kept {len(keys)} findings and the merge read {before}, "
-                "but none of them matched. The JSON and SARIF records of a finding no longer "
-                "reduce to the same (rule, file, line), so refusing to write a zero-finding "
-                f"{output_file}. Compare a raw *.json against its *.sarif in {raw_dir}.",
-                file=sys.stderr,
-            )
-            return 1
+    if important and not _filter_important(merged, keys, output_file, raw_dir):
+        return 1
 
     result_count = sum(len(run.get("results", [])) for run in merged.get("runs", []))
     print(f"Merged SARIF contains {result_count} findings")
 
     # Write output
-    output_file.write_text(json.dumps(merged, indent=2))
+    output_file.write_text(json.dumps(merged, indent=2), encoding="utf-8")
     print(f"Written to {output_file}")
 
     return 0

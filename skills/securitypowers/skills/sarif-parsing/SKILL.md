@@ -239,12 +239,13 @@ import json
 
 from sarif_helpers import deduplicate, extract_findings
 
+
 def aggregate_sarif_files(sarif_paths: list[str]) -> dict:
     """Combine multiple SARIF files into one."""
     aggregated = {
         "version": "2.1.0",
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-        "runs": []
+        "runs": [],
     }
 
     for path in sarif_paths:
@@ -253,6 +254,7 @@ def aggregate_sarif_files(sarif_paths: list[str]) -> dict:
             aggregated["runs"].extend(sarif.get("runs", []))
 
     return aggregated
+
 
 unique = deduplicate(extract_findings(aggregate_sarif_files(["tool1.sarif", "tool2.sarif"])))
 ```
@@ -289,8 +291,10 @@ def resolve_level(result: dict, run: dict) -> str:
 
     rules = run.get("tool", {}).get("driver", {}).get("rules", [])
     index = result.get("ruleIndex")
-    rule = rules[index] if isinstance(index, int) and 0 <= index < len(rules) else next(
-        (r for r in rules if r.get("id") == result.get("ruleId")), {}
+    rule = (
+        rules[index]
+        if isinstance(index, int) and 0 <= index < len(rules)
+        else next((r for r in rules if r.get("id") == result.get("ruleId")), {})
     )
     return rule.get("defaultConfiguration", {}).get("level") or "warning"
 ```
@@ -364,6 +368,7 @@ For very large SARIF files (100MB+):
 ```python
 import ijson  # run via: uv run --with ijson
 
+
 def stream_results(sarif_path: str):
     """Stream results without loading entire file."""
     with open(sarif_path, "rb") as f:
@@ -388,6 +393,7 @@ uv run --with jsonschema python your_script.py   # e.g. the function below
 ```python
 from jsonschema import validate, ValidationError
 import json
+
 
 def validate_sarif(sarif_path: str, schema_path: str) -> bool:
     """Validate SARIF file against schema."""
@@ -443,14 +449,14 @@ def validate_sarif(sarif_path: str, schema_path: str) -> bool:
 ```python
 from sarif import loader
 
+
 def check_for_regressions(baseline: str, current: str) -> int:
     """Return count of new issues not in baseline."""
     baseline_data = loader.load_sarif_file(baseline)
     current_data = loader.load_sarif_file(current)
 
     baseline_fps = {get_fingerprint(r) for r in baseline_data.get_results()}
-    new_issues = [r for r in current_data.get_results()
-                  if get_fingerprint(r) not in baseline_fps]
+    new_issues = [r for r in current_data.get_results() if get_fingerprint(r) not in baseline_fps]
 
     return len(new_issues)
 ```

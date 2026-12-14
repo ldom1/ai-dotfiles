@@ -11,11 +11,12 @@ The decisive question is not whether a literal exists. It is whether the app **r
 **Python: Environment variable with fallback**
 ```python
 # File: src/auth/jwt.py
-SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-key-123')
+SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-123")
+
 
 # Used in security context
 def create_token(user_id):
-    return jwt.encode({'user_id': user_id}, SECRET_KEY, algorithm='HS256')
+    return jwt.encode({"user_id": user_id}, SECRET_KEY, algorithm="HS256")
 ```
 **Why vulnerable:** App runs with known secret if `SECRET_KEY` is missing. Attacker can forge tokens.
 
@@ -45,7 +46,7 @@ Rails.application.credentials.secret_key_base =
 **Fail-secure: Crashes without config**
 ```python
 # File: src/auth/jwt.py
-SECRET_KEY = os.environ['SECRET_KEY']  # Raises KeyError if missing
+SECRET_KEY = os.environ["SECRET_KEY"]  # Raises KeyError if missing
 
 # App won't start without SECRET_KEY - fail-secure
 ```
@@ -62,9 +63,10 @@ const DB_PASSWORD = process.env.DB_PASSWORD;
 **Test fixtures (clearly scoped)**
 ```python
 # File: tests/fixtures/auth.py
-TEST_SECRET = 'test-secret-key-123'  # OK - test-only
+TEST_SECRET = "test-secret-key-123"  # OK - test-only
+
 
 # Usage in test
 def test_token_creation():
-    token = create_token('user1', secret=TEST_SECRET)
+    token = create_token("user1", secret=TEST_SECRET)
 ```

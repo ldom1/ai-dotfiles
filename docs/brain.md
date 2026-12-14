@@ -11,7 +11,6 @@ Each project can carry a persistent knowledge layer — git-tracked in the proje
 | Tool | Install | Required for |
 |------|---------|--------------|
 | `jq` | `apt install jq` / `brew install jq` | Central + per-project MCP settings merge |
-| `uvx` | `pip install uv` | Running code-index-mcp (zero install) |
 | `qmd` | `npm install -g @tobilu/qmd` | Semantic search over brain vault |
 
 ### QMD vault setup (one-time)
@@ -51,26 +50,21 @@ This creates `<project>/.claude/memory/` with template files, mirrors them to `$
 
 ### Centrally-managed MCP servers
 
-`qmd` and `code-index-mcp` are registered once, globally, instead of
-being copy-pasted into every project:
+`qmd` is registered once, globally, instead of being copy-pasted into every project:
 
-- Claude Code: `~/.claude.json` (user scope) — both servers
-- Cursor: `~/.cursor/mcp.json` (global scope) — `qmd` only (see note below)
+- Claude Code: `~/.claude.json` (user scope)
+- Cursor: `~/.cursor/mcp.json` (global scope)
 
 `ai-dotfiles init` / `ai-dotfiles upgrade` apply this automatically. Run
 `ai-dotfiles mcp-sync` any time to re-apply by hand — e.g. after editing
 `config/memory-templates/mcp-central-claude.json.tpl` or
 `mcp-central-cursor.json.tpl`, or as a first-time bootstrap on a new machine. Each
-sync fully replaces its own managed keys, deletes retired ones (`graphify`), and leaves
+sync fully replaces its own managed keys, deletes retired ones (`graphify`, `code-index`), and leaves
 every other `mcpServers` entry untouched; a `.bak` copy of the target file is written before every merge.
 
 Project-specific servers (e.g. a project's own RapidAPI key) stay in that project's
 own `.mcp.json` / `.cursor/mcp.json` — only servers meant for every project belong in
 the central templates.
-
-`code-index-mcp` relies on `${CLAUDE_PROJECT_DIR}` (Claude Code's own per-session
-path variable) to resolve the active project from a global-scope entry. Cursor's
-equivalent global-scope behavior is unconfirmed, so there is no Cursor entry for it.
 
 ### Knowledge files
 
@@ -105,7 +99,7 @@ ai-dotfiles upgrade <path>           # add missing files, backfill frontmatter a
 ai-dotfiles upgrade --all            # upgrade all registered projects
 ai-dotfiles sync <path>              # manual bidirectional rsync
 ai-dotfiles sync --all               # sync all registered projects
-ai-dotfiles mcp-sync                 # (re)apply centrally-managed MCP servers (qmd, code-index)
+ai-dotfiles mcp-sync                 # (re)apply centrally-managed MCP servers (qmd)
 ```
 
 Vault link health: `bash skills/brain-audit/scripts/vault-lint.sh` (step `lint` of `/brain-audit`) lists unresolved links, orphans and missing skill paths through the read-only Obsidian CLI. It needs Obsidian open. On WSL, `install.sh` links `~/.local/bin/obsidian` to the Windows `Obsidian.com`.
@@ -172,7 +166,7 @@ stop-check-trust --revoke   # remove the approvals of this repo
 - Approvals live in `~/.claude/stop-check-trust` (`<sha256> <repo id>`). Worktrees of one repo share them.
 - The template denies `stop-check-trust` to the agent. Read the command before you approve it.
 
-Tests: `.claude/hooks/tests/` (part of the git-promotion gate). Run from the repo root: `uvx -q pytest -q -p no:cacheprovider .claude/hooks/tests`. The repo does not install `pytest`; `uvx` fetches it. CI does not run these tests.
+Tests: `.claude/hooks/tests/` (part of the git-promotion gate). Run from the repo root: `uv sync`, then `uv run pytest -q -p no:cacheprovider .claude/hooks/tests`. `pyproject.toml` declares the test dependencies (dev group, locked in `uv.lock`); `uv sync` installs them in `.venv/`, for this repo only. Lint: `scripts/lint.sh` runs ruff (check and format), mypy and pylint (`fail-under = 9.5`) on the tracked `*.py` files, config in `pyproject.toml`; pass file paths to lint only those. The `.git-promotion.json` gate runs `scripts/lint.sh`, then the same `uv run pytest`. `.claude/stop-check` runs it on the changed `*.py` files. CI does not run these tests.
 
 ### Review the agents' work
 
@@ -193,6 +187,22 @@ uv run --script scripts/tasks-review.py summary --project <slug> [DIR] # one lin
 ```
 
 `DIR` defaults to `$BRAIN_PATH/inbox/review`.
+
+### Vault maintenance (`/brain-audit`)
+
+Maintenance is manual. On Fridays (`BRAIN_MAINT_DAY`, ISO weekday, default 5), the SessionStart hook says that `/brain-audit` is due when `meta/last-maintenance.md` is more than 7 days old.
+
+Run order: `qmd-sync` → `compile` → `drift` → `lint` → `promote` → `queries` → `connect` → `insights` → `digest`. `skills/brain-audit/SKILL.md` describes each step. To run one step alone, ask for it by name (`brain-audit:compile`).
+
+Outputs to review:
+
+- `meta/digest-YYYY-MM-DD.md`: the summary of the run. `digest` also resets the 7-day clock; `skills/brain-audit/scripts/digest.sh` resets only the clock.
+- `inbox/sensors/`: sensor drafts for rules hit in 2 or more sessions (`promote`).
+- `resources/queries/archive/YYYY-MM-DD-knowledge-gaps.md` and `YYYY-MM-DD-roadmap.md` (`queries`).
+- `inbox/insights/YYYY-MM-DD.md` (`insights`).
+- `compile` writes rules to `pitfalls.md` and `resources/knowledge/patterns/*-patterns.md`. `connect` adds `## Related` links.
+
+SessionEnd commits and pushes the vault. Read `git -C "$BRAIN_PATH" diff` before you end the session. `LocalBrain.md` holds the vault folder layout.
 
 ### Ontologie (concepts, sujets, technologies)
 

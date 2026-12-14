@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Inspect Claude Code JSONL for duplicate assistant message ids (streaming)."""
+
 from __future__ import annotations
 
 import argparse
@@ -9,15 +10,8 @@ from collections import defaultdict
 from pathlib import Path
 
 
-def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("jsonl", type=Path, help="Path to a *.jsonl transcript")
-    args = p.parse_args()
-    path = args.jsonl
-    if not path.is_file():
-        print(f"not a file: {path}", file=sys.stderr)
-        return 1
-
+def collect(path: Path) -> tuple[dict[str, list[tuple[int, tuple]]], int]:
+    """Group the usage tuples of assistant lines by message id; also count those lines."""
     by_mid: dict[str, list[tuple[int, tuple]]] = defaultdict(list)
     n_assistant = 0
     for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
@@ -45,7 +39,20 @@ def main() -> int:
             u.get("output_tokens"),
         )
         by_mid[str(mid)].append((i, tup))
+    return by_mid, n_assistant
 
+
+def main() -> int:
+    """Print duplicate-id statistics for the transcript given on the command line."""
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("jsonl", type=Path, help="Path to a *.jsonl transcript")
+    args = p.parse_args()
+    path = args.jsonl
+    if not path.is_file():
+        print(f"not a file: {path}", file=sys.stderr)
+        return 1
+
+    by_mid, n_assistant = collect(path)
     dups = {k: v for k, v in by_mid.items() if len(v) > 1}
     print(f"assistant lines with usage+id: {n_assistant}")
     print(f"unique message ids: {len(by_mid)}")

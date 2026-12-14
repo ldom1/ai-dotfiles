@@ -23,7 +23,7 @@ def create_secure_file(path):
 def create_storage_bucket(name):
     bucket = s3.create_bucket(
         Bucket=name,
-        ACL='public-read'  # Publicly readable by default
+        ACL="public-read",  # Publicly readable by default
     )
 ```
 **Why vulnerable:** Sensitive data exposed publicly. Should require explicit configuration.
@@ -33,8 +33,8 @@ def create_storage_bucket(name):
 # File: app.py
 @app.after_request
 def after_request(response):
-    response.headers['Access-Control-Allow-Origin'] = '*'
-    response.headers['Access-Control-Allow-Credentials'] = 'true'
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Credentials"] = "true"
     return response
 ```
 **Why vulnerable:** CORS misconfiguration. Allows credential theft from any site.
@@ -55,8 +55,8 @@ def create_public_asset(path):
 ```python
 # File: infrastructure/storage.py
 def create_storage_bucket(name, public=False):
-    acl = 'public-read' if public else 'private'
+    acl = "public-read" if public else "private"
     if public:
-        logger.warning(f'Creating PUBLIC bucket: {name}')
+        logger.warning(f"Creating PUBLIC bucket: {name}")
     bucket = s3.create_bucket(Bucket=name, ACL=acl)
 ```

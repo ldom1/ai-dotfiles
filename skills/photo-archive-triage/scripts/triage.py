@@ -19,6 +19,7 @@ Never touches SOURCE_DIRS beyond reading — nothing is deleted or modified
 in place there. Survivors are *copied* into OUTPUT_DIR/clean or
 OUTPUT_DIR/review.
 """
+
 import argparse
 import hashlib
 import shutil
@@ -31,20 +32,48 @@ from pathlib import Path
 try:
     from PIL import Image
 except ImportError:
-    Image = None  # only required if an image file is actually encountered
+    # Only required if an image file is actually encountered; PIL's `Image` is a module, so the
+    # None placeholder needs the ignore.
+    Image = None  # type: ignore[assignment]  # only required if an image file is actually encountered
 
 IMAGE_EXTS = {
-    ".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".bmp", ".tif", ".tiff",
-    ".webp", ".cr2", ".cr3", ".nef", ".arw", ".dng", ".orf", ".rw2", ".raf",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".heic",
+    ".heif",
+    ".gif",
+    ".bmp",
+    ".tif",
+    ".tiff",
+    ".webp",
+    ".cr2",
+    ".cr3",
+    ".nef",
+    ".arw",
+    ".dng",
+    ".orf",
+    ".rw2",
+    ".raf",
 }
 VIDEO_EXTS = {
-    ".mp4", ".mov", ".avi", ".mkv", ".m4v", ".3gp", ".3g2", ".mts", ".m2ts",
-    ".wmv", ".flv", ".webm",
+    ".mp4",
+    ".mov",
+    ".avi",
+    ".mkv",
+    ".m4v",
+    ".3gp",
+    ".3g2",
+    ".mts",
+    ".m2ts",
+    ".wmv",
+    ".flv",
+    ".webm",
 }
 EXTENSION_ALLOWLIST = IMAGE_EXTS | VIDEO_EXTS
 
-JUNK_MIN_BYTES = 30 * 1024   # below this size, route to review/ regardless of type
-JUNK_MIN_DIM = 200           # images with both dimensions below this go to review/
+JUNK_MIN_BYTES = 30 * 1024  # below this size, route to review/ regardless of type
+JUNK_MIN_DIM = 200  # images with both dimensions below this go to review/
 COMMIT_EVERY = 500
 FFPROBE_TIMEOUT_S = 30
 
@@ -69,6 +98,7 @@ CREATE INDEX IF NOT EXISTS idx_files_status ON files(status);
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
+    """Open the ledger database and create its tables when missing."""
     conn = sqlite3.connect(str(db_path))
     conn.executescript(SCHEMA)
     return conn
@@ -96,6 +126,7 @@ def discover(conn: sqlite3.Connection, source_dirs: list[Path]) -> int:
 
 
 def sha256_of(path: Path) -> str:
+    """Return the SHA-256 hex digest of a file, read in 1 MiB chunks."""
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
@@ -104,56 +135,96 @@ def sha256_of(path: Path) -> str:
 
 
 def is_valid_image(path: Path) -> bool:
+    """Return True when Pillow can fully decode the image."""
     if Image is None:
-        raise RuntimeError("Pillow not available — run via: uv run --with Pillow python3 triage.py ...")
+        raise RuntimeError(
+            "Pillow not available — run via: uv run --with Pillow python3 triage.py ..."
+        )
     try:
         im = Image.open(path)
         im.load()  # forces full decode; a header-only check would miss truncated files
         return True
-    except Exception:
+    # A damaged file can raise many error types, so any failure means "not valid".
+    except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         return False
 
 
 def is_valid_video(path: Path) -> bool:
+    """Return True when ffprobe finds a video stream; raise FileNotFoundError without ffprobe."""
     try:
         result = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)],
-            capture_output=True, text=True, timeout=FFPROBE_TIMEOUT_S,
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=codec_type",
+                "-of",
+                "csv=p=0",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=FFPROBE_TIMEOUT_S,
+            check=False,
         )
         return result.returncode == 0 and "video" in result.stdout
-    except FileNotFoundError:
-        # ffprobe not installed — leave this file pending rather than failing it.
-        # It will be picked up automatically once ffmpeg is installed and the
-        # script is re-run (see reference/sqlite-ledger-schema.md).
-        raise
+    # A missing ffprobe (FileNotFoundError) is deliberately not caught here: the caller leaves
+    # the file pending, and a re-run after installing ffmpeg picks it up
+    # (see reference/sqlite-ledger-schema.md).
     except subprocess.TimeoutExpired:
         return False
 
 
 def image_dims_below_threshold(path: Path) -> bool:
+    """Return True when both image dimensions are under the junk threshold."""
     try:
         with Image.open(path) as im:
             w, h = im.size
             return w < JUNK_MIN_DIM and h < JUNK_MIN_DIM
-    except Exception:
+    # Any decode failure means "not junk by size"; is_valid_image already reports it.
+    except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         return False  # already caught by is_valid_image; don't double-report
 
 
-def process_one(conn: sqlite3.Connection, source_path: Path, output_dir: Path) -> tuple[str, str | None]:
+def _validate(source_path: Path) -> tuple[bool, str]:
+    """Check that the file decodes (image) or probes (video); return (valid, reason if not)."""
+    if source_path.suffix.lower() in IMAGE_EXTS:
+        return is_valid_image(source_path), "failed full decode"
+    return is_valid_video(source_path), "ffprobe validation failed"
+
+
+def _copy_survivor(source_path: Path, digest: str, output_dir: Path) -> tuple[str, Path]:
+    """Copy a valid, unique file to OUTPUT_DIR/clean or /review; return (subdir, destination)."""
+    size = source_path.stat().st_size
+    is_junk = size < JUNK_MIN_BYTES or (
+        source_path.suffix.lower() in IMAGE_EXTS and image_dims_below_threshold(source_path)
+    )
+    subdir = "review" if is_junk else "clean"
+    dest_dir = output_dir / subdir
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest_path = dest_dir / f"{digest[:16]}_{source_path.name}"
+
+    # copy2 preserves the source mtime — for PhotoRec output that is often
+    # the recovery time, not the capture time. This is deliberate: it keeps
+    # whatever timestamp exists for now, and recover_dates.py (step 3 in
+    # SKILL.md) is responsible for correcting it before upload.
+    shutil.copy2(source_path, dest_path)
+    return subdir, dest_path
+
+
+def process_one(
+    conn: sqlite3.Connection, source_path: Path, output_dir: Path
+) -> tuple[str, str | None]:
     """Returns (status, error). Mutates the ledger for this one row."""
-    ext = source_path.suffix.lower()
     size = source_path.stat().st_size
 
-    if ext in IMAGE_EXTS:
-        valid = is_valid_image(source_path)
-        invalid_reason = "failed full decode"
-    else:
-        valid = is_valid_video(source_path)
-        invalid_reason = "ffprobe validation failed"
+    valid, invalid_reason = _validate(source_path)
 
     if not valid:
         conn.execute(
-            "UPDATE files SET status='processed', category='invalid', size_bytes=?, error=? WHERE source_path=?",
+            "UPDATE files SET status='processed', category='invalid', size_bytes=?, error=? "
+            "WHERE source_path=?",
             (size, invalid_reason, str(source_path)),
         )
         return "invalid", invalid_reason
@@ -167,35 +238,60 @@ def process_one(conn: sqlite3.Connection, source_path: Path, output_dir: Path) -
         # Exact duplicate — never copied. Near-duplicates (resized/recompressed
         # copies) are NOT caught here on purpose; see SKILL.md Design principles.
         conn.execute(
-            "UPDATE files SET status='processed', category='duplicate', size_bytes=?, sha256=? WHERE source_path=?",
+            "UPDATE files SET status='processed', category='duplicate', size_bytes=?, sha256=? "
+            "WHERE source_path=?",
             (size, digest, str(source_path)),
         )
         return "duplicate", None
 
-    is_junk = size < JUNK_MIN_BYTES or (ext in IMAGE_EXTS and image_dims_below_threshold(source_path))
-    subdir = "review" if is_junk else "clean"
-    dest_dir = output_dir / subdir
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest_path = dest_dir / f"{digest[:16]}_{source_path.name}"
-
-    # copy2 preserves the source mtime — for PhotoRec output that is often
-    # the recovery time, not the capture time. This is deliberate: it keeps
-    # whatever timestamp exists for now, and recover_dates.py (step 3 in
-    # SKILL.md) is responsible for correcting it before upload.
-    shutil.copy2(source_path, dest_path)
+    subdir, dest_path = _copy_survivor(source_path, digest, output_dir)
 
     conn.execute(
         "INSERT INTO hash_index (sha256, canonical_source, dest_path) VALUES (?, ?, ?)",
         (digest, str(source_path), str(dest_path)),
     )
     conn.execute(
-        "UPDATE files SET status='processed', category=?, size_bytes=?, sha256=?, dest_path=? WHERE source_path=?",
+        "UPDATE files SET status='processed', category=?, size_bytes=?, sha256=?, dest_path=? "
+        "WHERE source_path=?",
         (subdir, size, digest, str(dest_path), str(source_path)),
     )
     return subdir, None
 
 
+def _process_row(conn: sqlite3.Connection, source_path_str: str, output_dir: Path) -> bool:
+    """Process one pending row; return False when ffprobe is missing and the row stays pending."""
+    source_path = Path(source_path_str)
+    try:
+        if not source_path.exists():
+            conn.execute(
+                "UPDATE files SET status='error', error='source file vanished' WHERE source_path=?",
+                (source_path_str,),
+            )
+        else:
+            process_one(conn, source_path, output_dir)
+    except FileNotFoundError:
+        # ffprobe missing — leave this (and every other video) pending.
+        return False
+    # One bad file must not stop the run: record its error in the ledger and go on.
+    except Exception as e:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        conn.execute(
+            "UPDATE files SET status='error', error=? WHERE source_path=?",
+            (str(e), source_path_str),
+        )
+    return True
+
+
+def _print_progress(done: int, total: int, start: float) -> None:
+    """Print the count, the rate and the estimated time left."""
+    elapsed = time.time() - start
+    rate = done / elapsed if elapsed > 0 else 0
+    remaining = total - done
+    eta_s = remaining / rate if rate > 0 else float("inf")
+    print(f"{done}/{total} ({rate:.1f} files/s, ETA {eta_s / 60:.1f} min)")
+
+
 def run(source_dirs: list[Path], output_dir: Path, db_path: Path):
+    """Register candidate files, then validate, de-duplicate and copy every pending one."""
     conn = connect(db_path)
     added = discover(conn, source_dirs)
     if added:
@@ -211,42 +307,26 @@ def run(source_dirs: list[Path], output_dir: Path, db_path: Path):
     done = 0
     ffprobe_missing_warned = False
     for (source_path_str,) in pending:
-        source_path = Path(source_path_str)
-        try:
-            if not source_path.exists():
-                conn.execute(
-                    "UPDATE files SET status='error', error='source file vanished' WHERE source_path=?",
-                    (source_path_str,),
-                )
-            else:
-                process_one(conn, source_path, output_dir)
-        except FileNotFoundError:
-            # ffprobe missing — leave this (and every other video) pending.
+        if not _process_row(conn, source_path_str, output_dir):
             if not ffprobe_missing_warned:
-                print("ffprobe not found — leaving video files pending. "
-                      "Install ffmpeg (see scripts/check_prereqs.sh) and re-run.")
+                print(
+                    "ffprobe not found — leaving video files pending. "
+                    "Install ffmpeg (see scripts/check_prereqs.sh) and re-run."
+                )
                 ffprobe_missing_warned = True
             continue
-        except Exception as e:
-            conn.execute(
-                "UPDATE files SET status='error', error=? WHERE source_path=?",
-                (str(e), source_path_str),
-            )
 
         done += 1
         if done % COMMIT_EVERY == 0:
             conn.commit()
-            elapsed = time.time() - start
-            rate = done / elapsed if elapsed > 0 else 0
-            remaining = total - done
-            eta_s = remaining / rate if rate > 0 else float("inf")
-            print(f"{done}/{total} ({rate:.1f} files/s, ETA {eta_s / 60:.1f} min)")
+            _print_progress(done, total, start)
 
     conn.commit()
     print(f"Done: {done}/{total} processed this run.")
 
 
 def summary(db_path: Path):
+    """Print the ledger counts by status and by category."""
     conn = connect(db_path)
     print("By status:")
     for status, cnt in conn.execute(
@@ -255,13 +335,17 @@ def summary(db_path: Path):
         print(f"  {status:12s} {cnt}")
     print("By category (processed only):")
     for category, cnt in conn.execute(
-        "SELECT category, COUNT(*) AS cnt FROM files WHERE status='processed' GROUP BY category ORDER BY cnt DESC"
+        "SELECT category, COUNT(*) AS cnt FROM files WHERE status='processed' "
+        "GROUP BY category ORDER BY cnt DESC"
     ):
         print(f"  {category:12s} {cnt}")
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    """Parse the command line, run the triage, then print the ledger summary."""
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("--source", action="append", dest="sources", type=Path, default=[])
     p.add_argument("--output", type=Path)
     p.add_argument("--db", type=Path, required=True)

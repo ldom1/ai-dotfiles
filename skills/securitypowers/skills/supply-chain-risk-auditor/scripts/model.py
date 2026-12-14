@@ -125,7 +125,7 @@ SCORECARD_CHECKS = {
 
 
 @dataclass
-class Dependency:
+class Dependency:  # pylint: disable=too-many-instance-attributes  # flat record of one dependency
     """A direct dependency of the target project."""
 
     ecosystem: str
@@ -156,9 +156,11 @@ class Dependency:
 
     @property
     def key(self) -> str:
+        """Unique id of the dependency: ecosystem and name."""
         return f"{self.ecosystem}:{self.name}"
 
     def flagged(self) -> list[str]:
+        """Names of the criteria whose signal is flagged."""
         return [c for c, s in self.signals.items() if s.state is State.FLAGGED]
 
 
@@ -210,6 +212,7 @@ def coverage(deps: list[Dependency], criteria: tuple[str, ...] = CRITERIA) -> di
 
 
 def by_ecosystem(deps: list[Dependency]) -> dict[str, int]:
+    """Count the dependencies of each ecosystem, sorted by ecosystem name."""
     counts: dict[str, int] = {}
     for dep in deps:
         counts[dep.ecosystem] = counts.get(dep.ecosystem, 0) + 1
@@ -217,6 +220,7 @@ def by_ecosystem(deps: list[Dependency]) -> dict[str, int]:
 
 
 def assessed(counts: dict[str, int]) -> int:
+    """Count the dependencies whose criterion was assessed: clean plus flagged."""
     return counts[State.CLEAN.value] + counts[State.FLAGGED.value]
 
 

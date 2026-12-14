@@ -1,3 +1,5 @@
+"""Tests for reconciliation: footer detection, patch-id twins and divergence authorization."""
+
 import os
 import subprocess
 import sys
@@ -7,22 +9,22 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import reconciliation
+import reconciliation  # pylint: disable=wrong-import-position  # sys.path is set above
 
 
 def test_carries_reconciliation_footer_true():
+    """Carries reconciliation footer true."""
     message = "fix(core): patch the leak\n\nEmergency-Reconciliation: prod data leak, 2026-09-08"
     assert reconciliation.carries_reconciliation_footer(message) is True
 
 
 def test_carries_reconciliation_footer_false_for_an_ordinary_commit():
-    assert (
-        reconciliation.carries_reconciliation_footer("fix(core): patch the leak")
-        is False
-    )
+    """Carries reconciliation footer false for an ordinary commit."""
+    assert reconciliation.carries_reconciliation_footer("fix(core): patch the leak") is False
 
 
 def _git(repo_dir: Path, *args: str, env: dict[str, str] | None = None) -> str:
+    """Run git in repo_dir (with extra env) and return stripped stdout."""
     full_env = os.environ.copy()
     if env:
         full_env.update(env)
@@ -37,8 +39,9 @@ def _git(repo_dir: Path, *args: str, env: dict[str, str] | None = None) -> str:
     return result.stdout.strip()
 
 
-@pytest.fixture
-def repo(tmp_path: Path) -> Path:
+@pytest.fixture(name="repo")
+def fixture_repo(tmp_path: Path) -> Path:
+    """A repo with one commit."""
     repo_dir = tmp_path / "repo"
     repo_dir.mkdir()
     _git(repo_dir, "init", "-q")
@@ -86,6 +89,7 @@ def test_patch_id_matches_for_a_cherry_picked_commit(repo: Path):
 
 
 def test_is_authorized_divergence_true_when_footer_and_patch_id_both_match(repo: Path):
+    """Is authorized divergence true when footer and patch id both match."""
     (repo / "file.txt").write_text("two\n")
     _git(
         repo,
@@ -113,26 +117,23 @@ def test_is_authorized_divergence_true_when_footer_and_patch_id_both_match(repo:
     cherry_picked_sha = _git(repo, "rev-parse", "HEAD")
 
     assert (
-        reconciliation.is_authorized_divergence(
-            [hotfix_sha], [cherry_picked_sha], str(repo)
-        )
+        reconciliation.is_authorized_divergence([hotfix_sha], [cherry_picked_sha], str(repo))
         is True
     )
 
 
 def test_is_authorized_divergence_false_without_the_footer(repo: Path):
+    """Is authorized divergence false without the footer."""
     (repo / "file.txt").write_text("two\n")
     _git(repo, "commit", "-q", "-am", "fix(core): a normal commit, not an emergency")
     plain_sha = _git(repo, "rev-parse", "HEAD")
-    assert (
-        reconciliation.is_authorized_divergence([plain_sha], [plain_sha], str(repo))
-        is False
-    )
+    assert reconciliation.is_authorized_divergence([plain_sha], [plain_sha], str(repo)) is False
 
 
 def test_is_authorized_divergence_false_when_content_is_not_found_on_develop(
     repo: Path,
 ):
+    """Is authorized divergence false when content is not found on develop."""
     (repo / "file.txt").write_text("two\n")
     _git(
         repo,

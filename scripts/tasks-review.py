@@ -5,16 +5,20 @@
 # ///
 """tasks-review.py: check the review items of the Local Brain and print a one-line summary.
 
-  check [DIR]                      print FAIL <file>: <reason> per problem (exit 1), or OK <n> items (exit 0)
-  summary --project SLUG [DIR]     print one line (<= 300 bytes), or nothing when the project has
-                                   no open item and no answer in the last 7 days
+  check [DIR]
+      print FAIL <file>: <reason> per problem (exit 1), or OK <n> items (exit 0)
+  summary --project SLUG [DIR]
+      print one line (<= 300 bytes), or nothing when the project has
+      no open item and no answer in the last 7 days
 
 DIR defaults to $BRAIN_PATH/inbox/review. The vault is two levels above DIR.
 An item is one note with YAML frontmatter. The script reads the frontmatter block only.
 It prints names, counts and enum values. It never prints the body of an item.
-`done` is the Obsidian checkbox: a ticked item is closed; a ticked arbitrage still `ouvert` is an
-answer for the agent (no `answer` means the first option, the recommended one).
+`done` is the Obsidian checkbox: a ticked item is closed.
+A ticked arbitrage still `ouvert` is an answer for the agent
+(no `answer` means the first option, the recommended one).
 """
+
 import argparse
 import os
 import re
@@ -28,14 +32,14 @@ TYPES = ("action", "arbitrage")
 STATUSES = ("ouvert", "répondu", "fait", "écarté")
 TOOLS = ("claude", "cursor", "vibe")
 REQUIRED = ("type", "project", "tool", "status", "created")
-FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 SLUG_LINK = re.compile(r"\A\[\[([^\[\]|#/\\]+)\]\]\Z")
 ANSWER_DAYS = 7
 
 
 def load_items(directory: Path) -> list[dict]:
-    """One dict per `*.md` file: the frontmatter keys, plus `_file`, `_mtime` and, on a parse error, `_error`."""
-    items = []
+    """One dict per `*.md` file: the frontmatter keys, plus `_file`, `_mtime`, `_error` on error."""
+    items: list[dict] = []
     if not directory.is_dir():
         return items
     for path in sorted(directory.glob("*.md")):
@@ -60,7 +64,8 @@ def load_items(directory: Path) -> list[dict]:
     return items
 
 
-def _text(value) -> str:
+def _text(value: object) -> str:
+    """The stripped string, or an empty string when value is not a string."""
     return value.strip() if isinstance(value, str) else ""
 
 
@@ -70,30 +75,47 @@ def slug_of(item: dict) -> str | None:
     return match.group(1) if match else None
 
 
-def problems(item: dict, vault: Path) -> list[str]:
-    if "_error" in item:
-        return [item["_error"]]
-    out = [f"missing {key}" for key in REQUIRED if item.get(key) in (None, "")]
+def _enum_problems(item: dict) -> list[str]:
+    """Problems of the `type`, `status` and `tool` values."""
+    out = []
     for key, allowed in (("type", TYPES), ("status", STATUSES), ("tool", TOOLS)):
         value = item.get(key)
         if value not in (None, "") and value not in allowed:
             out.append(f"{key} {value!r} not in {', '.join(allowed)}")
+    return out
+
+
+def _project_problems(item: dict, vault: Path) -> list[str]:
+    """Problems of the `project` link."""
     project = item.get("project")
-    if project not in (None, ""):
-        slug = slug_of(item)
-        if isinstance(project, list):
-            out.append('project must be a quoted link: "[[slug]]"')
-        elif slug is None:
-            out.append(f"project {project!r} must be \"[[slug]]\", not a path")
-        elif not (vault / "projects" / f"{slug}.md").is_file():
-            out.append(f"no projects/{slug}.md")
+    if project in (None, ""):
+        return []
+    slug = slug_of(item)
+    if isinstance(project, list):
+        return ['project must be a quoted link: "[[slug]]"']
+    if slug is None:
+        return [f'project {project!r} must be "[[slug]]", not a path']
+    if not (vault / "projects" / f"{slug}.md").is_file():
+        return [f"no projects/{slug}.md"]
+    return []
+
+
+def _created_problems(item: dict) -> list[str]:
+    """Problems of the `created` date."""
     created = item.get("created")
-    if created not in (None, ""):
-        try:
-            if not isinstance(created, date):
-                date.fromisoformat(str(created))
-        except ValueError:
-            out.append(f"created {created!r} is not a date (YYYY-MM-DD)")
+    if created in (None, ""):
+        return []
+    try:
+        if not isinstance(created, date):
+            date.fromisoformat(str(created))
+    except ValueError:
+        return [f"created {created!r} is not a date (YYYY-MM-DD)"]
+    return []
+
+
+def _type_problems(item: dict) -> list[str]:
+    """Problems of the fields that depend on the item type or status."""
+    out = []
     if item.get("type") == "action" and not _text(item.get("why_not_agent")):
         out.append("action needs why_not_agent")
     if item.get("type") == "arbitrage":
@@ -107,20 +129,41 @@ def problems(item: dict, vault: Path) -> list[str]:
     return out
 
 
+def problems(item: dict, vault: Path) -> list[str]:
+    """The reasons why an item is invalid, in report order."""
+    if "_error" in item:
+        return [item["_error"]]
+    out = [f"missing {key}" for key in REQUIRED if item.get(key) in (None, "")]
+    return (
+        out
+        + _enum_problems(item)
+        + _project_problems(item, vault)
+        + _created_problems(item)
+        + _type_problems(item)
+    )
+
+
 def is_open(item: dict) -> bool:
     """Open: `status: ouvert` and the `done` checkbox not ticked."""
     return item.get("status") == "ouvert" and item.get("done") is not True
 
 
 def is_answer(item: dict) -> bool:
-    """An answer the agent must act on: `status: répondu`, or a ticked arbitrage still `ouvert`
-    (no `answer` means the first option, the recommended one)."""
+    """An answer for the agent: `répondu`, or a ticked arbitrage still `ouvert`.
+
+    No `answer` on the ticked arbitrage means the first option, the recommended one.
+    """
     if item.get("status") == "répondu":
         return True
-    return item.get("type") == "arbitrage" and item.get("status") == "ouvert" and item.get("done") is True
+    return (
+        item.get("type") == "arbitrage"
+        and item.get("status") == "ouvert"
+        and item.get("done") is True
+    )
 
 
 def summary_line(items: list[dict], slug: str, today: date) -> str:
+    """The one-line review summary of project slug, or an empty string."""
     mine = [i for i in items if "_error" not in i and slug_of(i) == slug]
     opened = [i for i in mine if is_open(i)]
     cutoff = today - timedelta(days=ANSWER_DAYS)
@@ -134,7 +177,9 @@ def summary_line(items: list[dict], slug: str, today: date) -> str:
             kinds.append(f"{actions} action{'s' if actions > 1 else ''}")
         if arbitrages:
             kinds.append(f"{arbitrages} arbitrage{'s' if arbitrages > 1 else ''}")
-        kinds_text = f" ({', '.join(kinds)})" if kinds else ""  # an invalid type is counted, not itemised
+        kinds_text = (
+            f" ({', '.join(kinds)})" if kinds else ""
+        )  # an invalid type is counted, not itemised
         parts.append(f"{len(opened)} ouvert{'s' if len(opened) > 1 else ''}{kinds_text}")
     if answered:
         parts.append(f"{len(answered)} répondu{'s' if len(answered) > 1 else ''} < {ANSWER_DAYS} j")
@@ -144,11 +189,13 @@ def summary_line(items: list[dict], slug: str, today: date) -> str:
 
 
 def default_dir() -> Path | None:
+    """The review folder under $BRAIN_PATH, or None when it is not set."""
     brain = os.environ.get("BRAIN_PATH")
     return Path(brain) / "inbox" / "review" if brain else None
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the `check` or `summary` command."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     check = sub.add_parser("check")

@@ -1,4 +1,5 @@
 """LocalBrain.md is the one vault map: every path it names must exist in the vault."""
+
 import os
 import re
 from pathlib import Path
@@ -24,10 +25,14 @@ def table_paths():
 
 
 def expand(span):
+    """Expand the {a,b} brace alternatives of a path span into plain paths."""
     m = BRACES.search(span)
     if m:
-        return [p for alt in m.group(1).split(",")
-                for p in expand(span[:m.start()] + alt + span[m.end():])]
+        return [
+            p
+            for alt in m.group(1).split(",")
+            for p in expand(span[: m.start()] + alt + span[m.end() :])
+        ]
     kept = []
     for seg in span.split("/"):
         if "<" in seg or "YYYY" in seg or "…" in seg:
@@ -38,6 +43,7 @@ def expand(span):
 
 
 def test_every_mapped_path_exists():
+    """Every mapped path exists."""
     brain = os.environ.get("BRAIN_PATH")
     if not brain:
         pytest.skip("BRAIN_PATH is unset: no vault to check")
@@ -46,18 +52,33 @@ def test_every_mapped_path_exists():
 
 
 def test_table_names_current_paths():
+    """Table names current paths."""
     paths = table_paths()
-    for want in ["TASKS_REVIEW.base", "VEILLE.base", "inbox/review", "inbox/sensors",
-                 "inbox/insights", "inbox/daily/products", "inbox/daily/prompts", "ontologie/concepts", "ontologie/sujets",
-                 "ontologie/technologies", "ontologie/Technologies.base",
-                 "resources/knowledge/veille", "resources/queries/archive",
-                 "meta/harness-sessions", "raw", "archive"]:
+    for want in [
+        "TASKS_REVIEW.base",
+        "VEILLE.base",
+        "inbox/review",
+        "inbox/sensors",
+        "inbox/insights",
+        "inbox/daily/products",
+        "inbox/daily/prompts",
+        "ontologie/concepts",
+        "ontologie/sujets",
+        "ontologie/technologies",
+        "ontologie/Technologies.base",
+        "resources/knowledge/veille",
+        "resources/queries/archive",
+        "meta/harness-sessions",
+        "raw",
+        "archive",
+    ]:
         assert want in paths, want
     for gone in ["inbox/connections", "inbox/qa", "inbox/drafts"]:
         assert gone not in paths, gone
 
 
 def test_map_states_the_three_rules():
+    """Map states the three rules."""
     text = MAP.read_text()
     assert "Order of truth" in text
     assert "never `[[name]]`" in text

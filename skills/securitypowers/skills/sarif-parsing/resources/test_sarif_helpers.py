@@ -56,6 +56,7 @@ CI_GATE = re.compile(r"HIGH_COUNT=\$\(jq '\n(.*?)\n\s*' results\.sarif\)", re.DO
 
 
 def results_of(sarif: dict) -> list[dict]:
+    """Return every result of every run."""
     return [r for run in sarif["runs"] for r in run["results"]]
 
 
@@ -111,6 +112,7 @@ def test_naive_level_read_finds_nothing_on_codeql_output():
 
 
 def test_severity_inherited_from_rule_defaults():
+    """Severity inherited from rule defaults."""
     levels = {f.rule_id: f.level for f in extract_findings(load_sarif(NO_LEVEL))}
     assert levels == {
         "py/sql-injection": "error",  # defaultConfiguration.level, via ruleIndex
@@ -150,6 +152,7 @@ def test_null_or_fail_kind_resolves_from_the_rule(kind):
 
 
 def test_unmatched_rule_falls_back_to_sarif_default():
+    """Unmatched rule falls back to sarif default."""
     run = {"tool": {"driver": {"name": "tool-with-no-rule-metadata"}}}
     assert resolve_level({"ruleId": "r"}, run) == "warning"
     assert find_rule({"ruleId": "r"}, run) is None
@@ -186,6 +189,7 @@ def test_documented_jq_gate_reports_errors_from_rule_defaults():
 
 
 def test_jq_and_python_resolution_agree():
+    """Jq and python resolution agree."""
     level_fn = documented_level_fn(JQ_QUERIES)
     program = level_fn + r'[.runs[] as $run | $run.results[] | level($run)] | join(",")'
     for fixture in (NO_LEVEL, WITH_LEVEL):
@@ -194,6 +198,7 @@ def test_jq_and_python_resolution_agree():
 
 
 def test_skill_and_reference_publish_the_same_resolution():
+    """Skill and reference publish the same resolution."""
     assert documented_level_fn(SKILL) == documented_level_fn(JQ_QUERIES)
 
 
@@ -271,7 +276,7 @@ def test_no_documented_jq_command_filters_on_bare_result_level():
     for doc in (SKILL, JQ_QUERIES):
         text = doc.read_text()
         offenders, blocks = unresolved_severity(text)
-        assert offenders == [], f"{doc.name}: unresolved severity in {offenders}"
+        assert not offenders, f"{doc.name}: unresolved severity in {offenders}"
         scanned += blocks
         resolutions += text.count("level($run)")
     assert scanned >= 10, f"only {scanned} jq blocks found; block discovery is broken"
@@ -296,6 +301,7 @@ jq "$LEVEL_FN"'.runs[] as $run | $run.results[] | select(level($run) == "error")
 
 
 def result_at(uri: str) -> dict:
+    """Build a CodeQL-style result located at the given URI."""
     return {
         "ruleId": "py/sql-injection",
         "message": {"text": "This query depends on a user-provided value."},
@@ -313,6 +319,7 @@ def test_fingerprint_separates_identical_findings_in_different_directories():
 
 
 def test_deduplicate_keeps_a_finding_from_each_directory():
+    """Deduplicate keeps a finding from each directory."""
     sarif = {
         "version": "2.1.0",
         "runs": [
@@ -326,12 +333,14 @@ def test_deduplicate_keeps_a_finding_from_each_directory():
 
 
 def test_fingerprint_ignores_uri_scheme_and_percent_encoding():
+    """Fingerprint ignores uri scheme and percent encoding."""
     assert compute_fingerprint(result_at("file:///src/a%20b.py")) == compute_fingerprint(
         result_at("/src/a b.py")
     )
 
 
 def test_fingerprint_still_matches_the_same_finding_twice():
+    """Fingerprint still matches the same finding twice."""
     assert compute_fingerprint(result_at("app/auth/login.py")) == compute_fingerprint(
         result_at("app/auth/login.py")
     )

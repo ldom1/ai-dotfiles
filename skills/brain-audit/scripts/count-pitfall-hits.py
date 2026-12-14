@@ -16,6 +16,7 @@ date is the first vault commit with a line ending in that id. Then list the ids 
 pitfalls-archive.md hit in the window, as '... -- restore candidate'. Last line:
 '<N> unused · <M> restore candidates' (too-new ids are not counted).
 """
+
 import argparse
 import re
 import subprocess
@@ -31,40 +32,50 @@ def retired_map(pitfalls: Path) -> dict:
     """'^g7→^g2' pairs after '## Retired ids', resolved through chains."""
     m = {}
     if pitfalls.exists():
-        tail = re.split(r"^## Retired ids\s*$", pitfalls.read_text(), flags=re.M)[1:]
+        tail = re.split(r"^## Retired ids\s*$", pitfalls.read_text(), flags=re.MULTILINE)[1:]
         m = dict(re.findall(ID + "→" + ID, "".join(tail)))
+
     def current(i):
+        """Follow the retired-id chain from i to the id that replaced it."""
         for _ in range(len(m) + 1):
             if i not in m:
                 break
             i = m[i]
         return i
+
     return {old: current(old) for old in m}
 
 
 def has_sensor(i: str, rules: list) -> bool:
+    """Return True when a rule line ends with a '(sensor: ...)' suffix before ^i."""
     return any(re.search(rf"\(sensor:[^)]*\)\s*\^{i}\s*$", l) for l in rules)
 
 
 def load_rules(vault: Path) -> list:
-    rule_files = [vault / "resources/operational/ai-agents/pitfalls.md",
-                  *(vault / "resources/knowledge/patterns").glob("*-patterns.md")]
+    """Return every line of pitfalls.md and the *-patterns.md files in the vault."""
+    rule_files = [
+        vault / "resources/operational/ai-agents/pitfalls.md",
+        *(vault / "resources/knowledge/patterns").glob("*-patterns.md"),
+    ]
     return [l for f in rule_files if f.exists() for l in f.read_text().splitlines()]
 
 
 def open_drafts(vault: Path) -> int:
+    """Print the sensor drafts that still need an owner decision, then their count."""
     rules = load_rules(vault)
     n = 0
     for f in sorted((vault / "inbox/sensors").glob("*.md")):
         text = f.read_text()
-        pid = re.search(r"^pitfall:\s*\^([a-z]\d+)\s*$", text, re.M)
-        if (re.search(r"^\*\*Decision:\*\* (installed|rejected)", text, re.M)
-                or re.search(r"^\*\*Status:\*\* shipped", text, re.M)
-                or (pid and has_sensor(pid.group(1), rules))):
+        pid = re.search(r"^pitfall:\s*\^([a-z]\d+)\s*$", text, re.MULTILINE)
+        if (
+            re.search(r"^\*\*Decision:\*\* (installed|rejected)", text, re.MULTILINE)
+            or re.search(r"^\*\*Status:\*\* shipped", text, re.MULTILINE)
+            or (pid and has_sensor(pid.group(1), rules))
+        ):
             continue
-        if re.search(r"^\*\*Kind:\*\*.*not mechanizable", text, re.M):
+        if re.search(r"^\*\*Kind:\*\*.*not mechanizable", text, re.MULTILINE):
             state = "reject-only"
-        elif re.search(r"^\*\*Decision:\*\* accepted", text, re.M):
+        elif re.search(r"^\*\*Decision:\*\* accepted", text, re.MULTILINE):
             state = "accepted"
         else:
             state = "open"
@@ -112,15 +123,29 @@ def rule_added(vault: Path, rid: str) -> str | None:
     Today when git works but no commit holds the rule yet; None when git cannot answer."""
     try:
         out = subprocess.run(
-            ["git", "-C", str(vault), "log", "--reverse", "--format=%as",
-             "-G", rf"^- .*\^{rid}[[:space:]]*$", "--", f"{OPS}/pitfalls.md"],
-            capture_output=True, text=True, check=True).stdout.split()
+            [
+                "git",
+                "-C",
+                str(vault),
+                "log",
+                "--reverse",
+                "--format=%as",
+                "-G",
+                rf"^- .*\^{rid}[[:space:]]*$",
+                "--",
+                f"{OPS}/pitfalls.md",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
     except (OSError, subprocess.CalledProcessError):
         return None  # no git, or not a repo: age unknown
     return out[0] if out else date.today().isoformat()  # not committed yet: added today
 
 
 def unused(vault: Path, days: int) -> int:
+    """Print active pitfall ids with no session in the window and archived ids that were hit."""
     if not (vault / OPS / "pitfalls.md").exists():
         print(f"no such file: {vault / OPS / 'pitfalls.md'} (is BRAIN_PATH set?)", file=sys.stderr)
         return 2
@@ -144,13 +169,16 @@ def unused(vault: Path, days: int) -> int:
         logs = sessions.get(i)
         if logs:
             n = len(logs)
-            print(f"^{i} {n} session{'s' * (n != 1)}: {', '.join(sorted(logs))} -- restore candidate")
+            print(
+                f"^{i} {n} session{'s' * (n != 1)}: {', '.join(sorted(logs))} -- restore candidate"
+            )
             n_restore += 1
     print(f"{n_unused} unused · {n_restore} restore candidates")
     return 0
 
 
 def main() -> int:
+    """Parse the command line and print the pitfall hit counts or the requested list."""
     ap = argparse.ArgumentParser()
     ap.add_argument("brain_path", type=Path)
     ap.add_argument("--days", type=int, default=30)
@@ -165,8 +193,11 @@ def main() -> int:
     sessions = hit_sessions(vault, a.days)
 
     rules = load_rules(vault)
-    drafts = "\n".join(f.read_text() for f in (vault / "inbox/sensors").glob("*.md")) \
-        if (vault / "inbox/sensors").is_dir() else ""
+    drafts = (
+        "\n".join(f.read_text() for f in (vault / "inbox/sensors").glob("*.md"))
+        if (vault / "inbox/sensors").is_dir()
+        else ""
+    )
 
     candidates = 0
     for i, logs in sorted(sessions.items(), key=lambda kv: (-len(kv[1]), kv[0])):

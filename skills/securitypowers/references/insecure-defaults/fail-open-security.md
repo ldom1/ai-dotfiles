@@ -11,7 +11,8 @@ Read the default, not the flag name. `REQUIRE_AUTH` defaulting to `'false'` requ
 **Authentication disabled by default**
 ```python
 # File: config/security.py
-REQUIRE_AUTH = os.getenv('REQUIRE_AUTH', 'false').lower() == 'true'
+REQUIRE_AUTH = os.getenv("REQUIRE_AUTH", "false").lower() == "true"
+
 
 @app.before_request
 def check_auth():
@@ -33,11 +34,11 @@ app.use(cors({ origin: allowedOrigins }));
 **Debug mode enabled by default**
 ```python
 # File: config.py
-DEBUG = os.getenv('DEBUG', 'true').lower() != 'false'  # Default: true
+DEBUG = os.getenv("DEBUG", "true").lower() != "false"  # Default: true
 
 if DEBUG:
-    app.config['DEBUG'] = True
-    app.config['PROPAGATE_EXCEPTIONS'] = True
+    app.config["DEBUG"] = True
+    app.config["PROPAGATE_EXCEPTIONS"] = True
 ```
 **Why vulnerable:** Debug mode default. Stack traces leak sensitive info in production.
 
@@ -46,10 +47,10 @@ if DEBUG:
 **Authentication required by default**
 ```python
 # File: config/security.py
-REQUIRE_AUTH = os.getenv('REQUIRE_AUTH', 'true').lower() == 'true'  # Default: true
+REQUIRE_AUTH = os.getenv("REQUIRE_AUTH", "true").lower() == "true"  # Default: true
 
 # Or better - crash if not explicitly configured
-REQUIRE_AUTH = os.environ['REQUIRE_AUTH'].lower() == 'true'
+REQUIRE_AUTH = os.environ["REQUIRE_AUTH"].lower() == "true"
 ```
 
 **CORS requires explicit configuration**
@@ -66,5 +67,5 @@ app.use(cors({ origin: allowedOrigins }));
 **Debug mode disabled by default**
 ```python
 # File: config.py
-DEBUG = os.getenv('DEBUG', 'false').lower() == 'true'  # Default: false
+DEBUG = os.getenv("DEBUG", "false").lower() == "true"  # Default: false
 ```

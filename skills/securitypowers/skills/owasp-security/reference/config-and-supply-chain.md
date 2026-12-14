@@ -181,10 +181,10 @@ data "aws_iam_policy_document" "p" {
 
 ```python
 # UNSAFE (Django)
-DEBUG = True                          # tracebacks with settings and local variables
-ALLOWED_HOSTS = ["*"]                 # host header injection, cache poisoning
-SECRET_KEY = "dev-key-do-not-use"     # committed and predictable → forgeable sessions
-CORS_ALLOW_ALL_ORIGINS = True         # with credentials, any site reads authenticated responses
+DEBUG = True  # tracebacks with settings and local variables
+ALLOWED_HOSTS = ["*"]  # host header injection, cache poisoning
+SECRET_KEY = "dev-key-do-not-use"  # committed and predictable → forgeable sessions
+CORS_ALLOW_ALL_ORIGINS = True  # with credentials, any site reads authenticated responses
 SESSION_COOKIE_SECURE = False
 ```
 

@@ -7,6 +7,7 @@ No external dependencies beyond standard library.
 
 import hashlib
 import json
+import sys
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -19,7 +20,7 @@ SARIF_DEFAULT_LEVEL = "warning"
 
 
 @dataclass
-class Finding:
+class Finding:  # pylint: disable=too-many-instance-attributes  # flat record of one SARIF result
     """Structured representation of a SARIF result."""
 
     rule_id: str
@@ -38,13 +39,13 @@ class Finding:
 
 def load_sarif(path: str | Path) -> dict:
     """Load and parse a SARIF file."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
 def save_sarif(sarif: dict, path: str | Path, indent: int = 2) -> None:
     """Save SARIF data to file."""
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(sarif, f, indent=indent)
 
 
@@ -59,8 +60,7 @@ def normalize_path(uri: str, base_path: str = "") -> str:
         return ""
 
     # Remove file:// prefix
-    if uri.startswith("file://"):
-        uri = uri[7:]
+    uri = uri.removeprefix("file://")
 
     # URL decode
     uri = unquote(uri)
@@ -237,7 +237,7 @@ def group_by_rule(findings: list[Finding]) -> dict[str, list[Finding]]:
 
 def count_by_level(findings: list[Finding]) -> dict[str, int]:
     """Count findings by severity level."""
-    counts = defaultdict(int)
+    counts: defaultdict[str, int] = defaultdict(int)
     for f in findings:
         counts[f.level] += 1
     return dict(counts)
@@ -245,7 +245,7 @@ def count_by_level(findings: list[Finding]) -> dict[str, int]:
 
 def count_by_rule(findings: list[Finding]) -> dict[str, int]:
     """Count findings by rule ID."""
-    counts = defaultdict(int)
+    counts: defaultdict[str, int] = defaultdict(int)
     for f in findings:
         counts[f.rule_id] += 1
     return dict(counts)
@@ -296,7 +296,7 @@ def deduplicate(findings: list[Finding]) -> list[Finding]:
 
 def merge_sarif_files(*paths: str | Path) -> dict:
     """Merge multiple SARIF files into one."""
-    merged = {
+    merged: dict[str, Any] = {
         "version": "2.1.0",
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "runs": [],
@@ -365,20 +365,18 @@ def summary(findings: list[Finding]) -> dict:
         "total": len(findings),
         "by_level": count_by_level(findings),
         "by_rule": count_by_rule(findings),
-        "files_affected": len(set(f.file_path for f in findings if f.file_path)),
-        "rules_triggered": len(set(f.rule_id for f in findings)),
+        "files_affected": len({f.file_path for f in findings if f.file_path}),
+        "rules_triggered": len({f.rule_id for f in findings}),
     }
 
 
-# Example usage
-if __name__ == "__main__":
-    import sys
-
-    if len(sys.argv) < 2:
+def _main(argv: list[str]) -> None:
+    """Print a summary of the SARIF file named in argv[1]."""
+    if len(argv) < 2:
         print("Usage: uv run --no-project sarif_helpers.py <sarif_file>")
         sys.exit(1)
 
-    sarif = load_sarif(sys.argv[1])
+    sarif = load_sarif(argv[1])
 
     if not validate_version(sarif):
         print("Warning: SARIF version is not 2.1.0")
@@ -398,3 +396,8 @@ if __name__ == "__main__":
     print("\nTop 5 rules:")
     for rule, count in sorted(stats["by_rule"].items(), key=lambda x: -x[1])[:5]:
         print(f"  {rule}: {count}")
+
+
+# Example usage
+if __name__ == "__main__":
+    _main(sys.argv)

@@ -12,9 +12,9 @@ Existing matching dirs stay editable (legacy repos being migrated or archived).
 `$LAB_ROOT` comes from the environment, else from config/brain.env. Bad input fails open.
 The user can still run a denied command with `! <cmd>`.
 """
+
 import json
 import os
-import re
 import shlex
 import subprocess
 import sys
@@ -26,17 +26,24 @@ RULES = ROOT / "config" / "new-repo-guard.json"
 
 
 def lab_root() -> str:
+    """The lab root from `$LAB_ROOT`, else from config/brain.env, else an empty string."""
     if os.environ.get("LAB_ROOT"):
         return os.environ["LAB_ROOT"]
     env = ROOT / "config" / "brain.env"
     if not env.is_file():
         return ""
-    out = subprocess.run(["bash", "-c", 'set -a; . "$1" >/dev/null 2>&1; printf %s "${LAB_ROOT-}"', "_", str(env)],
-                         capture_output=True, text=True, timeout=5)
+    out = subprocess.run(
+        ["bash", "-c", 'set -a; . "$1" >/dev/null 2>&1; printf %s "${LAB_ROOT-}"', "_", str(env)],
+        capture_output=True,
+        text=True,
+        timeout=5,
+        check=False,
+    )
     return out.stdout.strip()
 
 
 def expand(word: str, cwd: str, lab: str) -> str:
+    """Expand `$LAB_ROOT`, `$HOME` and `~` in a command word and make it an absolute path."""
     home = os.environ.get("HOME", "")
     for var, val in (("${LAB_ROOT}", lab), ("$LAB_ROOT", lab), ("${HOME}", home), ("$HOME", home)):
         word = word.replace(var, val)
@@ -56,6 +63,7 @@ def top_dir(path: str, lab: str) -> str | None:
 
 
 def hit(path: str, lab: str, rules: list, new_only: bool = True):
+    """The first rule whose `dir_glob` matches the top dir of path, or None."""
     top = top_dir(path, lab)
     if not top or (new_only and os.path.isdir(top)):
         return None
@@ -63,6 +71,7 @@ def hit(path: str, lab: str, rules: list, new_only: bool = True):
 
 
 def words(cmd: str) -> list[str]:
+    """Split a command into shell words, or on whitespace when the quotes do not balance."""
     try:
         lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()<>")
         lex.whitespace_split = True
@@ -72,17 +81,28 @@ def words(cmd: str) -> list[str]:
 
 
 def check_bash(cmd: str, cwd: str, lab: str, rules: list):
-    ws = [x for w in words(cmd) for x in (words(w) if " " in w or "\n" in w else [w])]  # bash -c '…', one level
+    """The rule hit by a Bash command that creates a forbidden repo dir, or None."""
+    ws = [
+        x for w in words(cmd) for x in (words(w) if " " in w or "\n" in w else [w])
+    ]  # bash -c '…', one level
     for i in range(len(ws) - 2):
-        if ws[i:i + 3] == ["gh", "repo", "create"]:
-            args = [w for w in ws[i + 3:] if not w.startswith("-") and not set(w) <= set(";&|()<>")][:1]
+        if ws[i : i + 3] == ["gh", "repo", "create"]:
+            args = [
+                w for w in ws[i + 3 :] if not w.startswith("-") and not set(w) <= set(";&|()<>")
+            ][:1]
             for name in args + [cwd]:
                 base = os.path.basename(name.rstrip("/"))
                 rule = next((r for r in rules if fnmatchcase(base, r["dir_glob"])), None)
                 if rule:
                     return rule
     for w in ws:
-        if not w or set(w) <= set(";&|()<>") or any(c in w for c in "*?[") or w.startswith("-") and "=" not in w:
+        if (
+            not w
+            or set(w) <= set(";&|()<>")
+            or any(c in w for c in "*?[")
+            or w.startswith("-")
+            and "=" not in w
+        ):
             continue
         rule = hit(expand(w, cwd, lab), lab, rules)
         if rule:
@@ -91,6 +111,7 @@ def check_bash(cmd: str, cwd: str, lab: str, rules: list):
 
 
 def main() -> int:
+    """Deny the tool call when it would create a repo that a rule forbids."""
     try:
         event = json.load(sys.stdin)
         rules = json.loads(RULES.read_text())["rules"]
@@ -111,9 +132,16 @@ def main() -> int:
         rule = None
     if not rule:
         return 0
-    reason = f"new-repo-guard {rule['id']}: {rule['why']} Not run. Ask the user; they can run it with ! if intended."
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                             "permissionDecisionReason": reason}}))
+    reason = (
+        f"new-repo-guard {rule['id']}: {rule['why']} "
+        "Not run. Ask the user; they can run it with ! if intended."
+    )
+    decision = {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": reason,
+    }
+    print(json.dumps({"hookSpecificOutput": decision}))
     return 0
 
 

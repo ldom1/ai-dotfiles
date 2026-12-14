@@ -13,12 +13,14 @@ SYNC = Path(__file__).parent.parent / "sync.sh"
 
 
 def git(cwd: Path, *args: str) -> str:
+    """Run git in cwd and return its stdout."""
     return subprocess.run(
         ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
     ).stdout
 
 
 def init_repo(path: Path) -> None:
+    """Initialise a git repo on main with a test identity."""
     git(path, "init", "-q", "-b", "main")
     git(path, "config", "user.email", "t@example.com")
     git(path, "config", "user.name", "t")
@@ -61,10 +63,14 @@ def setup(tmp_path: Path) -> tuple[Path, Path, dict]:
 
 
 def run(script: Path, cmd: str, env: dict) -> subprocess.CompletedProcess:
-    return subprocess.run(["bash", str(script), cmd], env=env, capture_output=True, text=True)
+    """Run sync.sh with the given command and environment."""
+    return subprocess.run(
+        ["bash", str(script), cmd], env=env, capture_output=True, text=True, check=False
+    )
 
 
 def test_conflicting_pop_restores_upstream_and_keeps_stash(tmp_path: Path) -> None:
+    """Conflicting pop restores upstream and keeps stash."""
     vault, script, env = setup(tmp_path)
     run(script, "start", env)
 
@@ -78,9 +84,12 @@ def test_conflicting_pop_restores_upstream_and_keeps_stash(tmp_path: Path) -> No
 
 
 def test_end_refuses_to_commit_conflict_markers(tmp_path: Path) -> None:
+    """End refuses to commit conflict markers."""
     vault, script, env = setup(tmp_path)
     git(vault, "checkout", "-q", "--", ".")
-    (vault / "note.md").write_text("<<<<<<< Updated upstream\nup\n=======\nlocal\n>>>>>>> Stashed changes\n")
+    (vault / "note.md").write_text(
+        "<<<<<<< Updated upstream\nup\n=======\nlocal\n>>>>>>> Stashed changes\n"
+    )
     head = git(vault, "rev-parse", "HEAD")
 
     result = run(script, "end", env)
@@ -96,7 +105,9 @@ def test_end_refuses_unmerged_index(tmp_path: Path) -> None:
     vault, script, env = setup(tmp_path)
     git(vault, "stash", "push", "-q")
     git(vault, "pull", "-q", "--no-rebase", "origin", "main")
-    pop = subprocess.run(["git", "stash", "pop"], cwd=vault, capture_output=True, text=True)
+    pop = subprocess.run(
+        ["git", "stash", "pop"], cwd=vault, capture_output=True, text=True, check=False
+    )
     assert pop.returncode != 0
     assert "note.md" in git(vault, "diff", "--name-only", "--diff-filter=U")
     head = git(vault, "rev-parse", "HEAD")
@@ -109,10 +120,15 @@ def test_end_refuses_unmerged_index(tmp_path: Path) -> None:
 
 
 def test_end_refuses_conflict_markers_in_a_large_diff(tmp_path: Path) -> None:
-    """`git diff | grep -q` under pipefail: grep stops early, git diff gets SIGPIPE, the guard is skipped."""
+    """`git diff | grep -q` under pipefail: grep stops early, git diff gets SIGPIPE.
+
+    The conflict-marker guard was skipped.
+    """
     vault, script, env = setup(tmp_path)
     git(vault, "checkout", "-q", "--", ".")
-    (vault / "a.md").write_text("<<<<<<< Updated upstream\nup\n=======\nlocal\n>>>>>>> Stashed changes\n")
+    (vault / "a.md").write_text(
+        "<<<<<<< Updated upstream\nup\n=======\nlocal\n>>>>>>> Stashed changes\n"
+    )
     (vault / "z.md").write_text("line of filler text\n" * 200_000)
     head = git(vault, "rev-parse", "HEAD")
 

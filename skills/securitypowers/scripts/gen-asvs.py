@@ -4,6 +4,7 @@
 Usage: gen-asvs.py <OWASP_Application_Security_Verification_Standard_5.0.0_en.csv> <out.md>
 Source: https://github.com/OWASP/ASVS/releases (asset *_en.csv), CC BY-SA 4.0.
 """
+
 import csv
 import sys
 from collections import Counter
@@ -28,19 +29,27 @@ def _cell(text: str) -> str:
 
 
 def render(rows: list[dict[str, str]]) -> str:
+    """Return the Markdown document: a header, then one table per chapter."""
     levels = Counter((r.get("L") or "").strip() or "?" for r in rows)
-    out = [HEADER.format(total=len(rows), l1=levels["1"], l2=levels["2"], l3=levels["3"], unknown=levels["?"])]
+    out = [
+        HEADER.format(
+            total=len(rows), l1=levels["1"], l2=levels["2"], l3=levels["3"], unknown=levels["?"]
+        )
+    ]
     chapter = None
     for r in rows:
         if r["chapter_id"] != chapter:
             chapter = r["chapter_id"]
-            out.append(f"\n## {chapter} {r['chapter_name']}\n\n| ID | L | Requirement |\n|---|---|---|")
+            out.append(
+                f"\n## {chapter} {r['chapter_name']}\n\n| ID | L | Requirement |\n|---|---|---|"
+            )
         level = (r.get("L") or "").strip() or "?"
         out.append(f"| {r['req_id']} | {level} | {_cell(r['req_description'])} |")
     return "\n".join(out) + "\n"
 
 
 def main(argv: list[str]) -> int:
+    """Read the CSV given in argv[1] and write the Markdown grid to argv[2]."""
     if len(argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2

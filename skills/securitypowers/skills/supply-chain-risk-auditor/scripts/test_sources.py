@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
+
 import sources
 from sources import (
     Http,
@@ -49,16 +50,19 @@ from sources import (
     ],
 )
 def test_normalize_repo(raw: str, expected: str):
+    """Normalize repo."""
     assert normalize_repo(raw) == expected
 
 
 def test_non_github_repo_is_an_identifier_error_not_an_api_failure(tmp_path: Path):
+    """Non github repo is an identifier error not an api failure."""
     http = Http(tmp_path, offline=True)
     with pytest.raises(RepoIdentifierError):
         github_repo(http, "https://sr.ht/~someone/project", None)
 
 
 def test_bot_heuristic_is_conservative():
+    """Bot heuristic is conservative."""
     for account in ("dependabot", "renovate", "github-actions", "release-bot", "ci"):
         assert looks_automated(account), account
     for account in ("alice", "robotics-lab", "botanist"):
@@ -68,29 +72,35 @@ def test_bot_heuristic_is_conservative():
 # ------------------------------------------------------------------- OSV batching
 
 
-class RecordingHttp:
+class RecordingHttp:  # pylint: disable=too-few-public-methods  # duck-types Http.post_json only
+    """Duck-typed client that records the OSV payloads and answers from a script."""
+
     def __init__(self, responses: list[dict]):
         self.responses = list(responses)
         self.payloads: list[dict] = []
 
-    def post_json(self, url: str, payload: dict) -> dict:
+    def post_json(self, _url: str, payload: dict) -> dict:
+        """Record the payload and return the next scripted response."""
         self.payloads.append(payload)
         return self.responses.pop(0)
 
 
 def test_osv_results_are_positional_so_same_name_twice_works():
+    """Osv results are positional so same name twice works."""
     http = RecordingHttp([{"results": [{"vulns": [{"id": "GHSA-1"}]}, {}]}])
     ids = osv_advisories(http, [("npm", "inner", "3.0.0"), ("npm", "inner", "3.1.0")])
     assert ids == [["GHSA-1"], []]
 
 
 def test_osv_result_count_mismatch_is_refused():
+    """Osv result count mismatch is refused."""
     http = RecordingHttp([{"results": [{}]}])
     with pytest.raises(Unavailable, match="positional"):
         osv_advisories(http, [("npm", "a", "1"), ("npm", "b", "2")])
 
 
 def test_osv_batches_chunk_at_500():
+    """Osv batches chunk at 500."""
     http = RecordingHttp([{"results": [{}] * 500}, {"results": [{}]}])
     queries = [("npm", f"pkg-{i}", "1.0.0") for i in range(501)]
     assert len(osv_advisories(http, queries)) == 501
@@ -100,16 +110,17 @@ def test_osv_batches_chunk_at_500():
 # ----------------------------------------------------------------- caching client
 
 
-def seed(http: Http, method: str, url: str, payload: object, body: str = "") -> Path:
-    path = http._path(method, url, body)
-    if payload is None:
-        http._write_cache(path, {}, 404)
-    else:
-        http._write_cache(path, payload, 200)
+def seed(http: Http, method: str, url: str, payload: dict | None, body: str = "") -> Path:
+    """Write one canned response through Http's own cache writer; return its cache path."""
+    # The tests seed through Http's own cache writer, so they must reach its private methods.
+    path = http._path(method, url, body)  # pylint: disable=protected-access
+    status, data = (404, {}) if payload is None else (200, payload)
+    http._write_cache(path, data, status)  # pylint: disable=protected-access
     return path
 
 
 def test_offline_serves_seeded_entries(tmp_path: Path):
+    """Offline serves seeded entries."""
     http = Http(tmp_path, offline=True)
     seed(http, "GET", "https://example.com/x", {"ok": 1})
     assert http.get_json("https://example.com/x") == {"ok": 1}
@@ -117,6 +128,7 @@ def test_offline_serves_seeded_entries(tmp_path: Path):
 
 
 def test_cached_404_stays_not_found(tmp_path: Path):
+    """Cached 404 stays not found."""
     http = Http(tmp_path, offline=True)
     seed(http, "GET", "https://example.com/gone", None)
     with pytest.raises(NotFound):
@@ -124,12 +136,14 @@ def test_cached_404_stays_not_found(tmp_path: Path):
 
 
 def test_offline_miss_is_unavailable_not_a_verdict(tmp_path: Path):
+    """Offline miss is unavailable not a verdict."""
     http = Http(tmp_path, offline=True)
     with pytest.raises(Unavailable, match="offline"):
         http.get_json("https://example.com/never-fetched")
 
 
 def test_truncated_cache_entry_is_dropped(tmp_path: Path):
+    """Truncated cache entry is dropped."""
     http = Http(tmp_path, offline=True)
     path = seed(http, "GET", "https://example.com/x", {"ok": 1})
     path.write_text('{"__meta": {"fetched_at"')
@@ -190,6 +204,7 @@ def test_missing_getuid_reports_a_caveat_instead_of_crashing(
 
 
 def test_auth_marker_partitions_the_cache(tmp_path: Path):
+    """Auth marker partitions the cache."""
     anon = Http(tmp_path, offline=True, auth_marker="anon")
     seed(anon, "GET", "https://api.github.com/repos/a/b", None)
     authed = Http(tmp_path, offline=True, auth_marker="gh")
@@ -200,6 +215,7 @@ def test_auth_marker_partitions_the_cache(tmp_path: Path):
 
 
 def test_stale_entries_refetch_when_online(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Stale entries refetch when online."""
     http = Http(tmp_path, offline=False)
     path = seed(http, "GET", "https://example.com/x", {"old": True})
     stored = json.loads(path.read_text())
@@ -211,6 +227,7 @@ def test_stale_entries_refetch_when_online(tmp_path: Path, monkeypatch: pytest.M
 
 
 def test_rate_limit_retries_once_then_gives_up(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Rate limit retries once then gives up."""
     limited = Message()
     limited["x-ratelimit-remaining"] = "0"
     responses = [
@@ -231,7 +248,10 @@ def test_rate_limit_retries_once_then_gives_up(tmp_path: Path, monkeypatch: pyte
 
 
 class _RedirectingHandler(BaseHTTPRequestHandler):
-    def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler's required casing
+    """Serve a 301 on /old and a JSON body on any other path."""
+
+    def do_GET(self):  # pylint: disable=invalid-name  # http.server dispatches on this name
+        """Redirect /old to /new; answer anything else with `{"moved": true}`."""
         if self.path == "/old":
             self.send_response(301)
             self.send_header("Location", "/new")
@@ -249,6 +269,7 @@ class _RedirectingHandler(BaseHTTPRequestHandler):
 
 
 def test_client_follows_redirects(tmp_path: Path):
+    """Client follows redirects."""
     server = HTTPServer(("127.0.0.1", 0), _RedirectingHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -264,13 +285,17 @@ def test_client_follows_redirects(tmp_path: Path):
 # ----------------------------------------------------------------- security policy
 
 
-class PolicyHttp:
+class PolicyHttp:  # pylint: disable=too-few-public-methods  # duck-types Http.get_json only
     """Duck-typed client that answers SECURITY.md probes from a script."""
 
-    def __init__(self, outcomes: list[object]):
+    def __init__(self, outcomes: list[dict | Exception]):
         self.outcomes = list(outcomes)
 
-    def get_json(self, url: str, headers: dict | None = None) -> dict:
+    # Mirrors Http.get_json's signature; callers pass `headers=` by keyword.
+    def get_json(  # pylint: disable=unused-argument
+        self, _url: str, headers: dict | None = None
+    ) -> dict:
+        """Raise the next scripted outcome if it is an error, else return it."""
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
@@ -278,14 +303,17 @@ class PolicyHttp:
 
 
 def test_policy_found_at_the_first_candidate():
+    """Policy found at the first candidate."""
     assert _security_policy(PolicyHttp([{}]), "acme/repo", {}) is True
 
 
 def test_policy_absent_only_when_every_probe_is_a_404():
+    """Policy absent only when every probe is a 404."""
     http = PolicyHttp([NotFound("404")] * 5)
     assert _security_policy(http, "acme/repo", {}) is False
 
 
 def test_policy_unknown_when_any_probe_fails_for_other_reasons():
+    """Policy unknown when any probe fails for other reasons."""
     http = PolicyHttp([NotFound("404"), Unavailable("rate limited")] + [NotFound("404")] * 3)
     assert _security_policy(http, "acme/repo", {}) is None

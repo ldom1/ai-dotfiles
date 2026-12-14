@@ -242,7 +242,8 @@ def _finding_rows(hits: list[tuple[dict, list]]) -> list[str]:
     for dep, flags in sorted(hits, key=lambda x: (-len(x[1]), x[0]["name"])):
         detail = _safe_text("; ".join(s["detail"] for _, s in flags))
         rows.append(
-            f"| `{_safe_code_cell(dep['name'])}` | {_safe_text(_version_label(dep))} | {_volume(dep)} | {detail} |"
+            f"| `{_safe_code_cell(dep['name'])}` | {_safe_text(_version_label(dep))} "
+            f"| {_volume(dep)} | {detail} |"
         )
     return rows
 
@@ -279,21 +280,25 @@ def findings_section(artifact: dict, criteria: tuple[str, ...], heading: str) ->
         (
             [(d, f) for d, f in hits if d.get("dev") is True],
             "Build-time only",
-            "Declared as development dependencies. A compromise here reaches build and CI "
-            "hosts rather than users of the shipped artifact.",
+            (
+                "Declared as development dependencies. A compromise here reaches build and CI "
+                "hosts rather than users of the shipped artifact."
+            ),
         ),
         (
             [(d, f) for d, f in hits if d.get("dev") is None],
             "Production or build-time not declared",
-            "These manifests draw no distinction between runtime and development "
-            "dependencies — go.mod has no dev section — so whether these reach a shipped "
-            "artifact cannot be read from the manifest.",
+            (
+                "These manifests draw no distinction between runtime and development "
+                "dependencies — go.mod has no dev section — so whether these reach a shipped "
+                "artifact cannot be read from the manifest."
+            ),
         ),
     )
-    for rows, heading, preamble in groups:
+    for rows, group_heading, preamble in groups:
         if not rows:
             continue
-        out += [f"### {heading}", ""]
+        out += [f"### {group_heading}", ""]
         if preamble:
             out += [preamble, ""]
         out += _finding_rows(rows)
@@ -321,9 +326,12 @@ def _transitive_summary(transitive: dict) -> str:
             f"be checked**: {transitive['reason'] or 'the sweep did not complete'}."
         )
     if transitive["flagged"]:
+        carries = plural(
+            len(transitive["flagged"]), "transitive package carries", "transitive packages carry"
+        )
         return (
-            f"- **{plural(len(transitive['flagged']), 'transitive package carries', 'transitive packages carry')} "
-            f"known advisories** at the locked versions — see Transitive advisories." + caveat
+            f"- **{carries} known advisories** at the locked versions — see Transitive advisories."
+            + caveat
         )
     if not checkable:
         return (
@@ -360,28 +368,34 @@ def transitive_section(artifact: dict) -> list[str]:
     checkable = transitive["total"] - len(unverifiable)
     if checkable and transitive["checked"] < checkable:
         out += [
-            f"{checkable} packages beyond the direct set are resolved by {src}, "
-            f"but none was checked: "
-            f"{transitive['reason'] or 'the sweep did not complete'}.",
+            (
+                f"{checkable} packages beyond the direct set are resolved by {src}, "
+                f"but none was checked: "
+                f"{transitive['reason'] or 'the sweep did not complete'}."
+            ),
             "",
         ]
         return out
     if not transitive["flagged"]:
         if checkable:
             out += [
-                f"No known advisory affects any of the {checkable} registry-verified "
-                f"packages beyond the direct set (resolved by {src}), at the locked "
-                f"versions. Only advisories were checked at this depth; every other "
-                f"criterion in this report describes direct dependencies only.",
+                (
+                    f"No known advisory affects any of the {checkable} registry-verified "
+                    f"packages beyond the direct set (resolved by {src}), at the locked "
+                    f"versions. Only advisories were checked at this depth; every other "
+                    f"criterion in this report describes direct dependencies only."
+                ),
                 "",
             ]
         out += _unverifiable_lines(transitive)
         return out
     out += [
-        f"{plural(len(transitive['flagged']), 'package', 'packages')} of the "
-        f"{checkable} registry-verified packages beyond the direct set (resolved by "
-        f"{src}) {'carries' if len(transitive['flagged']) == 1 else 'carry'} known "
-        f"advisories at the locked versions. Only advisories were checked at this depth.",
+        (
+            f"{plural(len(transitive['flagged']), 'package', 'packages')} of the "
+            f"{checkable} registry-verified packages beyond the direct set (resolved by "
+            f"{src}) {'carries' if len(transitive['flagged']) == 1 else 'carry'} known "
+            f"advisories at the locked versions. Only advisories were checked at this depth."
+        ),
         "",
         "| Package | Version | Reaches | Advisories |",
         "|---|---|---|---|",
@@ -413,9 +427,11 @@ def _unverifiable_lines(transitive: dict) -> list[str]:
     if not entries:
         return []
     out = [
-        f"{plural(len(entries), 'entry', 'entries')} in the lockfile could not be "
-        f"verified against a public registry and "
-        f"{'was' if len(entries) == 1 else 'were'} not checked for advisories:",
+        (
+            f"{plural(len(entries), 'entry', 'entries')} in the lockfile could not be "
+            f"verified against a public registry and "
+            f"{'was' if len(entries) == 1 else 'were'} not checked for advisories:"
+        ),
         "",
     ]
     for entry in entries[:10]:
@@ -443,9 +459,11 @@ def production_section(artifact: dict) -> list[str]:
     if not production:
         if undeclared:
             out += [
-                f"No manifest here declares which dependencies are development-only, so "
-                f"none of the {len(undeclared)} can be identified as production or not. "
-                f"Advisory status for all of them is in the findings and coverage below.",
+                (
+                    f"No manifest here declares which dependencies are development-only, so "
+                    f"none of the {len(undeclared)} can be identified as production or not. "
+                    f"Advisory status for all of them is in the findings and coverage below."
+                ),
                 "",
             ]
         else:
@@ -456,9 +474,11 @@ def production_section(artifact: dict) -> list[str]:
             ]
         return out
     out += [
-        f"{plural(len(production), 'dependency', 'dependencies')} "
-        f"{'is' if len(production) == 1 else 'are'} declared as runtime dependencies and "
-        f"ship in the built artifact. Advisory status is given for every one, clean or not.",
+        (
+            f"{plural(len(production), 'dependency', 'dependencies')} "
+            f"{'is' if len(production) == 1 else 'are'} declared as runtime dependencies and "
+            f"ship in the built artifact. Advisory status is given for every one, clean or not."
+        ),
         "",
         "| Dependency | Version | Advisories | Other findings |",
         "|---|---|---|---|",
@@ -473,8 +493,8 @@ def production_section(artifact: dict) -> list[str]:
             LABELS.get(c, c) for c in dep["flagged"] if c != "advisories" and c not in UPSTREAM_ONLY
         ]
         out.append(
-            f"| `{_safe_code_cell(dep['name'])}` | {_safe_text(_version_label(dep))} | {_safe_text(verdict)} "
-            f"| {_safe_text(', '.join(others) or '—')} |"
+            f"| `{_safe_code_cell(dep['name'])}` | {_safe_text(_version_label(dep))} "
+            f"| {_safe_text(verdict)} | {_safe_text(', '.join(others) or '—')} |"
         )
     out.append("")
     return out
@@ -789,6 +809,7 @@ def render(artifact: dict) -> str:
 
 
 def main() -> int:
+    """Render the collector JSON named on the command line as a Markdown report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifact", type=Path, help="collector JSON")
     parser.add_argument("--out", type=Path, help="write Markdown here (default: stdout)")

@@ -13,10 +13,12 @@ The finding needs both halves: enabled-by-default *and* an exposure path. A verb
 # File: app.py
 @app.errorhandler(Exception)
 def handle_error(error):
-    return jsonify({
-        'error': str(error),
-        'traceback': traceback.format_exc()  # Leaks internal paths, library versions
-    }), 500
+    return jsonify(
+        {
+            "error": str(error),
+            "traceback": traceback.format_exc(),  # Leaks internal paths, library versions
+        }
+    ), 500
 ```
 **Why vulnerable:** Exposes internal implementation details to attackers.
 
@@ -50,8 +52,8 @@ catch (SQLException e) {
 # File: app.py
 @app.errorhandler(Exception)
 def handle_error(error):
-    logger.exception('Request failed', exc_info=error)  # Logs full trace
-    return jsonify({'error': 'Internal server error'}), 500  # Generic to user
+    logger.exception("Request failed", exc_info=error)  # Logs full trace
+    return jsonify({"error": "Internal server error"}), 500  # Generic to user
 ```
 
 **Environment-aware debug settings**

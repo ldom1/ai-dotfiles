@@ -20,6 +20,8 @@ _VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:a(\d+))?")
 @functools.total_ordering
 @dataclass(frozen=True)
 class Version:
+    """A release (X.Y.Z) or alpha (X.Y.ZaN) version that sorts a release after its alphas."""
+
     major: int
     minor: int
     micro: int
@@ -27,17 +29,20 @@ class Version:
 
     @property
     def base(self) -> Version:
+        """Return the same version without the alpha number."""
         return Version(self.major, self.minor, self.micro)
 
     def _key(self) -> tuple:
-        # A release sorts after every alpha of the same X.Y.Z.
+        """Return the sort key; a release sorts after every alpha of the same X.Y.Z."""
         alpha = math.inf if self.alpha is None else self.alpha
         return (self.major, self.minor, self.micro, alpha)
 
     def __lt__(self, other: Version) -> bool:
+        """Order versions by their sort key."""
         return self._key() < other._key()
 
     def __str__(self) -> str:
+        """Format as X.Y.Z or X.Y.ZaN."""
         suffix = f"a{self.alpha}" if self.alpha is not None else ""
         return f"{self.major}.{self.minor}.{self.micro}{suffix}"
 
@@ -46,6 +51,7 @@ ZERO = Version(0, 0, 0)
 
 
 def parse_tag(name: str, prefix: str) -> Version | None:
+    """Parse a tag name into a Version, or None when it does not match prefix and format."""
     if not name.startswith(prefix):
         return None
     match = _VERSION_RE.fullmatch(name[len(prefix) :])
@@ -56,11 +62,14 @@ def parse_tag(name: str, prefix: str) -> Version | None:
 
 
 def _versions(tag_names: list[str], prefix: str) -> list[Version]:
+    """Return the Versions parsed from the tag names that match prefix."""
     return [v for v in (parse_tag(n, prefix) for n in tag_names) if v is not None]
 
 
 @dataclass(frozen=True)
 class CommitTypeSummary:
+    """Which commit types a range holds: feat, fix/enh, breaking, or any versionable one."""
+
     has_feat: bool
     has_fix_or_enh: bool
     has_breaking: bool
@@ -93,9 +102,7 @@ def summarize_commits(commit_messages: list[str]) -> CommitTypeSummary:
     )
 
 
-def compute_candidate_version(
-    current_final: Version, summary: CommitTypeSummary
-) -> Version | None:
+def compute_candidate_version(current_final: Version, summary: CommitTypeSummary) -> Version | None:
     """fix/enh -> patch; feat -> minor; breaking -> major, or minor while X is 0.
     Nothing versionable -> None (the caller skips tag creation)."""
     if not summary.has_versionable:
@@ -109,18 +116,18 @@ def compute_candidate_version(
 
 
 def highest_final_tag(tag_names: list[str], prefix: str) -> Version | None:
+    """Return the highest release version among the tags, or None."""
     finals = [v for v in _versions(tag_names, prefix) if v.alpha is None]
     return max(finals) if finals else None
 
 
 def highest_alpha_tag(tag_names: list[str], prefix: str) -> Version | None:
+    """Return the highest alpha version among the tags, or None."""
     alphas = [v for v in _versions(tag_names, prefix) if v.alpha is not None]
     return max(alphas) if alphas else None
 
 
-def highest_prerelease_for_candidate(
-    tag_names: list[str], candidate: Version, prefix: str
-) -> int:
+def highest_prerelease_for_candidate(tag_names: list[str], candidate: Version, prefix: str) -> int:
     """Highest existing alpha N for this exact X.Y.Z (0 if none). A tag for a
     different X.Y.Z line is not consulted, so a new candidate line starts at a1."""
     return max(
@@ -139,6 +146,7 @@ def next_prerelease_version(
     existing_tag_names: list[str],
     prefix: str,
 ) -> Version | None:
+    """Return the next alpha for the candidate version, or None when nothing is versionable."""
     candidate = compute_candidate_version(current_final, summary)
     if candidate is None:
         return None

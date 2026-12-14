@@ -1,6 +1,6 @@
 ---
 name: git-commit
-description: Validate and build a git commit message following type(scope): description convention. MUST be invoked before ANY git commit command — no exceptions.
+description: "Validate and build a git commit message following type(scope): description convention. MUST be invoked before ANY git commit command — no exceptions."
 user-invocable: true
 ---
 

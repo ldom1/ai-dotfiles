@@ -33,10 +33,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from email.message import Message
 from pathlib import Path
 from shutil import which
+from typing import Any
 
 from model import SCORECARD_CHECKS
 
@@ -66,6 +68,8 @@ class NotFound(Unavailable):
 
 @dataclass
 class CacheEntry:
+    """A cached JSON response and how old it is."""
+
     body: dict
     age_seconds: float
 
@@ -241,7 +245,7 @@ class Http:
         body = json.dumps(payload, sort_keys=True) if payload else ""
         path = self._path(method, url, body)
         entry = self._read_cache(path)
-        if self._usable(entry):
+        if entry is not None and self._usable(entry):
             return self._serve(entry, url)
         if entry is not None:
             self.stats["stale"] += 1
@@ -263,9 +267,11 @@ class Http:
         return data
 
     def get_json(self, url: str, headers: dict | None = None) -> dict:
+        """GET a URL and return its JSON body."""
         return self._request("GET", url, headers or {}, None)
 
     def post_json(self, url: str, payload: dict) -> dict:
+        """POST a JSON payload and return the JSON answer."""
         return self._request("POST", url, {}, payload)
 
 
@@ -327,7 +333,7 @@ def looks_automated(account: str) -> bool:
     return lowered in {"bot", "ci"} or any(hint in lowered for hint in _AUTOMATION_HINTS)
 
 
-def _maintainer_names(raw: object) -> list[str]:
+def _maintainer_names(raw: Iterable[Any] | None) -> list[str]:
     """Registry maintainer lists hold dicts now and bare strings in older packuments."""
     names = []
     for entry in raw or []:
@@ -372,6 +378,7 @@ def npm_metadata(http: Http, name: str) -> dict:
 
 
 def npm_downloads(http: Http, name: str) -> int:
+    """Return the last-week download count of an npm package."""
     quoted = urllib.parse.quote(name, safe="@").replace("/", "%2F")
     data = http.get_json(f"https://api.npmjs.org/downloads/point/last-week/{quoted}")
     count = data.get("downloads")
@@ -680,4 +687,5 @@ def pip_audit_vulnerable(requirements: Path) -> set[str]:
 
 
 def polite_pause(seconds: float = 0.05) -> None:
+    """Sleep briefly between registry requests."""
     time.sleep(seconds)

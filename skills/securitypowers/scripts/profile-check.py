@@ -10,6 +10,7 @@ Usage: uv run --script profile-check.py [--hash] <project_dir>
   --hash prints the sha256 of the files listed under `sources:` (write it into `sources_sha256`).
 Env: PROFILE_MAX_AGE_DAYS (default 90), TODAY (YYYY-MM-DD, default today in UTC).
 """
+
 import hashlib
 import os
 import re
@@ -19,11 +20,11 @@ from pathlib import Path
 
 import yaml
 
-FRONT_MATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
+FRONT_MATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
 
 
 class Stale(Exception):
-    pass
+    """The security profile is present but out of date or unreadable."""
 
 
 def _front_matter(profile: Path) -> dict:
@@ -68,6 +69,7 @@ def _reviewed(value: object) -> date:
 
 
 def check(project: Path, today: date, max_age: int) -> str:
+    """Return `ok` or `missing`; raise `Stale` when the profile is out of date."""
     profile = project / ".agents/security-profile.md"
     if not profile.is_file():
         return "missing"
@@ -84,6 +86,7 @@ def check(project: Path, today: date, max_age: int) -> str:
 
 
 def main(argv: list[str]) -> int:
+    """Run the freshness check (or print the sources hash) and return the exit code."""
     args = argv[1:]
     hash_only = bool(args) and args[0] == "--hash"
     if hash_only:
@@ -100,7 +103,9 @@ def main(argv: list[str]) -> int:
                 return 1
             print(_digest(project, _front_matter(profile).get("sources")))
             return 0
-        today = date.fromisoformat(os.environ.get("TODAY") or datetime.now(timezone.utc).date().isoformat())
+        today = date.fromisoformat(
+            os.environ.get("TODAY") or datetime.now(timezone.utc).date().isoformat()
+        )
         result = check(project, today, int(os.environ.get("PROFILE_MAX_AGE_DAYS", "90")))
     except Stale as e:
         print(f"stale: {e}")

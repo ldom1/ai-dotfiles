@@ -41,6 +41,7 @@ OTHER = "python.lang.security.audit.subprocess-shell-true.subprocess-shell-true"
 
 
 def sarif_result(rule: str, uri: str, line: int) -> dict:
+    """Build one SARIF result for the rule at uri:line."""
     return {
         "ruleId": rule,
         "message": {"text": "finding"},
@@ -56,6 +57,7 @@ def sarif_result(rule: str, uri: str, line: int) -> dict:
 
 
 def sarif_doc(*results: dict) -> dict:
+    """Wrap results in a one-run SARIF document."""
     return {
         "version": "2.1.0",
         "runs": [{"tool": {"driver": {"name": "semgrep", "rules": []}}, "results": list(results)}],
@@ -63,6 +65,7 @@ def sarif_doc(*results: dict) -> dict:
 
 
 def json_result(rule: str, path: str, line: int) -> dict:
+    """Build one semgrep JSON result for the rule at path:line."""
     return {"check_id": rule, "path": path, "start": {"line": line, "col": 1}, "extra": {}}
 
 
@@ -76,15 +79,18 @@ def write_scan(raw: Path, stem: str, sarif: list[dict], filtered: list[dict] | N
 
 
 def run_merge(raw: Path, out: Path, *flags: str) -> subprocess.CompletedProcess:
+    """Run merge_sarif.py as a subprocess on raw and write out."""
     return subprocess.run(
         [sys.executable, str(SCRIPT), str(raw), str(out), *flags],
         capture_output=True,
         text=True,
+        check=False,
     )
 
 
 def count(sarif_file: Path) -> int:
-    data = json.loads(sarif_file.read_text())
+    """Count the results in a SARIF file."""
+    data = json.loads(sarif_file.read_text(encoding="utf-8"))
     return sum(len(run.get("results", [])) for run in data.get("runs", []))
 
 
@@ -163,6 +169,7 @@ def test_key_contract_against_real_semgrep(tmp_path, absolute):
         cwd=tmp_path,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert json_out.is_file(), f"semgrep wrote no JSON: {proc.stderr}"
     assert sarif_out.is_file(), f"semgrep wrote no SARIF: {proc.stderr}"
@@ -178,12 +185,14 @@ def test_key_contract_against_real_semgrep(tmp_path, absolute):
 
 
 def test_keys_differ_on_line():
+    """Keys differ on line."""
     assert json_key(json_result(RULE, "src/app.py", 5)) != sarif_key(
         sarif_result(RULE, "src/app.py", 6)
     )
 
 
 def test_sarif_key_tolerates_a_result_with_no_location():
+    """Sarif key tolerates a result with no location."""
     assert sarif_key({"ruleId": RULE}) == (RULE, "", 0)
 
 
@@ -191,6 +200,7 @@ def test_sarif_key_tolerates_a_result_with_no_location():
 
 
 def test_surviving_keys_reads_every_scan(tmp_path):
+    """Surviving keys reads every scan."""
     raw = tmp_path
     write_scan(raw, "py", [sarif_result(RULE, "a.py", 5)], [json_result(RULE, "a.py", 5)])
     write_scan(raw, "secrets", [sarif_result(OTHER, "b.py", 9)], [json_result(OTHER, "b.py", 9)])
@@ -214,6 +224,7 @@ def test_a_scan_with_no_filtered_json_fails_the_merge(tmp_path):
 
 
 def test_an_unparseable_filter_file_fails_the_merge(tmp_path):
+    """An unparseable filter file fails the merge."""
     write_scan(tmp_path, "python-python", [sarif_result(RULE, "a.py", 5)], [])
     (tmp_path / "python-python-important.json").write_text("not json")
     with pytest.raises(ValueError, match="not valid JSON"):
@@ -232,6 +243,7 @@ def test_a_filter_file_with_no_results_array_fails_the_merge(tmp_path):
 
 
 def test_filter_keeps_only_surviving_findings():
+    """Filter keeps only surviving findings."""
     merged = sarif_doc(sarif_result(RULE, "a.py", 5), sarif_result(OTHER, "a.py", 3))
     kept, dropped = filter_to_keys(merged, {(RULE, "a.py", 5)})
     assert (kept, dropped) == (1, 1)
@@ -239,15 +251,17 @@ def test_filter_keeps_only_surviving_findings():
 
 
 def test_filter_against_an_empty_key_set_empties_the_results():
+    """Filter against an empty key set empties the results."""
     merged = sarif_doc(sarif_result(RULE, "a.py", 5))
     assert filter_to_keys(merged, set()) == (0, 1)
-    assert merged["runs"][0]["results"] == []
+    assert not merged["runs"][0]["results"]
 
 
 # ------------------------------------------------------------------------------ end to end
 
 
 def test_important_merge_filters_the_deliverable(tmp_path):
+    """Important merge filters the deliverable."""
     raw = tmp_path / "raw"
     raw.mkdir()
     write_scan(
@@ -343,6 +357,7 @@ def test_a_partial_key_mismatch_still_merges(tmp_path):
 
 
 def test_important_leaves_an_existing_deliverable_alone_when_it_fails(tmp_path):
+    """Important leaves an existing deliverable alone when it fails."""
     raw = tmp_path / "raw"
     raw.mkdir()
     write_scan(raw, "python-python", [sarif_result(RULE, "a.py", 5)], None)
@@ -419,6 +434,7 @@ def test_the_merge_shells_out_to_nothing(tmp_path):
         [sys.executable, str(SCRIPT), str(raw), str(out), "--important"],
         capture_output=True,
         text=True,
+        check=False,
         env={"PATH": "", "HOME": str(tmp_path)},
     )
     assert proc.returncode == 0, proc.stderr
@@ -428,7 +444,7 @@ def test_the_merge_shells_out_to_nothing(tmp_path):
     # The empty PATH above proves the merge survives without a backend, not that it stopped
     # looking for one: a reintroduced optional branch would just fall back and pass. This is
     # the assertion that fails if one comes back.
-    assert "import subprocess" not in SCRIPT.read_text(), (
+    assert "import subprocess" not in SCRIPT.read_text(encoding="utf-8"), (
         "merge_sarif.py must not shell out; a second merge backend disagrees with this one "
         "on dedup and on artifactLocation.uri, and which one runs would depend on the machine"
     )
@@ -556,6 +572,7 @@ def test_a_scans_json_with_no_failed_array_is_rejected(tmp_path):
 
 
 def test_scans_flag_without_a_path_is_rejected(tmp_path):
+    """Scans flag without a path is rejected."""
     raw = tmp_path / "raw"
     raw.mkdir()
     write_scan(raw, "python-python", [sarif_result(RULE, "a.py", 5)], None)
@@ -565,6 +582,7 @@ def test_scans_flag_without_a_path_is_rejected(tmp_path):
 
 
 def test_an_empty_raw_directory_is_an_error(tmp_path):
+    """An empty raw directory is an error."""
     raw = tmp_path / "raw"
     raw.mkdir()
     assert run_merge(raw, tmp_path / "o.sarif").returncode == 1

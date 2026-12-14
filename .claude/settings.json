@@ -28,7 +28,8 @@
       "Bash(docker compose down *)",
       "Bash(terraform apply *)",
       "Bash(terraform destroy *)"
-    ]
+    ],
+    "defaultMode": "auto"
   },
   "model": "opus",
   "preferredNotifChannel": "terminal_bell",
@@ -270,12 +271,9 @@
   },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
-    "code-simplifier@claude-plugins-official": true,
-    "skill-creator@claude-plugins-official": true,
     "vercel@claude-plugins-official": false,
     "impeccable@impeccable": false,
-    "taste-skill@taste-skill": false,
-    "kpi-dashboard@pratique-ia": true
+    "taste-skill@taste-skill": false
   },
   "extraKnownMarketplaces": {
     "pratique-ia": {
@@ -332,5 +330,13 @@
       "**Org-specific CLIs**: infisical, aws, vercel, tailscale, rtk (token proxy wrapper from ~/ai-dotfiles)",
       "**routine under lgiron/ prefix**: brain-vault writes under $BRAIN_PATH/inbox/daily/{implementation,specs,plans}/server-setup/ per ~/.claude/CLAUDE.md conventions"
     ]
-  }
+  },
+  "skillOverrides": {
+    "mcp-builder": "off",
+    "web-artifacts-builder": "off",
+    "photo-archive-triage": "off",
+    "why": "off"
+  },
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false
 }

@@ -1,0 +1,66 @@
+# Dev environment for the repo's tests. The version comes from the git release tag (hatch-vcs).
+# The wheel ships no code: scripts keep their own PEP 723 dependencies (`uv run --script`).
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-dotfiles"
+dynamic = ["version"]
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "ast-grep-cli==0.51.3",
+    "httpx==0.28.1",
+    "loguru==0.7.3",
+    "mypy>=2.4.1",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.7.1",
+    "pylint>=4.2.0",
+    "pytest>=9.2.0",
+    "pyyaml==6.0.2",
+    "ruamel-yaml==0.19.1",
+    "ruff>=0.17.7",
+    "types-pyyaml>=6.0.12.20261206",
+    "types-requests>=2.33.0.20261030",
+]
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.ruff]
+# Hooks and scripts run with the system python3 (3.10 on this machine): lint for 3.10.
+target-version = "py310"
+line-length = 100
+extend-exclude = [".claude/hooks/tests/fixtures"]
+
+[tool.ruff.lint]
+extend-select = ["C901"]
+
+[tool.ruff.lint.isort]
+# Scripts that import tomllib run on 3.11+ (uv run --script); the 3.10 target would class it third-party.
+extra-standard-library = ["tomllib"]
+
+[tool.mypy]
+exclude = ['^\.claude/hooks/tests/fixtures/']
+
+[[tool.mypy.overrides]]
+# Optional runtime deps of skill scripts, not in the dev env (the scripts install or check them).
+module = ["mcp", "mcp.*", "anthropic", "anthropic.*", "numpy", "sherpa_onnx", "PIL", "PIL.*"]
+ignore_missing_imports = true
+
+[tool.pylint.main]
+py-version = "3.10"
+fail-under = 9.5
+recursive = true
+ignored-modules = ["mcp", "anthropic", "numpy", "sherpa_onnx", "PIL"]
+ignore-paths = ['^\.claude/hooks/tests/fixtures/.*$', '^\.venv/.*$']
+
+[tool.pylint.basic]
+# Hooks and scripts are called by path with hyphenated names (hardline-check.py): allow hyphens.
+module-rgx = "^[a-z_][a-z0-9_-]*$"

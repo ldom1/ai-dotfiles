@@ -1,12 +1,18 @@
+"""Tests for setup_capture_targets: the schema steps planned from the live Notion shapes."""
+
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from setup_capture_targets import ALL_STEPS, plan_schema
+from setup_capture_targets import (  # pylint: disable=wrong-import-position  # sys.path set above
+    ALL_STEPS,
+    plan_schema,
+)
 
 
 def rel(db: str) -> dict:
+    """Return a Notion relation property that points at database db."""
     return {"type": "relation", "relation": {"database_id": db}}
 
 
@@ -48,6 +54,7 @@ TARGETS_DONE = {
 
 
 def test_plan_on_the_live_shape_lists_everything() -> None:
+    """Plan on the live shape lists everything."""
     assert plan_schema(CAPTURES_NOW, LAB_NOW, PROJECTS_NOW, None) == [
         "create targets db",
         "add Cible",
@@ -62,15 +69,18 @@ def test_plan_on_the_live_shape_lists_everything() -> None:
 
 
 def test_plan_is_empty_when_everything_exists() -> None:
+    """Plan is empty when everything exists."""
     assert plan_schema(CAPTURES_DONE, LAB_DONE, PROJECTS_DONE, TARGETS_DONE) == []
 
 
 def test_reverse_not_renamed_yet_is_the_only_step_left() -> None:
+    """Reverse not renamed yet is the only step left."""
     targets = {k: v for k, v in TARGETS_DONE.items() if k != "Captures"}
     targets["Related to DomTelegramBot (Cible)"] = rel("captures")
     assert plan_schema(CAPTURES_DONE, LAB_DONE, PROJECTS_DONE, targets) == ["rename Cible reverse"]
 
 
 def test_existing_veille_faite_is_never_planned() -> None:
+    """Existing veille faite is never planned."""
     steps = plan_schema(CAPTURES_NOW, LAB_NOW, PROJECTS_NOW, None)
     assert not any("Veille faite" in s and "cible" not in s for s in steps)

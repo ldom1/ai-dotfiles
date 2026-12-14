@@ -14,6 +14,7 @@ Pieces: the targets database "Projets dev" (Nom, Slug, Résumé, Actif), DomTele
 (two-way to Projects, reverse renamed "Idée d'origine") and two rollups on Projects.
 Env: NOTION_TOKEN. Prints NOTION_TARGETS_DATABASE_ID=<id> at the end. Never prints the token.
 """
+
 import argparse
 import os
 import sys
@@ -60,19 +61,25 @@ def plan_schema(captures: Props, lab: Props, projects: Props, targets: Props | N
 
 
 def _norm(db_id: str) -> str:
+    """Return the database id without dashes so ids compare equal in either form."""
     return db_id.replace("-", "")
 
 
 def reverse_name(props: Props, target_db: str) -> str | None:
     """Name of the relation property in `props` that points at `target_db`, if any."""
     for name, prop in props.items():
-        if prop.get("type") == "relation" and _norm(prop["relation"].get("database_id", "")) == _norm(target_db):
+        if prop.get("type") == "relation" and _norm(
+            prop["relation"].get("database_id", "")
+        ) == _norm(target_db):
             return name
     return None
 
 
 class Notion:
+    """Minimal Notion API client for the capture-target schema."""
+
     def __init__(self, token: str) -> None:
+        """Open an HTTP client on the Notion API with the token."""
         self.http = httpx.Client(
             base_url=NOTION,
             headers={"Authorization": f"Bearer {token}", "Notion-Version": VERSION},
@@ -80,14 +87,17 @@ class Notion:
         )
 
     def props(self, db_id: str) -> Props:
+        """Return the property schema of a database."""
         resp = self.http.get(f"/databases/{db_id}")
         resp.raise_for_status()
         return resp.json()["properties"]
 
     def patch(self, db_id: str, properties: Props) -> None:
+        """Update the properties of a database."""
         self.http.patch(f"/databases/{db_id}", json={"properties": properties}).raise_for_status()
 
     def create_targets(self, parent_page: str) -> str:
+        """Create the targets database under parent_page and return its id."""
         body = {
             "parent": {"type": "page_id", "page_id": parent_page},
             "title": [{"type": "text", "text": {"content": TARGETS_TITLE}}],
@@ -109,7 +119,9 @@ def apply_step(n: Notion, step: str, a: argparse.Namespace, targets_id: str | No
         return n.create_targets(a.parent_page)
     assert targets_id, "targets database id unknown"
     if step == "add Cible":
-        n.patch(a.captures_db, {"Cible": {"relation": {"database_id": targets_id, "dual_property": {}}}})
+        n.patch(
+            a.captures_db, {"Cible": {"relation": {"database_id": targets_id, "dual_property": {}}}}
+        )
     elif step == "rename Cible reverse":
         old = reverse_name(n.props(targets_id), a.captures_db)
         if old is None:
@@ -118,7 +130,9 @@ def apply_step(n: Notion, step: str, a: argparse.Namespace, targets_id: str | No
     elif step == "add Veille cible faite":
         n.patch(a.captures_db, {"Veille cible faite": {"checkbox": {}}})
     elif step == "add Projet":
-        n.patch(a.lab_db, {"Projet": {"relation": {"database_id": a.projects_db, "dual_property": {}}}})
+        n.patch(
+            a.lab_db, {"Projet": {"relation": {"database_id": a.projects_db, "dual_property": {}}}}
+        )
     elif step == "rename Projet reverse":
         old = reverse_name(n.props(a.projects_db), a.lab_db)
         if old is None:
@@ -136,6 +150,7 @@ def apply_step(n: Notion, step: str, a: argparse.Namespace, targets_id: str | No
 
 
 def current(n: Notion, a: argparse.Namespace) -> tuple[list[str], str | None]:
+    """Read the live schemas and return the steps still to apply and the targets database id."""
     captures = n.props(a.captures_db)
     cible = captures.get("Cible", {})
     targets_id = cible.get("relation", {}).get("database_id") or a.targets_db
@@ -144,10 +159,15 @@ def current(n: Notion, a: argparse.Namespace) -> tuple[list[str], str | None]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    """Print the schema steps still missing and, with --apply, run them; return the exit code."""
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     for flag in ("--parent-page", "--captures-db", "--lab-db", "--projects-db"):
         p.add_argument(flag, required=True)
-    p.add_argument("--targets-db", help="targets database id, when it exists but Cible does not yet")
+    p.add_argument(
+        "--targets-db", help="targets database id, when it exists but Cible does not yet"
+    )
     p.add_argument("--apply", action="store_true")
     a = p.parse_args(argv)
     token = os.environ.get("NOTION_TOKEN")
@@ -169,7 +189,10 @@ def main(argv: list[str] | None = None) -> int:
         a.targets_db = targets_id
         done.add(step)
         steps, targets_id = current(n, a)
-    print("reminder: set 'Sources d'origine' and 'Outils d'origine' to 'hide if empty' on Projects (UI only)")
+    print(
+        "reminder: set 'Sources d'origine' and 'Outils d'origine' to 'hide if empty' "
+        "on Projects (UI only)"
+    )
     print(f"NOTION_TARGETS_DATABASE_ID={targets_id}")
     return 0
 

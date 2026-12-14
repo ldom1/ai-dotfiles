@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-14
+
+### Changed
+- `skills/git-commit/scopes.json`: new `pascal` scope for `homelab-content`. `harness` comes before `python`, so a harness repo with a `pyproject.toml` (ai-dotfiles now) keeps the harness scopes. `coe-kpis` also moves to `harness`.
+- `AGENTS.md` holds the "Claude Code only" rules (hooks, session habits), moved from `.claude/CLAUDE.md`, which is now the single line `@~/ai-dotfiles/AGENTS.md`. Cursor and Vibe get the section too, marked for them to skip.
+- `/doctor` harness audit: `permissions.defaultMode` is `auto` in `.claude/settings.json`. `syncClaudeAiSkills` and `syncClaudeAiPlugins` are `false`: claude.ai skills and plugins (14, about 3.6k tokens of skill listing) no longer sync into Claude Code; claude.ai keeps them.
+- `skillOverrides` turns off 4 skills that Claude Code never used: `mcp-builder`, `web-artifacts-builder`, `photo-archive-triage`, `why`. They stay in `skills/` for Cursor, Vibe and claude.ai.
+
+### Added
+- `pyproject.toml` + `uv.lock`: a dev environment for the tests (`uv sync`, then `uv run pytest`), in `.venv/` (gitignored). The version comes from the git release tag (`hatch-vcs`); the wheel ships no code (`bypass-selection`). The `.git-promotion.json` gate now runs `uv run pytest` on it: the pins live only in `pyproject.toml` and `uv.lock`. Before, plain `uvx pytest` lacked `loguru` and `pyyaml` and skipped 4 test files.
+
+- Lint: `scripts/lint.sh` runs ruff, `ruff format --check`, mypy and pylint on the tracked Python files (config in `pyproject.toml`: ruff defaults + C901, line length 100, target `py310` because hooks run with the system `python3` 3.10; pylint `fail-under = 9.5`). The `.git-promotion.json` gate runs it before the tests; `.claude/stop-check` runs it on changed `*.py` files (approve the new command with `! stop-check-trust`). Every C901 function is refactored, no `noqa`.
+
+- `capture` 1.5.0, step 3c: when the session set up or changed a repeatable process, it looks for an existing SOP, asks the owner one question (create, update or skip), then runs `sop-builder` and links `**SOP:** [[<slug>-sop]]` in the session log. A domain project writes to `resources/knowledge/<d>/sops/`.
+
+### Removed
+- `README-BRAIN-SYSTEM.md`: it described a `raw/` → `inbox/drafts/` → `published/` pipeline, `inbox/connections/`, a 50-file trigger and `BRAIN_MAINTENANCE_DAYS`, none of which exist. No file linked to it. `docs/brain.md` gets a short "Vault maintenance" section (run order, outputs to review); `LocalBrain.md` stays the vault map.
+- Plugins `code-simplifier`, `skill-creator` and `kpi-dashboard`: no longer in `enabledPlugins` (no use in 50 sessions). Run `claude plugin uninstall <name>@<marketplace>` once to drop the install.
+- MCP server `code-index`: out of both `mcp-central-*.json.tpl` templates and in `_RETIRED_MCP_SERVERS`, so `mcp-sync` deletes it from `~/.claude.json` and `~/.cursor/mcp.json`. No call in 50 sessions.
+
+### Fixed
+- `domain-brief`, `git-commit`, `implement-with-cursor-agent`: the frontmatter `description` is quoted. An unquoted `: ` made strict YAML parsers reject the frontmatter.
+
 ## [0.28.0] - 2026-12-11
 
 ### Added

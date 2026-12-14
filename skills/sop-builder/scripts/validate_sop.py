@@ -1,4 +1,5 @@
 """Validate an SOP document against the fixed sop-builder template shape."""
+
 import re
 import sys
 
@@ -14,6 +15,7 @@ REQUIRED_SECTIONS = [
 
 
 def validate_sop(text: str) -> list[str]:
+    """Return one error per problem in the SOP text: missing, misordered or empty sections."""
     errors: list[str] = []
 
     heading_re = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
@@ -29,8 +31,7 @@ def validate_sop(text: str) -> list[str]:
         positions = [found_names.index(s) for s in REQUIRED_SECTIONS]
         if positions != sorted(positions):
             errors.append(
-                f"Sections out of order: expected {REQUIRED_SECTIONS}, "
-                f"found {found_names}"
+                f"Sections out of order: expected {REQUIRED_SECTIONS}, found {found_names}"
             )
 
     # body-emptiness check, independent of ordering result
@@ -47,6 +48,7 @@ def validate_sop(text: str) -> list[str]:
 
 
 def main() -> None:
+    """Validate the SOP file named in argv[1]; print OK or the FAIL lines and exit 1 on errors."""
     path = sys.argv[1]
     with open(path, encoding="utf-8") as f:
         text = f.read()

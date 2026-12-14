@@ -7,44 +7,63 @@ Never touches existing content — only adds a missing frontmatter block, top-le
 frontmatter keys present in the template but absent from dest (appended at the end
 of the block), and "## Section" headers present in the template but absent from dest.
 """
+
 import re
 import sys
+from pathlib import Path
 
-tpl_path, dest_path = sys.argv[1], sys.argv[2]
-tpl = open(tpl_path).read()
-dest = open(dest_path).read()
-changed = False
+FRONTMATTER = re.compile(r"^---\n.*?\n---\n", re.DOTALL)
+KEY_RE = re.compile(r"^([A-Za-z_][\w-]*):", re.MULTILINE)
+HEADER_RE = re.compile(r"^(## .+)$", re.MULTILINE)
 
-frontmatter = re.match(r"^---\n.*?\n---\n", tpl, re.S)
-if frontmatter and not dest.startswith("---\n"):
-    dest = frontmatter.group(0) + "\n" + dest
-    changed = True
-elif frontmatter:
-    dest_fm = re.match(r"^---\n.*?\n---\n", dest, re.S)
-    if dest_fm:
-        key_re = re.compile(r"^([A-Za-z_][\w-]*):", re.M)
-        have = set(key_re.findall(dest_fm.group(0)))
-        new_lines = [
-            line for line in frontmatter.group(0).splitlines()
-            if (m := key_re.match(line)) and m.group(1) not in have
-        ]
-        if new_lines:
-            end = dest_fm.end() - len("---\n")
-            dest = dest[:end] + "\n".join(new_lines) + "\n" + dest[end:]
-            changed = True
 
-tpl_headers = re.findall(r"^(## .+)$", tpl, re.M)
-dest_headers = set(re.findall(r"^(## .+)$", dest, re.M))
-missing = [h for h in tpl_headers if h not in dest_headers]
-if missing:
+def merge_frontmatter(tpl: str, dest: str) -> tuple[str, bool]:
+    """Add the template frontmatter block, or its missing top-level keys, to dest."""
+    frontmatter = FRONTMATTER.match(tpl)
+    if not frontmatter:
+        return dest, False
+    if not dest.startswith("---\n"):
+        return frontmatter.group(0) + "\n" + dest, True
+    dest_fm = FRONTMATTER.match(dest)
+    if not dest_fm:
+        return dest, False
+    have = set(KEY_RE.findall(dest_fm.group(0)))
+    new_lines = [
+        line
+        for line in frontmatter.group(0).splitlines()
+        if (m := KEY_RE.match(line)) and m.group(1) not in have
+    ]
+    if not new_lines:
+        return dest, False
+    end = dest_fm.end() - len("---\n")
+    return dest[:end] + "\n".join(new_lines) + "\n" + dest[end:], True
+
+
+def merge_headers(tpl: str, dest: str) -> tuple[str, bool]:
+    """Append the template "## " headers that dest lacks."""
+    dest_headers = set(HEADER_RE.findall(dest))
+    missing = [h for h in HEADER_RE.findall(tpl) if h not in dest_headers]
+    if not missing:
+        return dest, False
     if not dest.endswith("\n"):
         dest += "\n"
     for header in missing:
         dest += f"\n{header}\n<!-- added by ai-dotfiles upgrade -->\n"
-    changed = True
+    return dest, True
 
-if changed:
-    open(dest_path, "w").write(dest)
-    print("changed")
-else:
-    print("unchanged")
+
+def main(tpl_path: str, dest_path: str) -> None:
+    """Merge the template into dest_path and print "changed" or "unchanged"."""
+    tpl = Path(tpl_path).read_text(encoding="utf-8")
+    dest = Path(dest_path).read_text(encoding="utf-8")
+    dest, fm_changed = merge_frontmatter(tpl, dest)
+    dest, headers_changed = merge_headers(tpl, dest)
+    if fm_changed or headers_changed:
+        Path(dest_path).write_text(dest, encoding="utf-8")
+        print("changed")
+    else:
+        print("unchanged")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])
