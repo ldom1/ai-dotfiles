@@ -1,4 +1,5 @@
 """Contract of the domain-brief skill: the rules of the spec that the text must carry."""
+
 import re
 from pathlib import Path
 
@@ -10,7 +11,7 @@ def text() -> str:
 
 
 def test_brief_has_frontmatter_name():
-    assert re.search(r"^name: domain-brief$", text(), re.M)
+    assert re.search(r"^name: domain-brief$", text(), re.MULTILINE)
 
 
 def test_brief_keeps_unknown_freshness():
@@ -20,7 +21,15 @@ def test_brief_keeps_unknown_freshness():
 
 def test_brief_live_allowlist_is_exact():
     t = text()
-    for cmd in ["docker inspect", "docker ps", "df", "findmnt", "systemctl status", "curl -sI", "sudo nginx -T"]:
+    for cmd in [
+        "docker inspect",
+        "docker ps",
+        "df",
+        "findmnt",
+        "systemctl status",
+        "curl -sI",
+        "sudo nginx -T",
+    ]:
         assert f"`{cmd}`" in t, cmd
 
 
@@ -65,4 +74,4 @@ def test_brief_remote_calls_never_prompt():
 
 def test_brief_null_remote_gives_no_clone_command():
     t = text()
-    assert "pas de remote" in t and 'LAB_ROOT:=$HOME/lab_perso' in t
+    assert "pas de remote" in t and "LAB_ROOT:=$HOME/lab_perso" in t

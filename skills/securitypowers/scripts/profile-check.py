@@ -10,6 +10,7 @@ Usage: uv run --script profile-check.py [--hash] <project_dir>
   --hash prints the sha256 of the files listed under `sources:` (write it into `sources_sha256`).
 Env: PROFILE_MAX_AGE_DAYS (default 90), TODAY (YYYY-MM-DD, default today in UTC).
 """
+
 import hashlib
 import os
 import re
@@ -19,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-FRONT_MATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
+FRONT_MATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
 
 
 class Stale(Exception):
@@ -100,7 +101,9 @@ def main(argv: list[str]) -> int:
                 return 1
             print(_digest(project, _front_matter(profile).get("sources")))
             return 0
-        today = date.fromisoformat(os.environ.get("TODAY") or datetime.now(timezone.utc).date().isoformat())
+        today = date.fromisoformat(
+            os.environ.get("TODAY") or datetime.now(timezone.utc).date().isoformat()
+        )
         result = check(project, today, int(os.environ.get("PROFILE_MAX_AGE_DAYS", "90")))
     except Stale as e:
         print(f"stale: {e}")

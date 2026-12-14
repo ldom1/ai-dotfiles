@@ -1,4 +1,5 @@
 """LocalBrain.md is the one vault map: every path it names must exist in the vault."""
+
 import os
 import re
 from pathlib import Path
@@ -26,8 +27,11 @@ def table_paths():
 def expand(span):
     m = BRACES.search(span)
     if m:
-        return [p for alt in m.group(1).split(",")
-                for p in expand(span[:m.start()] + alt + span[m.end():])]
+        return [
+            p
+            for alt in m.group(1).split(",")
+            for p in expand(span[: m.start()] + alt + span[m.end() :])
+        ]
     kept = []
     for seg in span.split("/"):
         if "<" in seg or "YYYY" in seg or "…" in seg:
@@ -47,11 +51,24 @@ def test_every_mapped_path_exists():
 
 def test_table_names_current_paths():
     paths = table_paths()
-    for want in ["TASKS_REVIEW.base", "VEILLE.base", "inbox/review", "inbox/sensors",
-                 "inbox/insights", "inbox/daily/products", "inbox/daily/prompts", "ontologie/concepts", "ontologie/sujets",
-                 "ontologie/technologies", "ontologie/Technologies.base",
-                 "resources/knowledge/veille", "resources/queries/archive",
-                 "meta/harness-sessions", "raw", "archive"]:
+    for want in [
+        "TASKS_REVIEW.base",
+        "VEILLE.base",
+        "inbox/review",
+        "inbox/sensors",
+        "inbox/insights",
+        "inbox/daily/products",
+        "inbox/daily/prompts",
+        "ontologie/concepts",
+        "ontologie/sujets",
+        "ontologie/technologies",
+        "ontologie/Technologies.base",
+        "resources/knowledge/veille",
+        "resources/queries/archive",
+        "meta/harness-sessions",
+        "raw",
+        "archive",
+    ]:
         assert want in paths, want
     for gone in ["inbox/connections", "inbox/qa", "inbox/drafts"]:
         assert gone not in paths, gone

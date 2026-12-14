@@ -11,7 +11,7 @@ from mutate import generate_mutants
 
 MUTATE = Path(__file__).parent.parent / "mutate.py"
 
-CALC = '''import re
+CALC = """import re
 
 
 def is_adult(age):
@@ -24,9 +24,9 @@ def slug(text):
 
 def add(a, b):
     return a + b
-'''
+"""
 
-TESTS = '''from calc import add, is_adult, slug
+TESTS = """from calc import add, is_adult, slug
 
 
 def test_boundary():
@@ -43,7 +43,7 @@ def test_slug():
 
 def test_add():
     assert add(2, 3) == 5
-'''
+"""
 
 
 def project(tmp_path: Path) -> Path:
@@ -55,7 +55,10 @@ def project(tmp_path: Path) -> Path:
 def run(cwd: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(MUTATE), "--source", "calc.py", *args],
-        cwd=cwd, capture_output=True, text=True, timeout=300,
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
 
 
@@ -68,11 +71,7 @@ def test_generate_mutants_operators():
 
 
 def test_regex_quantifier_escape_rules():
-    source = (
-        "import re\n\n"
-        "def f():\n"
-        '    return re.compile(r"\\\\+\\+(?:x\\(?y")\n'
-    )
+    source = 'import re\n\ndef f():\n    return re.compile(r"\\\\+\\+(?:x\\(?y")\n'
     descs = [m.desc for m in generate_mutants(source)]
     assert "regex '\\\\\\\\+\\\\+(?:x\\\\(?y': drop '+' at 2" in descs
     assert "regex '\\\\\\\\+\\\\+(?:x\\\\(?y': drop '?' at 11" in descs
@@ -86,7 +85,13 @@ def test_lines_filter():
 
 
 def test_vacuous_test_fails(tmp_path):
-    proc = run(project(tmp_path), "--test", "test_calc.py::test_boundary", "--test", "test_calc.py::test_vacuous")
+    proc = run(
+        project(tmp_path),
+        "--test",
+        "test_calc.py::test_boundary",
+        "--test",
+        "test_calc.py::test_vacuous",
+    )
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "FAIL test_calc.py::test_vacuous: killed no mutant" in proc.stdout
     assert "FAIL test_calc.py::test_boundary" not in proc.stdout
@@ -139,7 +144,9 @@ def test_leftover_backup_blocks_run(tmp_path):
 
 
 def test_import_breaking_mutant_is_invalid(tmp_path):
-    (tmp_path / "calc.py").write_text('LIMIT = int("18")\n\n\ndef is_adult(age):\n    return age >= LIMIT\n')
+    (tmp_path / "calc.py").write_text(
+        'LIMIT = int("18")\n\n\ndef is_adult(age):\n    return age >= LIMIT\n'
+    )
     (tmp_path / "test_calc.py").write_text(
         "from calc import is_adult\n\n\ndef test_vacuous():\n    assert is_adult(30) or True\n"
     )

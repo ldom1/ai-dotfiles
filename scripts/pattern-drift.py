@@ -14,6 +14,7 @@ A rule is a bullet at column 0, outside a code fence, under `## Rules` and its `
 id (`^p4`). A link `[[note#^v5]]` is not an id. `→ ^p9` after the id says a rule of a `-superseded` note moved to
 the active rule `^p9`.
 """
+
 import json
 import os
 import re
@@ -41,7 +42,9 @@ TARGET = re.compile(r"→\s*\^([a-z]\d+)\b")
 LETTER = re.compile(r"`([a-z])` [\w-]+")
 FENCE = re.compile(r"^\s*(```|~~~)")
 H2 = re.compile(r"^## (.*?)\s*$")
-SUPERSEDED_BULLET = re.compile(r"^- ~~(.*)~~ → \^([a-z]\d+) \((\d{4}-\d{2}-\d{2}), (.*)\) \^([a-z]\d+)\s*$")
+SUPERSEDED_BULLET = re.compile(
+    r"^- ~~(.*)~~ → \^([a-z]\d+) \((\d{4}-\d{2}-\d{2}), (.*)\) \^([a-z]\d+)\s*$"
+)
 IGNORED_DIRS = {".git", ".venv", "node_modules"}
 AST_GREP = "ast-grep"  # never `sg`: /usr/bin/sg is shadow-utils
 
@@ -89,8 +92,16 @@ def parse_rules(note: Path) -> tuple[list[Rule], list[str]]:
         if not own:
             fails.append(f"FAIL {note.name}: rule without id at line {number}")
             continue
-        rules.append(Rule(f"{own[-1].group(1)}{own[-1].group(2)}", note, number, line[2:].strip(), superseded,
-                          target.group(1) if target else None))
+        rules.append(
+            Rule(
+                f"{own[-1].group(1)}{own[-1].group(2)}",
+                note,
+                number,
+                line[2:].strip(),
+                superseded,
+                target.group(1) if target else None,
+            )
+        )
     if fence_line:
         fails.append(f"FAIL {note.name}: unclosed code fence at line {fence_line}")
     if not has_rules:
@@ -126,7 +137,9 @@ class Superseded:
     reason: str
     detect: Detect | None
     note: Path
-    detect_error: str | None = None  # set when a detect block exists but is invalid (detect is then None)
+    detect_error: str | None = (
+        None  # set when a detect block exists but is invalid (detect is then None)
+    )
 
 
 @dataclass
@@ -165,8 +178,12 @@ def parse_superseded(note: Path) -> tuple[list[Superseded], list[str]]:
                 detect = _load_detect(block)
             except (YAMLError, ValidationError, ValueError) as exc:
                 error = " ".join(str(exc).split()) or type(exc).__name__
-                fails.append(f"FAIL {note.name}: invalid detect for ^{m.group(5)} at line {number}: {error}")
-        found.append(Superseded(m.group(5), m.group(2), m.group(3), m.group(4), detect, note, error))
+                fails.append(
+                    f"FAIL {note.name}: invalid detect for ^{m.group(5)} at line {number}: {error}"
+                )
+        found.append(
+            Superseded(m.group(5), m.group(2), m.group(3), m.group(4), detect, note, error)
+        )
 
     for number, line in enumerate(note.read_text(encoding="utf-8").splitlines(), 1):
         if FENCE.match(line):
@@ -229,14 +246,21 @@ def _candidates(repo: Path) -> tuple[list[str], str]:
     Ignored directories (a root-owned Docker data dir, say) are never visited. Second item: error, or "".
     """
     try:
-        done = subprocess.run(["git", "-C", str(repo), "ls-files", "-z", "-co", "--exclude-standard"],
-                              capture_output=True, timeout=120)
+        done = subprocess.run(
+            ["git", "-C", str(repo), "ls-files", "-z", "-co", "--exclude-standard"],
+            capture_output=True,
+            timeout=120,
+        )
     except (OSError, subprocess.SubprocessError) as exc:
         return [], f"git ls-files failed: {exc}"
-    if done.returncode != 0 or done.stderr.strip():  # git only warns (exit 0) on a directory it cannot open
+    if (
+        done.returncode != 0 or done.stderr.strip()
+    ):  # git only warns (exit 0) on a directory it cannot open
         return [], f"git ls-files failed: {done.stderr.decode(errors='replace').strip()}"
     names = [n for n in done.stdout.decode("utf-8", errors="surrogateescape").split("\0") if n]
-    return sorted(n for n in names if not IGNORED_DIRS.intersection(n.split("/")) and not _deleted(repo / n)), ""
+    return sorted(
+        n for n in names if not IGNORED_DIRS.intersection(n.split("/")) and not _deleted(repo / n)
+    ), ""
 
 
 def _expand(candidates: list[str], patterns: list[str]) -> list[str]:
@@ -259,7 +283,9 @@ def _unreadable(repo: Path, files: list[str]) -> str:
 def _ast_grep(repo: Path, args: list[str]) -> list[dict] | None:
     """Parsed JSON hits of an ast-grep call, or None when it fails."""
     try:
-        done = subprocess.run([AST_GREP, *args], cwd=repo, capture_output=True, text=True, timeout=300)
+        done = subprocess.run(
+            [AST_GREP, *args], cwd=repo, capture_output=True, text=True, timeout=300
+        )
         # `run` exits 1 when nothing matches, with `[]` on stdout: only a code above 1 or no JSON is a failure
         if done.returncode > 1 or (done.returncode == 1 and not done.stdout.strip()):
             return None
@@ -332,8 +358,18 @@ def evaluate(repo: Path, detect: Detect) -> Outcome:
         if bad:
             return Outcome("incomplete", [], f"unreadable: {bad}")
         for start in range(0, len(sources), 200):
-            found = _ast_grep(repo, ["run", "-p", detect.absent_in_repo, "-l", "python", "--json=compact",
-                                     *sources[start:start + 200]])
+            found = _ast_grep(
+                repo,
+                [
+                    "run",
+                    "-p",
+                    detect.absent_in_repo,
+                    "-l",
+                    "python",
+                    "--json=compact",
+                    *sources[start : start + 200],
+                ],
+            )
             if found is None:
                 return Outcome("incomplete", [], f"{AST_GREP} run failed")
             if found:
@@ -359,8 +395,10 @@ def check(vault: Path, rules_file: Path) -> list[str]:
         if note.stem.endswith(SUPERSEDED):
             fails += parse_superseded(note)[1]
     stems = [n.stem for n in (vault / PATTERNS).glob("*.md") if not n.stem.endswith(SUPERSEDED)]
-    owners = {letter: next((s for s in stems if s == name or s.startswith(name + "-")), None)
-              for letter, name in letters.items()}  # no owner: a `pitfalls.md` letter, kept when a rule moves out
+    owners = {
+        letter: next((s for s in stems if s == name or s.startswith(name + "-")), None)
+        for letter, name in letters.items()
+    }  # no owner: a `pitfalls.md` letter, kept when a rule moves out
     seen: dict[str, Rule] = {}
     for rule in rules:
         if rule.id[0] not in letters:
@@ -369,14 +407,18 @@ def check(vault: Path, rules_file: Path) -> list[str]:
         if owner and owner != base:
             fails.append(f"FAIL {rule.note.name}: ^{rule.id} uses letter {rule.id[0]} of {owner}")
         if rule.id in seen:
-            fails.append(f"FAIL {rule.note.name}: duplicate id {rule.id} at line {rule.line}"
-                         f" (also {seen[rule.id].note.name}:{seen[rule.id].line})")
+            fails.append(
+                f"FAIL {rule.note.name}: duplicate id {rule.id} at line {rule.line}"
+                f" (also {seen[rule.id].note.name}:{seen[rule.id].line})"
+            )
         seen.setdefault(rule.id, rule)
     active = {r.id for r in rules if not r.superseded}
     for rule in rules:
         if rule.target and rule.target not in active:
-            fails.append(f"FAIL {rule.note.name}: ^{rule.id} supersede target ^{rule.target} is not an active rule"
-                         f" at line {rule.line}")
+            fails.append(
+                f"FAIL {rule.note.name}: ^{rule.id} supersede target ^{rule.target} is not an active rule"
+                f" at line {rule.line}"
+            )
     return list(dict.fromkeys(fails))
 
 
@@ -408,8 +450,13 @@ def _front(note: Path) -> dict[str, str]:
 def _same_remote(path: Path, url: str) -> bool:
     """True when the `origin` remote of `path` names the same host/owner/repo as `url` (scheme, `.git`, case ignored)."""
     try:
-        done = subprocess.run(["git", "remote", "get-url", "origin"], cwd=path, capture_output=True, text=True,
-                              timeout=60)
+        done = subprocess.run(
+            ["git", "remote", "get-url", "origin"],
+            cwd=path,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
     except (OSError, subprocess.SubprocessError):
         return False
     a, b = REMOTE.match(done.stdout.strip().lower()), REMOTE.match(url.strip().lower())
@@ -429,8 +476,13 @@ def _recent_log(vault: Path, slug: str, days: int) -> bool:
     return False
 
 
-def active_repos(vault: Path, lab_root: Path, days: int, dormant: list[Repo] | None = None,
-                 warns: list[str] | None = None) -> tuple[list[Repo], Counter[str]]:
+def active_repos(
+    vault: Path,
+    lab_root: Path,
+    days: int,
+    dormant: list[Repo] | None = None,
+    warns: list[str] | None = None,
+) -> tuple[list[Repo], Counter[str]]:
     """Repos of the `status: active` project notes that pass the activity rule, and the skipped ones by reason."""
     repos: list[Repo] = []
     skipped: Counter[str] = Counter()
@@ -448,10 +500,16 @@ def active_repos(vault: Path, lab_root: Path, days: int, dormant: list[Repo] | N
             continue
         if front.get("path"):
             # `$LAB_ROOT/<dir>` is portable across machines; `~/` and absolute paths still work
-            raw = str(front["path"]).replace("${LAB_ROOT}", str(lab_root)).replace("$LAB_ROOT", str(lab_root))
+            raw = (
+                str(front["path"])
+                .replace("${LAB_ROOT}", str(lab_root))
+                .replace("$LAB_ROOT", str(lab_root))
+            )
             path = Path(raw).expanduser()
             if not path.is_dir():  # an absolute path may name a clone of another machine
-                found = next((c for c in (lab_root / path.name, lab_root / slug) if c.is_dir()), None)
+                found = next(
+                    (c for c in (lab_root / path.name, lab_root / slug) if c.is_dir()), None
+                )
                 # a folder with the same name may be another repo: when the note has `repo:`, `origin` must match it
                 if found and (not front.get("repo") or _same_remote(found, front["repo"])):
                     path = found
@@ -472,8 +530,13 @@ def active_repos(vault: Path, lab_root: Path, days: int, dormant: list[Repo] | N
             continue
         seen.add(key)
         try:
-            done = subprocess.run(["git", "log", "-1", "--all", "--format=%H", f"--since={days}.days"], cwd=path,
-                                  capture_output=True, text=True, timeout=60)
+            done = subprocess.run(
+                ["git", "log", "-1", "--all", "--format=%H", f"--since={days}.days"],
+                cwd=path,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
         except (OSError, subprocess.SubprocessError):
             skipped["git-error"] += 1
             continue
@@ -516,7 +579,9 @@ def _open_markers(roadmap: Path) -> list[str]:
     return found
 
 
-def apply_task(roadmap: Path, sup: Superseded, outcome: Outcome) -> Literal["opened", "closed", "kept", "none"]:
+def apply_task(
+    roadmap: Path, sup: Superseded, outcome: Outcome
+) -> Literal["opened", "closed", "kept", "none"]:
     """Open (match) or close (verified absent) the migration line of `sup` in `roadmap`; never rewrites another line."""
     data = roadmap.read_bytes()
     lines = data.splitlines(keepends=True)
@@ -538,9 +603,18 @@ def apply_task(roadmap: Path, sup: Superseded, outcome: Outcome) -> Literal["ope
     eol = b"\r\n" if b"\r\n" in data else b"\n"
     reason = sup.reason if len(sup.reason) <= 80 else sup.reason[:79].rstrip() + "…"
     files = ", ".join(f"`{f}`" for f in outcome.files)
-    task = f"- Migrate: ^{sup.id} → ^{sup.by} ({reason}) in {files} {MARKER.format(sup.id)}".encode() + eol
-    start = next((i for i, raw in enumerate(lines) if H2.match(raw.decode("utf-8", "replace").rstrip("\r\n"))
-                  and sections[i] == "Next"), None)
+    task = (
+        f"- Migrate: ^{sup.id} → ^{sup.by} ({reason}) in {files} {MARKER.format(sup.id)}".encode()
+        + eol
+    )
+    start = next(
+        (
+            i
+            for i, raw in enumerate(lines)
+            if H2.match(raw.decode("utf-8", "replace").rstrip("\r\n")) and sections[i] == "Next"
+        ),
+        None,
+    )
     if start is None:
         if lines and not lines[-1].endswith((b"\n", b"\r")):
             lines[-1] += eol
@@ -603,15 +677,19 @@ def scan(vault: Path, lab_root: Path, days: int) -> str:
                 print(f"{action} {repo.slug} ^{sup.id}")
                 if repo.slug not in modified:
                     modified.append(repo.slug)
-    for repo in dormant:  # read-only: open tasks of dormant repos are listed for the digest, never closed
+    for (
+        repo
+    ) in dormant:  # read-only: open tasks of dormant repos are listed for the digest, never closed
         for line in _open_markers(repo.path / ".claude/memory/ROADMAP.md"):
             print(f"dormant {repo.slug} ^{line}")
     for slug in modified:
         print(f"modified {slug} (ROADMAP.md, not committed)")
     reasons = ", ".join(f"{k}: {v}" for k, v in sorted(skipped.items()))
     skip = f"skipped {sum(skipped.values())}" + (f" ({reasons})" if reasons else "")
-    return (f"scanned {len(repos)} repos · {skip} · matches {matches} · opened {opened} · closed {closed}"
-            f" · incomplete {incomplete}")
+    return (
+        f"scanned {len(repos)} repos · {skip} · matches {matches} · opened {opened} · closed {closed}"
+        f" · incomplete {incomplete}"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,5 +1,6 @@
 """SessionEnd appends the harness-metrics line before the vault sync and never blocks the sync.
 SessionStart exports CLAUDE_SESSION_ID. Dependencies (sync, usage log) are stubs."""
+
 import json
 import shutil
 import subprocess
@@ -21,8 +22,10 @@ def setup(tmp_path: Path, metrics_stub: str | None = None) -> dict:
     dot, vault, home = tmp_path / "dot", tmp_path / "vault", tmp_path / "home"
     home.mkdir()
     vault.mkdir()
-    exe(dot / "skills/brain-sync/scripts/sync.sh",
-        f"echo synced > '{tmp_path}/marker'\nls '{vault}'/meta/harness-sessions/*.jsonl > '{tmp_path}/seen' 2>/dev/null || true")
+    exe(
+        dot / "skills/brain-sync/scripts/sync.sh",
+        f"echo synced > '{tmp_path}/marker'\nls '{vault}'/meta/harness-sessions/*.jsonl > '{tmp_path}/seen' 2>/dev/null || true",
+    )
     exe(dot / "scripts/log-skill-usage.sh", "exit 0")
     shutil.copy(REPO / "scripts/brain-context-lib.sh", dot / "scripts/brain-context-lib.sh")
     script = dot / "scripts/harness-metrics.py"
@@ -32,7 +35,12 @@ def setup(tmp_path: Path, metrics_stub: str | None = None) -> dict:
         script.write_text(metrics_stub)
     env_file = tmp_path / "brain.env"
     env_file.write_text(f"BRAIN_PATH={vault}\n")
-    return {"PATH": "/usr/bin:/bin", "HOME": str(home), "AI_DOTFILES": str(dot), "BRAIN_ENV_FILE": str(env_file)}
+    return {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(home),
+        "AI_DOTFILES": str(dot),
+        "BRAIN_ENV_FILE": str(env_file),
+    }
 
 
 def run_end(env: dict, payload: dict | str) -> subprocess.CompletedProcess:
@@ -41,14 +49,20 @@ def run_end(env: dict, payload: dict | str) -> subprocess.CompletedProcess:
 
 
 def lines(tmp_path: Path) -> list:
-    return [json.loads(x) for f in (tmp_path / "vault/meta/harness-sessions").glob("*.jsonl") for x in f.read_text().splitlines()]
+    return [
+        json.loads(x)
+        for f in (tmp_path / "vault/meta/harness-sessions").glob("*.jsonl")
+        for x in f.read_text().splitlines()
+    ]
 
 
 def test_appends_line_then_syncs(tmp_path):
     env = setup(tmp_path)
     tp = tmp_path / "t.jsonl"
     shutil.copy(FIXTURE, tp)
-    r = run_end(env, {"session_id": "s1", "transcript_path": str(tp), "reason": "prompt_input_exit"})
+    r = run_end(
+        env, {"session_id": "s1", "transcript_path": str(tp), "reason": "prompt_input_exit"}
+    )
     assert r.returncode == 0
     recs = lines(tmp_path)
     assert len(recs) == 1 and recs[0]["reason"] == "prompt_input_exit"
@@ -90,8 +104,13 @@ def test_session_start_exports_id(tmp_path):
     exe(Path(env["AI_DOTFILES"]) / "skills/brain-load/scripts/load.sh", "exit 0")
     env_out = tmp_path / "claude-env"
     env |= {"CLAUDE_ENV_FILE": str(env_out), "BRAIN_LOAD_SLIM": "1"}
-    r = subprocess.run(["bash", str(START)], input='{"session_id":"abc","source":"startup"}',
-                       capture_output=True, text=True, env=env)
+    r = subprocess.run(
+        ["bash", str(START)],
+        input='{"session_id":"abc","source":"startup"}',
+        capture_output=True,
+        text=True,
+        env=env,
+    )
     assert r.returncode == 0
     assert "export CLAUDE_SESSION_ID=abc\n" in env_out.read_text()
 
@@ -101,7 +120,12 @@ def test_session_start_exports_lab_root(tmp_path):
     exe(Path(env["AI_DOTFILES"]) / "skills/brain-load/scripts/load.sh", "exit 0")
     env_out = tmp_path / "claude-env"
     env |= {"CLAUDE_ENV_FILE": str(env_out), "BRAIN_LOAD_SLIM": "1", "LAB_ROOT": "/x/lab"}
-    r = subprocess.run(["bash", str(START)], input='{"session_id":"abc","source":"startup"}',
-                       capture_output=True, text=True, env=env)
+    r = subprocess.run(
+        ["bash", str(START)],
+        input='{"session_id":"abc","source":"startup"}',
+        capture_output=True,
+        text=True,
+        env=env,
+    )
     assert r.returncode == 0
     assert "export LAB_ROOT=/x/lab\n" in env_out.read_text()

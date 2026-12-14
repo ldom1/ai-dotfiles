@@ -1,4 +1,5 @@
 """The template wires the local-ci merge guard and denies `git push --no-verify` to Claude."""
+
 import json
 from pathlib import Path
 

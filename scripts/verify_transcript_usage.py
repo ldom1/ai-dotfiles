@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Inspect Claude Code JSONL for duplicate assistant message ids (streaming)."""
+
 from __future__ import annotations
 
 import argparse

@@ -1,9 +1,9 @@
 """stop-check.sh runs the project's .claude/stop-check after a turn and blocks the stop only on failure.
 
 The check runs only when its normalized command is approved in ~/.claude/stop-check-trust."""
+
 import hashlib
 import json
-import re
 import subprocess
 from pathlib import Path
 
@@ -27,8 +27,12 @@ def normalize(text: str) -> str:
 
 
 def repo_id(repo: Path) -> str:
-    out = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True,
-                         text=True, check=True).stdout.strip()
+    out = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
     return str((repo / out).resolve())
 
 
@@ -43,11 +47,22 @@ def approve(repo: Path, tmp_path: Path, text: str | None = None) -> None:
 
 
 def fire(cwd: Path, tmp_path: Path, active: bool = False, session: str = "s1") -> dict:
-    event = {"cwd": str(cwd), "stop_hook_active": active, "hook_event_name": "Stop", "session_id": session}
+    event = {
+        "cwd": str(cwd),
+        "stop_hook_active": active,
+        "hook_event_name": "Stop",
+        "session_id": session,
+    }
     (tmp_path / "tmp").mkdir(exist_ok=True)
     env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "TMPDIR": str(tmp_path / "tmp")}
-    out = subprocess.run(["bash", str(HOOK)], input=json.dumps(event), capture_output=True, text=True,
-                         check=True, env=env).stdout
+    out = subprocess.run(
+        ["bash", str(HOOK)],
+        input=json.dumps(event),
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+    ).stdout
     return json.loads(out) if out.strip() else {}
 
 
@@ -81,8 +96,21 @@ def test_no_stop_check_file_is_silent(tmp_path):
 def test_clean_tree_skips_the_check(tmp_path):
     repo = make_repo(tmp_path / "p", "exit 1")
     subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"],
-                   check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qm",
+            "init",
+        ],
+        check=True,
+    )
     assert run(repo, tmp_path) == {}
 
 
@@ -98,6 +126,7 @@ def test_outside_a_git_repo_is_silent(tmp_path):
 
 
 # --- trust gate ------------------------------------------------------------------------------
+
 
 def dirty_repo(tmp_path: Path, check: str, name: str = "p") -> Path:
     repo = make_repo(tmp_path / name, check)
@@ -136,7 +165,12 @@ def test_comment_blank_line_trailing_space_and_crlf_edits_stay_trusted(tmp_path)
     repo = dirty_repo(tmp_path, "exit 1")
     approve(repo, tmp_path)
     check = repo / ".claude" / "stop-check"
-    for text in ("# new comment\n\nexit 1\n", "exit 1   \n", "exit 1\r\n", "\n\n# only comments\nexit 1\n\n"):
+    for text in (
+        "# new comment\n\nexit 1\n",
+        "exit 1   \n",
+        "exit 1\r\n",
+        "\n\n# only comments\nexit 1\n\n",
+    ):
         check.write_bytes(text.encode())
         assert fire(repo, tmp_path)["decision"] == "block", repr(text)
 
@@ -157,14 +191,21 @@ def test_missing_trust_script_warns_once_per_session_and_never_blocks(tmp_path):
 
     def fire_copy(session: str) -> dict:
         event = {"cwd": str(repo), "stop_hook_active": False, "session_id": session}
-        out = subprocess.run(["bash", str(hooks / "stop-check.sh")], input=json.dumps(event), capture_output=True,
-                             text=True, check=True, env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path),
-                                                         "TMPDIR": str(tmp_path / "tmp")}).stdout
+        out = subprocess.run(
+            ["bash", str(hooks / "stop-check.sh")],
+            input=json.dumps(event),
+            capture_output=True,
+            text=True,
+            check=True,
+            env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "TMPDIR": str(tmp_path / "tmp")},
+        ).stdout
         return json.loads(out) if out.strip() else {}
 
     (tmp_path / "tmp").mkdir(exist_ok=True)
     first = fire_copy("m1")
-    assert first == {"systemMessage": "[stop-check] skipped: cannot verify trust (bin/stop-check-trust not found)"}
+    assert first == {
+        "systemMessage": "[stop-check] skipped: cannot verify trust (bin/stop-check-trust not found)"
+    }
     assert fire_copy("m1") == {}
     assert "systemMessage" in fire_copy("m2")
 
@@ -181,8 +222,21 @@ def test_two_approved_hashes_for_one_repo_both_run(tmp_path):
 def test_worktree_of_an_approved_repo_is_trusted(tmp_path):
     repo = make_repo(tmp_path / "p", "exit 1")
     subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"],
-                   check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qm",
+            "init",
+        ],
+        check=True,
+    )
     approve(repo, tmp_path)
     wt = tmp_path / "wt"
     subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", str(wt)], check=True)
@@ -221,9 +275,15 @@ def test_session_id_cannot_escape_tmpdir(tmp_path):
 
 # --- bin/stop-check-trust and the install.sh migration ---------------------------------------
 
+
 def trust(tmp_path: Path, *args: str, cwd: Path | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(["bash", str(TRUST), *args], capture_output=True, text=True, cwd=cwd,
-                          env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)})
+    return subprocess.run(
+        ["bash", str(TRUST), *args],
+        capture_output=True,
+        text=True,
+        cwd=cwd,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+    )
 
 
 def test_trust_approves_prints_command_and_hash_and_the_hook_then_runs(tmp_path):
@@ -262,12 +322,20 @@ def test_trust_fails_without_a_check(tmp_path):
 
 
 def test_install_step_approves_this_repos_own_check_without_a_message(tmp_path):
-    steps = [line for line in (REPO / "scripts" / "install.sh").read_text().splitlines()
-             if line.startswith('"$DOTFILES/bin/stop-check-trust"')]
+    steps = [
+        line
+        for line in (REPO / "scripts" / "install.sh").read_text().splitlines()
+        if line.startswith('"$DOTFILES/bin/stop-check-trust"')
+    ]
     assert len(steps) == 1, steps
-    subprocess.run(["bash", "-c", steps[0]], check=True,
-                   env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "DOTFILES": str(REPO)})
-    digest = hashlib.sha256(normalize((REPO / ".claude" / "stop-check").read_text()).encode()).hexdigest()
+    subprocess.run(
+        ["bash", "-c", steps[0]],
+        check=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "DOTFILES": str(REPO)},
+    )
+    digest = hashlib.sha256(
+        normalize((REPO / ".claude" / "stop-check").read_text()).encode()
+    ).hexdigest()
     store = (tmp_path / ".claude" / "stop-check-trust").read_text()
     assert f"{digest} {repo_id(REPO)}" in store.splitlines()
     assert "systemMessage" not in fire(REPO, tmp_path)

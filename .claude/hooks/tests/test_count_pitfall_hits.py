@@ -1,9 +1,16 @@
 """count-pitfall-hits.py: count distinct sessions per pitfall id from '**Pitfall hit:**' lines."""
+
 import subprocess
 from datetime import date, timedelta
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[3] / "skills" / "brain-audit" / "scripts" / "count-pitfall-hits.py"
+SCRIPT = (
+    Path(__file__).resolve().parents[3]
+    / "skills"
+    / "brain-audit"
+    / "scripts"
+    / "count-pitfall-hits.py"
+)
 TODAY = date.today()
 
 
@@ -29,13 +36,19 @@ def make_vault(tmp_path: Path) -> Path:
     (pat / "git-patterns.md").write_text("## Rules\n- Squash merge. ^g6\n")
     log(tmp_path, f"{day(1)}-a", "[[pitfalls#^v1]]", "[[pitfalls#^v3]]")
     log(tmp_path, f"{day(2)}-b", "[[pitfalls#^v2]]", "[[git-patterns#^g6]]")  # ^v2 retired -> ^v1
-    log(tmp_path, f"{day(3)}-c", "[[pitfalls#^v3]]", "[[pitfalls#^v3]]")  # repeat in one session counts once
-    log(tmp_path, f"{day(60)}-old", "[[pitfalls#^g6]]", "[[git-patterns#^g6]]")  # outside the window
+    log(
+        tmp_path, f"{day(3)}-c", "[[pitfalls#^v3]]", "[[pitfalls#^v3]]"
+    )  # repeat in one session counts once
+    log(
+        tmp_path, f"{day(60)}-old", "[[pitfalls#^g6]]", "[[git-patterns#^g6]]"
+    )  # outside the window
     return tmp_path
 
 
 def run(vault: Path, *args: str) -> str:
-    return subprocess.run(["python3", str(SCRIPT), str(vault), *args], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(
+        ["python3", str(SCRIPT), str(vault), *args], capture_output=True, text=True, check=True
+    ).stdout
 
 
 def test_two_shared_ids_are_candidates_and_retired_id_maps_to_current(tmp_path):
@@ -58,7 +71,11 @@ def test_existing_draft_and_sensor_suffix_are_skipped(tmp_path):
     (vault / "inbox/sensors").mkdir(parents=True)
     (vault / "inbox/sensors/2026-10-01-verify.md").write_text("---\npitfall: ^v1\n---\n")
     p = vault / "resources/operational/ai-agents/pitfalls.md"
-    p.write_text(p.read_text().replace("Read the skip count. ^v3", "Read the skip count. (sensor: skip-check) ^v3"))
+    p.write_text(
+        p.read_text().replace(
+            "Read the skip count. ^v3", "Read the skip count. (sensor: skip-check) ^v3"
+        )
+    )
     out = run(vault)
     assert "^v1 2 sessions" in out and "skip: draft exists" in out
     assert "skip: has sensor" in out
@@ -73,21 +90,34 @@ def test_no_hit_lines_reports_zero_candidates(tmp_path):
 def draft(vault: Path, name: str, pitfall: str, *lines: str) -> None:
     d = vault / "inbox/sensors"
     d.mkdir(parents=True, exist_ok=True)
-    (d / f"{name}.md").write_text(f"---\ntype: sensor-draft\npitfall: {pitfall}\n---\n\n# Sensor draft\n\n" + "".join(l + "\n" for l in lines))
+    (d / f"{name}.md").write_text(
+        f"---\ntype: sensor-draft\npitfall: {pitfall}\n---\n\n# Sensor draft\n\n"
+        + "".join(l + "\n" for l in lines)
+    )
 
 
 def test_open_drafts_skip_closed_ones_and_label_the_rest(tmp_path):
     vault = make_vault(tmp_path)
     p = vault / "resources/operational/ai-agents/pitfalls.md"
-    p.write_text(p.read_text().replace("Pin the branch. ^g2", "Pin the branch. (sensor: pin-check) ^g2"))
+    p.write_text(
+        p.read_text().replace("Pin the branch. ^g2", "Pin the branch. (sensor: pin-check) ^g2")
+    )
     draft(vault, "a-open", "^v1", "**Kind:** pytest")
     draft(vault, "b-shipped", "^v3", "**Kind:** Stop check", "**Status:** shipped (x)")
     draft(vault, "c-sensor-suffix", "^g2", "**Kind:** pytest")
     draft(vault, "d-installed", "^v1", "**Decision:** installed hook.sh 2026-11-11")
     draft(vault, "e-rejected", "^v1", "**Decision:** rejected: noisy 2026-11-11")
     draft(vault, "f-accepted", "^v1", "**Decision:** accepted 2026-11-11")
-    draft(vault, "g-accepted-then-installed", "^v1", "**Decision:** accepted 2026-11-10", "**Decision:** installed h.sh 2026-11-11")
-    draft(vault, "h-nomech", "^v1", "**Kind:** not mechanizable (judgment)", "**Installs at:** none")
+    draft(
+        vault,
+        "g-accepted-then-installed",
+        "^v1",
+        "**Decision:** accepted 2026-11-10",
+        "**Decision:** installed h.sh 2026-11-11",
+    )
+    draft(
+        vault, "h-nomech", "^v1", "**Kind:** not mechanizable (judgment)", "**Installs at:** none"
+    )
     draft(vault, "i-class", "retry-class", "**Kind:** pytest")  # repo class: no rule id to look up
     out = run(vault, "--open-drafts").splitlines()
     assert out == [
@@ -109,10 +139,17 @@ PITFALLS = "resources/operational/ai-agents/pitfalls.md"
 
 
 def git_commit(vault: Path, iso_date: str) -> None:
-    env = {"GIT_AUTHOR_DATE": f"{iso_date}T12:00:00", "GIT_COMMITTER_DATE": f"{iso_date}T12:00:00",
-           "HOME": str(vault), "PATH": "/usr/bin:/bin"}
-    for cmd in (["git", "init", "-q"], ["git", "add", "-A"],
-                ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+    env = {
+        "GIT_AUTHOR_DATE": f"{iso_date}T12:00:00",
+        "GIT_COMMITTER_DATE": f"{iso_date}T12:00:00",
+        "HOME": str(vault),
+        "PATH": "/usr/bin:/bin",
+    }
+    for cmd in (
+        ["git", "init", "-q"],
+        ["git", "add", "-A"],
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"],
+    ):
         subprocess.run(cmd, cwd=vault, env=env, check=True, capture_output=True)
 
 
@@ -155,7 +192,9 @@ def test_archived_id_hit_again_is_restore_candidate(tmp_path):
     vault = make_vault(tmp_path)
     p = vault / PITFALLS
     p.write_text(p.read_text().replace("^g4→^g2", "^g4→^g2 ^v9→archive"))
-    (p.parent / "pitfalls-archive.md").write_text("## Verification\n- Old rule. (archived 2026-11-30) ^v9\n")
+    (p.parent / "pitfalls-archive.md").write_text(
+        "## Verification\n- Old rule. (archived 2026-11-30) ^v9\n"
+    )
     log(vault, f"{day(4)}-d", "[[pitfalls-archive#^v9]]")
     out = run(vault, "--unused", "--days", "30")
     assert f"^v9 1 session: {day(4)}-d -- restore candidate" in out
@@ -174,7 +213,11 @@ def test_uncommitted_rule_is_too_new(tmp_path):
     vault = make_vault(tmp_path)
     git_commit(vault, "2026-01-05")
     p = vault / PITFALLS
-    p.write_text(p.read_text().replace("- Pin the branch. ^g2\n", "- Pin the branch. ^g2\n- Fresh rule. ^g7\n"))
+    p.write_text(
+        p.read_text().replace(
+            "- Pin the branch. ^g2\n", "- Pin the branch. ^g2\n- Fresh rule. ^g7\n"
+        )
+    )
     out = run(vault, "--unused", "--days", "30")
     assert f"^g7 0 sessions -- added {TODAY.isoformat()} -- too new" in out
     assert "^g2 0 sessions -- added 2026-01-05" in out
@@ -183,6 +226,8 @@ def test_uncommitted_rule_is_too_new(tmp_path):
 
 def test_unused_without_pitfalls_file_fails(tmp_path):
     # An empty BRAIN_PATH reads as '.', where no pitfalls.md exists: never report '0 unused'.
-    r = subprocess.run(["python3", str(SCRIPT), str(tmp_path), "--unused"], capture_output=True, text=True)
+    r = subprocess.run(
+        ["python3", str(SCRIPT), str(tmp_path), "--unused"], capture_output=True, text=True
+    )
     assert r.returncode == 2
     assert "pitfalls.md" in r.stderr

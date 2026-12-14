@@ -11,11 +11,18 @@ MAP = "# homelab — carte\n\n- **Host** : Disks? → [[hp-elite-server]]\n"
 OVERVIEW = "flowchart LR\n  a[host] --> b[nginx]\n"
 
 
-def run_hook(tmp_path: Path, frontmatter: str, map_text: str | None = MAP, extra_env: dict | None = None,
-             overview: str | None = None) -> str:
+def run_hook(
+    tmp_path: Path,
+    frontmatter: str,
+    map_text: str | None = MAP,
+    extra_env: dict | None = None,
+    overview: str | None = None,
+) -> str:
     vault = tmp_path / "vault"
     (vault / "projects").mkdir(parents=True)
-    (vault / "projects/homelab.md").write_text(f"---\ntitle: homelab\n{frontmatter}---\n\n# homelab\n")
+    (vault / "projects/homelab.md").write_text(
+        f"---\ntitle: homelab\n{frontmatter}---\n\n# homelab\n"
+    )
     if map_text is not None:
         (vault / "resources/knowledge/homelab").mkdir(parents=True)
         (vault / "resources/knowledge/homelab/map.md").write_text(map_text)
@@ -23,14 +30,28 @@ def run_hook(tmp_path: Path, frontmatter: str, map_text: str | None = MAP, extra
         (vault / "resources/knowledge/homelab/architecture").mkdir(parents=True)
         (vault / "resources/knowledge/homelab/architecture/overview.mmd").write_text(overview)
     env_file = tmp_path / "brain.env"
-    env_file.write_text(f'BRAIN_PATH={vault}\nLAB_ROOT="${{LAB_ROOT:-{tmp_path}/lab}}"\nexport BRAIN_PATH LAB_ROOT\n')
+    env_file.write_text(
+        f'BRAIN_PATH={vault}\nLAB_ROOT="${{LAB_ROOT:-{tmp_path}/lab}}"\nexport BRAIN_PATH LAB_ROOT\n'
+    )
     repo = tmp_path / "repo"
     repo.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     (repo / ".brain-project").write_text("homelab\n")
-    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "AI_DOTFILES": str(ROOT), "BRAIN_ENV_FILE": str(env_file)}
-    out = subprocess.run(["bash", str(HOOK)], cwd=repo, input="{}", env=env | (extra_env or {}),
-                         capture_output=True, text=True, check=True)
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "AI_DOTFILES": str(ROOT),
+        "BRAIN_ENV_FILE": str(env_file),
+    }
+    out = subprocess.run(
+        ["bash", str(HOOK)],
+        cwd=repo,
+        input="{}",
+        env=env | (extra_env or {}),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     return out.stdout
 
 
@@ -65,12 +86,19 @@ def test_skips_a_frontmatter_block(tmp_path):
 def test_prints_domain_overview_after_map(tmp_path):
     out = run_hook(tmp_path, "domain: homelab\n", overview=OVERVIEW)
     header = "--- DOMAIN ARCHITECTURE: homelab (resources/knowledge/homelab/architecture/overview.mmd) ---"
-    assert header in out and "a[host] --> b[nginx]" in out and "--- END DOMAIN ARCHITECTURE ---" in out
+    assert (
+        header in out and "a[host] --> b[nginx]" in out and "--- END DOMAIN ARCHITECTURE ---" in out
+    )
     assert out.index("--- END DOMAIN MAP ---") < out.index(header)
 
 
 def test_large_overview_prints_pointer(tmp_path):
-    out = run_hook(tmp_path, "domain: homelab\n", overview=OVERVIEW, extra_env={"ARCH_OVERVIEW_MAX_BYTES": "10"})
+    out = run_hook(
+        tmp_path,
+        "domain: homelab\n",
+        overview=OVERVIEW,
+        extra_env={"ARCH_OVERVIEW_MAX_BYTES": "10"},
+    )
     assert f"overview.mmd: {len(OVERVIEW.encode())} B, read it on demand" in out
     assert "flowchart" not in out and "--- END DOMAIN ARCHITECTURE ---" in out
 

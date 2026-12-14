@@ -1,4 +1,5 @@
 """Agent files in .claude/agents/ carry valid frontmatter, and the template sets the default delegation model."""
+
 import json
 from pathlib import Path
 

@@ -1,4 +1,5 @@
 """open-followups.sh: list open follow-ups from recent session logs."""
+
 import os
 import subprocess
 import time
@@ -6,7 +7,9 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[3] / "skills" / "brain-audit" / "scripts" / "open-followups.sh"
+SCRIPT = (
+    Path(__file__).resolve().parents[3] / "skills" / "brain-audit" / "scripts" / "open-followups.sh"
+)
 
 
 def log(vault: Path, name: str, body: str, age_days: int = 1) -> Path:
@@ -21,7 +24,10 @@ def log(vault: Path, name: str, body: str, age_days: int = 1) -> Path:
 def run(vault: Path, **env: str) -> str:
     base = {k: v for k, v in os.environ.items() if k != "BRAIN_AUDIT_LOOKBACK_DAYS"}
     return subprocess.run(
-        ["bash", str(SCRIPT)], capture_output=True, text=True, check=True,
+        ["bash", str(SCRIPT)],
+        capture_output=True,
+        text=True,
+        check=True,
         env={**base, "BRAIN_PATH": str(vault), **env},
     ).stdout
 
@@ -33,7 +39,9 @@ def test_inline_followup_listed(tmp_path):
     assert "wire the guard" in out
 
 
-@pytest.mark.parametrize("word", ["none", "None.", "Aucun.", "aucun", "(none)", "(None).", "n/a", "N/A."])
+@pytest.mark.parametrize(
+    "word", ["none", "None.", "Aucun.", "aucun", "(none)", "(None).", "n/a", "N/A."]
+)
 def test_inline_none_skipped(tmp_path, word):
     log(tmp_path, "a", f"## t\n\n**Follow-ups:** {word}\n")
     assert run(tmp_path).strip() == ""

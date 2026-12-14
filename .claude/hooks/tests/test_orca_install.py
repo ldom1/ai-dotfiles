@@ -4,6 +4,7 @@ stdout lines are what the human must do (install.sh repeats them as end warnings
 `curl`, `dpkg-query` and `orca-ide` are stubs on PATH; the API JSON has the shape of the GitHub
 release API for stablyai/orca v1.4.256 (asset `digest` = "sha256:<hex>").
 """
+
 import hashlib
 import json
 import shutil
@@ -39,8 +40,12 @@ echo "---"; echo "name: orca-cli"
 @pytest.fixture
 def env(tmp_path):
     d = tmp_path / "dotfiles"
-    for rel in ("scripts/orca-install.sh", "scripts/orca-settings.py", "bin/aif-platform",
-                "config/orca/settings.json"):
+    for rel in (
+        "scripts/orca-install.sh",
+        "scripts/orca-settings.py",
+        "bin/aif-platform",
+        "config/orca/settings.json",
+    ):
         (d / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / rel, d / rel)
     for tool in (".claude", ".cursor", ".vibe"):
@@ -52,11 +57,25 @@ def env(tmp_path):
         p.mkdir()
     (stub / "fake.deb").write_bytes(b"not really a deb")
     digest = hashlib.sha256(b"not really a deb").hexdigest()
-    (stub / "api.json").write_text(json.dumps({"tag_name": "v1.4.256", "assets": [
-        {"name": "orca-ide-1.4.256.AppImage", "digest": "sha256:" + "0" * 64, "browser_download_url": "u1"},
-        {"name": DEB, "digest": f"sha256:{digest}",
-         "browser_download_url": f"https://github.com/stablyai/orca/releases/download/v1.4.256/{DEB}"},
-    ]}))
+    (stub / "api.json").write_text(
+        json.dumps(
+            {
+                "tag_name": "v1.4.256",
+                "assets": [
+                    {
+                        "name": "orca-ide-1.4.256.AppImage",
+                        "digest": "sha256:" + "0" * 64,
+                        "browser_download_url": "u1",
+                    },
+                    {
+                        "name": DEB,
+                        "digest": f"sha256:{digest}",
+                        "browser_download_url": f"https://github.com/stablyai/orca/releases/download/v1.4.256/{DEB}",
+                    },
+                ],
+            }
+        )
+    )
     bin_ = tmp_path / "bin"
     bin_.mkdir()
     for name, body in (("curl", CURL), ("dpkg-query", DPKG), ("orca-ide", ORCA)):
@@ -64,18 +83,38 @@ def env(tmp_path):
         (bin_ / name).chmod(0o755)
     osr = tmp_path / "os-release"
     osr.write_text('NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="26.04"\n')
-    return {"d": d, "stub": stub, "logs": logs, "home": home, "bin": bin_, "osr": osr,
-            "dl": tmp_path / "dl", "opt": tmp_path / "opt"}
+    return {
+        "d": d,
+        "stub": stub,
+        "logs": logs,
+        "home": home,
+        "bin": bin_,
+        "osr": osr,
+        "dl": tmp_path / "dl",
+        "opt": tmp_path / "opt",
+    }
 
 
 def run(e, platform="linux", **extra):
-    env = {"PATH": f"{e['bin']}:/usr/bin:/bin", "HOME": str(e["home"]), "AIF_PLATFORM": platform,
-           "AIF_OS_RELEASE": str(e["osr"]), "ORCA_OPT": str(e["opt"]), "ORCA_DL_DIR": str(e["dl"]),
-           "STUB_DIR": str(e["stub"]), "STUB_LOG": str(e["logs"]),
-           "ORCA_PROC_DIR": str(e["stub"]),  # no <pid> dirs: a real Orca on this machine is not seen
-           **extra}
-    return subprocess.run(["bash", str(e["d"] / "scripts" / "orca-install.sh")], capture_output=True,
-                          text=True, env=env, timeout=120)
+    env = {
+        "PATH": f"{e['bin']}:/usr/bin:/bin",
+        "HOME": str(e["home"]),
+        "AIF_PLATFORM": platform,
+        "AIF_OS_RELEASE": str(e["osr"]),
+        "ORCA_OPT": str(e["opt"]),
+        "ORCA_DL_DIR": str(e["dl"]),
+        "STUB_DIR": str(e["stub"]),
+        "STUB_LOG": str(e["logs"]),
+        "ORCA_PROC_DIR": str(e["stub"]),  # no <pid> dirs: a real Orca on this machine is not seen
+        **extra,
+    }
+    return subprocess.run(
+        ["bash", str(e["d"] / "scripts" / "orca-install.sh")],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=120,
+    )
 
 
 def curl_calls(e) -> list[str]:
@@ -145,7 +184,9 @@ def test_api_failure_continues(env):
 
 def test_settings_seeded_on_fresh_linux(env):
     run(env)
-    data = json.loads((env["home"] / ".config/orca/profiles/local-default/orca-data.json").read_text())
+    data = json.loads(
+        (env["home"] / ".config/orca/profiles/local-default/orca-data.json").read_text()
+    )
     assert data["settings"]["theme"] == "dark"
 
 
@@ -158,22 +199,34 @@ def test_settings_followup_when_orca_runs(env, tmp_path):
     db = env["home"] / ".config/orca/profiles/local-default/profile-state.db"
     db.parent.mkdir(parents=True)
     c = sqlite3.connect(db)
-    c.execute("CREATE TABLE profile_state_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
-    c.execute("CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL,"
-              " domain_version INTEGER NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,"
-              " content_hash TEXT NOT NULL)")
+    c.execute(
+        "CREATE TABLE profile_state_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)"
+    )
+    c.execute(
+        "CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL,"
+        " domain_version INTEGER NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,"
+        " content_hash TEXT NOT NULL)"
+    )
     c.execute("INSERT INTO profile_state_meta VALUES ('revision', '1')")
     c.execute("INSERT INTO profile_state_documents VALUES ('settings', '{}', 1, 1, 1, 'x')")
     c.commit()
     c.close()
-    shutil.copy("/bin/bash", tmp_path / "orca-ide")  # executable named orca-ide, Electron-style title
-    p = subprocess.Popen([f"{tmp_path}/orca-ide --no-sandbox", "-c", "sleep 30; :"], executable=str(tmp_path / "orca-ide"))
+    shutil.copy(
+        "/bin/bash", tmp_path / "orca-ide"
+    )  # executable named orca-ide, Electron-style title
+    p = subprocess.Popen(
+        [f"{tmp_path}/orca-ide --no-sandbox", "-c", "sleep 30; :"],
+        executable=str(tmp_path / "orca-ide"),
+    )
     try:
         time.sleep(0.3)
         r = run(env, DPKG_INSTALLED="1", ORCA_PROC_DIR="/proc")
     finally:
         p.kill()
-    assert any("orca-settings.py apply" in line and "close" in line.lower() for line in r.stdout.splitlines())
+    assert any(
+        "orca-settings.py apply" in line and "close" in line.lower()
+        for line in r.stdout.splitlines()
+    )
 
 
 def test_cli_check_logs_ok(env):

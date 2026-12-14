@@ -1,4 +1,5 @@
 """tasks-review.py: check review items at write time, print the one-line summary."""
+
 import importlib.util
 import os
 from datetime import date, timedelta
@@ -23,8 +24,15 @@ def vault(tmp_path):
 
 
 def item(vault, name, **props):
-    base = {"type": "action", "project": '"[[dombot]]"', "tool": "claude", "session": "s1",
-            "status": "ouvert", "created": "2026-11-05", "why_not_agent": "needs the UI"}
+    base = {
+        "type": "action",
+        "project": '"[[dombot]]"',
+        "tool": "claude",
+        "session": "s1",
+        "status": "ouvert",
+        "created": "2026-11-05",
+        "why_not_agent": "needs the UI",
+    }
     base.update(props)
     lines = [f"{k}: {v}" for k, v in base.items() if v is not None]
     path = vault / "inbox" / "review" / f"{name}.md"
@@ -126,10 +134,23 @@ def test_summary_line(vault):
     item(vault, "g1")
     item(vault, "g2")
     item(vault, "a1", type="arbitrage", why_not_agent=None, options="[A, B]")
-    age(item(vault, "a2", type="arbitrage", why_not_agent=None, options="[A, B]", status="répondu",
-             answer="A"), 2)
+    age(
+        item(
+            vault,
+            "a2",
+            type="arbitrage",
+            why_not_agent=None,
+            options="[A, B]",
+            status="répondu",
+            answer="A",
+        ),
+        2,
+    )
     line = tr.summary_line(tr.load_items(vault / "inbox" / "review"), "dombot", TODAY)
-    assert line == "[review] dombot: 3 ouverts (2 actions, 1 arbitrage), 1 répondu < 7 j → TASKS_REVIEW"
+    assert (
+        line
+        == "[review] dombot: 3 ouverts (2 actions, 1 arbitrage), 1 répondu < 7 j → TASKS_REVIEW"
+    )
     assert len(line.encode()) <= 300
 
 
@@ -149,7 +170,15 @@ def test_checked_arbitrage_without_answer_is_an_answer_for_the_agent(vault, caps
 
 
 def test_checked_arbitrage_the_agent_closed_is_not_counted(vault):
-    item(vault, "a", type="arbitrage", why_not_agent=None, options="[A, B]", done="true", status="fait")
+    item(
+        vault,
+        "a",
+        type="arbitrage",
+        why_not_agent=None,
+        options="[A, B]",
+        done="true",
+        status="fait",
+    )
     assert tr.summary_line(tr.load_items(vault / "inbox" / "review"), "dombot", TODAY) == ""
 
 

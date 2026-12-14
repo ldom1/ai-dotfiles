@@ -1,4 +1,5 @@
 """fit-sections.py: print a Markdown file within N bytes, whole '## ' sections only, and name what was dropped."""
+
 import subprocess
 from pathlib import Path
 
@@ -12,7 +13,9 @@ C = "## C\n- c1 ^c1\n"
 def run(tmp_path: Path, text: str, cap: int, crlf: bool = False) -> str:
     f = tmp_path / "pitfalls.md"
     f.write_bytes(text.replace("\n", "\r\n").encode() if crlf else text.encode())
-    return subprocess.run(["python3", str(SCRIPT), str(f), str(cap)], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(
+        ["python3", str(SCRIPT), str(f), str(cap)], capture_output=True, text=True, check=True
+    ).stdout
 
 
 def test_file_that_fits_is_printed_unchanged(tmp_path):
@@ -27,7 +30,9 @@ def test_cut_keeps_whole_sections_in_order_and_names_the_rest(tmp_path):
     assert out.startswith(PRE + A)
     assert "## B" not in out and "## C" not in out
     last = out.splitlines()[-1]
-    assert last.startswith(f"[truncated: {len((B + C).encode()):,} B omitted, sections dropped: B, C")
+    assert last.startswith(
+        f"[truncated: {len((B + C).encode()):,} B omitted, sections dropped: B, C"
+    )
     assert len(out.encode()) <= cap
 
 

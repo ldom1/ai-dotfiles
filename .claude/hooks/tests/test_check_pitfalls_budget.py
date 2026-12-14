@@ -1,4 +1,5 @@
 """check-pitfalls-budget.sh: write-time size cap and stable rule ids for pitfalls.md."""
+
 import subprocess
 from pathlib import Path
 
@@ -30,7 +31,9 @@ def test_at_cap_passes_and_one_byte_over_fails(tmp_path):
 
 def test_over_budget_lists_sections_largest_first(tmp_path):
     f = write(tmp_path, "## Small\n- a ^s1\n## Big\n- " + "x" * 200 + " ^b1\n")
-    rows = [line.split(None, 1)[1] for line in run(f, 10).stdout.splitlines() if line.startswith("  ")]
+    rows = [
+        line.split(None, 1)[1] for line in run(f, 10).stdout.splitlines() if line.startswith("  ")
+    ]
     assert rows[0] == "Big"
     assert rows.index("Big") < rows.index("Small")
 

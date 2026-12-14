@@ -9,6 +9,7 @@ The source file is mutated in place, one mutant at a time, and restored at the e
 Exit 0: every test killed a mutant. 1: a test killed none.
 2: usage error, failing baseline, or a leftover backup file.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -17,8 +18,9 @@ import os
 import shlex
 import subprocess
 import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Callable, Iterator, NamedTuple
+from typing import NamedTuple
 
 
 class Mutant(NamedTuple):
@@ -64,7 +66,9 @@ def _is_unescaped(value: str, index: int) -> bool:
     return backslashes % 2 == 0
 
 
-def _node_sites(node: ast.AST, regex_args: set[int], docstrings: set[int]) -> Iterator[tuple[str, Callable[[], None]]]:
+def _node_sites(
+    node: ast.AST, regex_args: set[int], docstrings: set[int]
+) -> Iterator[tuple[str, Callable[[], None]]]:
     if isinstance(node, ast.Compare):
         for i, op in enumerate(node.ops):
             new = SWAP_CMP.get(type(op))
@@ -82,8 +86,10 @@ def _node_sites(node: ast.AST, regex_args: set[int], docstrings: set[int]) -> It
         yield "drop not", _set(node, "operand", ast.UnaryOp(ast.Not(), node.operand))
     elif isinstance(node, (ast.If, ast.While)):
         yield "negate condition", _set(node, "test", ast.UnaryOp(ast.Not(), node.test))
-    elif isinstance(node, ast.Return) and node.value is not None and not (
-        isinstance(node.value, ast.Constant) and node.value.value is None
+    elif (
+        isinstance(node, ast.Return)
+        and node.value is not None
+        and not (isinstance(node.value, ast.Constant) and node.value.value is None)
     ):
         yield "return None", _set(node, "value", ast.Constant(None))
     elif isinstance(node, ast.Constant) and id(node) not in docstrings:
@@ -99,9 +105,17 @@ def _node_sites(node: ast.AST, regex_args: set[int], docstrings: set[int]) -> It
                 for i, char in enumerate(value):
                     if char not in "+*?" or not _is_unescaped(value, i):
                         continue
-                    if char == "?" and i > 0 and value[i - 1] == "(" and _is_unescaped(value, i - 1):
+                    if (
+                        char == "?"
+                        and i > 0
+                        and value[i - 1] == "("
+                        and _is_unescaped(value, i - 1)
+                    ):
                         continue
-                    yield f"regex {value!r}: drop {char!r} at {i}", _set(node, "value", value[:i] + value[i + 1 :])
+                    yield (
+                        f"regex {value!r}: drop {char!r} at {i}",
+                        _set(node, "value", value[:i] + value[i + 1 :]),
+                    )
 
 
 def _collect(tree: ast.AST, lines: set[int] | None) -> list[tuple[int, str, Callable[[], None]]]:
@@ -117,14 +131,18 @@ def _collect(tree: ast.AST, lines: set[int] | None) -> list[tuple[int, str, Call
     docstrings = {
         id(n.value)
         for n in ast.walk(tree)
-        if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)
+        if isinstance(n, ast.Expr)
+        and isinstance(n.value, ast.Constant)
+        and isinstance(n.value.value, str)
     }
     sites = []
     for node in ast.walk(tree):
         line = getattr(node, "lineno", None)
         if line is None or (lines and line not in lines):
             continue
-        sites.extend((line, desc, apply) for desc, apply in _node_sites(node, regex_args, docstrings))
+        sites.extend(
+            (line, desc, apply) for desc, apply in _node_sites(node, regex_args, docstrings)
+        )
     return sites
 
 
@@ -173,7 +191,9 @@ def _parse_lines(specs: list[str]) -> set[int] | None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check that each test kills at least one mutant.")
     parser.add_argument("--source", type=Path, required=True)
-    parser.add_argument("--test", action="append", required=True, help="pytest node id or test file")
+    parser.add_argument(
+        "--test", action="append", required=True, help="pytest node id or test file"
+    )
     parser.add_argument("--lines", action="append", default=[], help="N or A-B; repeatable")
     parser.add_argument("--pytest", default=f"{shlex.quote(sys.executable)} -m pytest")
     parser.add_argument("--timeout", type=int, default=60)
@@ -204,12 +224,16 @@ def main(argv: list[str] | None = None) -> int:
         source.write_text(normalized, encoding="utf-8")
         base = _outcomes(cmd, args.test, args.timeout)
         if not isinstance(base, dict) or not base or not all(base.values()):
-            print("error: baseline: the tests must all pass on the unmutated source", file=sys.stderr)
+            print(
+                "error: baseline: the tests must all pass on the unmutated source", file=sys.stderr
+            )
             return 2
 
         dropped = max(0, len(all_mutants) - args.max_mutants)
         if dropped:
-            print(f"note: {dropped} mutants dropped by --max-mutants; narrow --lines", file=sys.stderr)
+            print(
+                f"note: {dropped} mutants dropped by --max-mutants; narrow --lines", file=sys.stderr
+            )
         mutants = all_mutants[: args.max_mutants]
         if not mutants:
             print("error: no mutation site in the selected lines", file=sys.stderr)

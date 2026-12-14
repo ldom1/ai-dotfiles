@@ -1,4 +1,5 @@
 """The template enables third-party plugins from their own marketplaces (vanilla harness)."""
+
 import json
 from pathlib import Path
 

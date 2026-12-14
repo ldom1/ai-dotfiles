@@ -1,4 +1,5 @@
 """compact-nudge.sh warns once per 100k step past 250k of context, read from the transcript."""
+
 import json
 import subprocess
 from pathlib import Path
@@ -7,10 +8,16 @@ HOOK = Path(__file__).resolve().parents[1] / "compact-nudge.sh"
 
 
 def transcript(path: Path, context: int) -> Path:
-    usage = {"input_tokens": 10, "cache_creation_input_tokens": 0, "cache_read_input_tokens": context - 10,
-             "output_tokens": 50}
-    lines = [{"type": "user", "message": {"role": "user", "content": "hi"}},
-             {"type": "assistant", "message": {"id": "m1", "role": "assistant", "usage": usage}}]
+    usage = {
+        "input_tokens": 10,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": context - 10,
+        "output_tokens": 50,
+    }
+    lines = [
+        {"type": "user", "message": {"role": "user", "content": "hi"}},
+        {"type": "assistant", "message": {"id": "m1", "role": "assistant", "usage": usage}},
+    ]
     path.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
     return path
 
@@ -18,8 +25,14 @@ def transcript(path: Path, context: int) -> Path:
 def run(tmp_path: Path, context: int, session: str = "s1") -> str:
     t = transcript(tmp_path / f"{session}-{context}.jsonl", context)
     event = {"session_id": session, "transcript_path": str(t), "hook_event_name": "Stop"}
-    out = subprocess.run(["bash", str(HOOK)], input=json.dumps(event), capture_output=True, text=True,
-                         check=True, env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}).stdout
+    out = subprocess.run(
+        ["bash", str(HOOK)],
+        input=json.dumps(event),
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+    ).stdout
     return json.loads(out)["systemMessage"] if out.strip() else ""
 
 
@@ -49,6 +62,12 @@ def test_sessions_are_independent(tmp_path):
 
 def test_missing_transcript_is_silent(tmp_path):
     event = {"session_id": "x", "transcript_path": str(tmp_path / "nope.jsonl")}
-    out = subprocess.run(["bash", str(HOOK)], input=json.dumps(event), capture_output=True, text=True,
-                         check=True, env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}).stdout
+    out = subprocess.run(
+        ["bash", str(HOOK)],
+        input=json.dumps(event),
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+    ).stdout
     assert out.strip() == ""

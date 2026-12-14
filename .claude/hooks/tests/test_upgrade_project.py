@@ -4,6 +4,7 @@ The scripts derive AI_DOTFILES (registry, templates, lib-mcp) from their own loc
 write under $HOME (setup_central_mcp) and $BRAIN_PATH. The fixture copies them into a tmp
 root with its own brain.env and registry, and sets HOME to a tmp dir: nothing real is touched.
 """
+
 import os
 import shutil
 import subprocess
@@ -28,8 +29,12 @@ def env(tmp_path):
     (dot / "config/brain.env").write_text(
         f'export BRAIN_PATH="{vault}"\nexport QMD_INDEX_PATH="{tmp_path}/brain.db"\n'
     )
-    clean = {k: v for k, v in os.environ.items()
-             if k not in ("BRAIN_PATH", "BRAIN_ENV_FILE", "QMD_INDEX_PATH", "INDEX_PATH", "PRATIQUE_IA_PATH")}
+    clean = {
+        k: v
+        for k, v in os.environ.items()
+        if k
+        not in ("BRAIN_PATH", "BRAIN_ENV_FILE", "QMD_INDEX_PATH", "INDEX_PATH", "PRATIQUE_IA_PATH")
+    }
     clean["HOME"] = str(home)
     return dot, clean, tmp_path
 
@@ -42,8 +47,9 @@ def _repo(base: Path, name: str) -> Path:
 
 
 def _run(dot, clean, *args):
-    return subprocess.run(["bash", str(dot / "bin/ai-dotfiles"), *args],
-                          env=clean, capture_output=True, text=True)
+    return subprocess.run(
+        ["bash", str(dot / "bin/ai-dotfiles"), *args], env=clean, capture_output=True, text=True
+    )
 
 
 def test_init_and_upgrade_render_same_agents_md(env):

@@ -93,9 +93,7 @@ def summarize_commits(commit_messages: list[str]) -> CommitTypeSummary:
     )
 
 
-def compute_candidate_version(
-    current_final: Version, summary: CommitTypeSummary
-) -> Version | None:
+def compute_candidate_version(current_final: Version, summary: CommitTypeSummary) -> Version | None:
     """fix/enh -> patch; feat -> minor; breaking -> major, or minor while X is 0.
     Nothing versionable -> None (the caller skips tag creation)."""
     if not summary.has_versionable:
@@ -118,9 +116,7 @@ def highest_alpha_tag(tag_names: list[str], prefix: str) -> Version | None:
     return max(alphas) if alphas else None
 
 
-def highest_prerelease_for_candidate(
-    tag_names: list[str], candidate: Version, prefix: str
-) -> int:
+def highest_prerelease_for_candidate(tag_names: list[str], candidate: Version, prefix: str) -> int:
     """Highest existing alpha N for this exact X.Y.Z (0 if none). A tag for a
     different X.Y.Z line is not consulted, so a new candidate line starts at a1."""
     return max(

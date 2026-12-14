@@ -77,7 +77,10 @@ def main() -> int:
     print("Infrastructure audit summary")
     print(
         "Severity: "
-        + " ".join(f"{k.upper()}={severity_counts[k]}" for k in ["critical", "high", "medium", "low", "info"])
+        + " ".join(
+            f"{k.upper()}={severity_counts[k]}"
+            for k in ["critical", "high", "medium", "low", "info"]
+        )
     )
     rank = 1
     for item in issues[:10]:

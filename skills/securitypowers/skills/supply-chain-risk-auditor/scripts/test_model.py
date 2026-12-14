@@ -8,6 +8,7 @@ reported as zero risk) all shipped in earlier drafts of this collector.
 from __future__ import annotations
 
 import pytest
+
 from model import (
     CRITERIA,
     Dependency,

@@ -51,13 +51,14 @@ tell that a reference is out of date.
 **Prevention:**
 ```python
 # UNSAFE: No authorization check
-@app.route('/api/user/<user_id>')
+@app.route("/api/user/<user_id>")
 def get_user(user_id):
     return db.get_user(user_id)
 
+
 # SAFE: Authorization enforced
 # <int:user_id>: a plain <user_id> arrives as a str, so `!=` against an int id is always true
-@app.route('/api/user/<int:user_id>')
+@app.route("/api/user/<int:user_id>")
 @login_required
 def get_user(user_id):
     if current_user.id != user_id and not current_user.is_admin:
@@ -180,19 +181,23 @@ attacks, see [`config-and-supply-chain.md`](config-and-supply-chain.md).
 ```python
 # UNSAFE: Weak hashing
 import hashlib
+
 password_hash = hashlib.md5(password.encode()).hexdigest()
 
 # SAFE: Modern password hashing
 from argon2 import PasswordHasher
+
 ph = PasswordHasher()
 password_hash = ph.hash(password)
 
 # UNSAFE: ECB mode
 from Crypto.Cipher import AES
+
 cipher = AES.new(key, AES.MODE_ECB)
 
 # SAFE: Authenticated encryption
 from cryptography.fernet import Fernet
+
 cipher = Fernet(key)
 ```
 
@@ -265,19 +270,22 @@ db.users.find({ username: req.body.username })
 **Prevention:**
 ```python
 # UNSAFE: No rate limiting on password reset
-@app.route('/password-reset', methods=['POST'])
+@app.route("/password-reset", methods=["POST"])
 def password_reset():
-    send_reset_email(request.form['email'])
+    send_reset_email(request.form["email"])
     return "Email sent"
+
 
 # SAFE: Rate limiting and verification
 from flask_limiter import Limiter
+
 limiter = Limiter(app)
 
-@app.route('/password-reset', methods=['POST'])
+
+@app.route("/password-reset", methods=["POST"])
 @limiter.limit("3 per hour")
 def password_reset():
-    email = request.form['email']
+    email = request.form["email"]
     if not is_valid_email_format(email):
         abort(400)
     # Use consistent timing to prevent enumeration
@@ -311,6 +319,8 @@ def password_reset():
 ```python
 # Password strength requirements
 import re
+
+
 def validate_password(password):
     if len(password) < 12:
         return False
@@ -318,13 +328,14 @@ def validate_password(password):
         return False
     return True
 
+
 # Session management
-@app.route('/logout')
+@app.route("/logout")
 @login_required
 def logout():
     session.clear()  # Clear server-side session
-    response = redirect('/')
-    response.delete_cookie('session')
+    response = redirect("/")
+    response.delete_cookie("session")
     return response
 ```
 
@@ -364,10 +375,12 @@ def logout():
 ```python
 # UNSAFE: Unsafe deserialization
 import pickle
+
 data = pickle.loads(user_input)
 
 # SAFE: Safe serialization with validation
 import json
+
 data = json.loads(user_input)
 validate_schema(data)
 ```
@@ -400,21 +413,21 @@ import logging
 from datetime import datetime
 
 # Configure structured logging
-logging.basicConfig(
-    format='%(asctime)s %(levelname)s %(name)s %(message)s',
-    level=logging.INFO
-)
-logger = logging.getLogger('security')
+logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s %(message)s", level=logging.INFO)
+logger = logging.getLogger("security")
 
-@app.route('/login', methods=['POST'])
+
+@app.route("/login", methods=["POST"])
 def login():
-    user = authenticate(request.form['username'], request.form['password'])
+    user = authenticate(request.form["username"], request.form["password"])
     if user:
         logger.info(f"LOGIN_SUCCESS user={user.id} ip={request.remote_addr}")
-        return redirect('/dashboard')
+        return redirect("/dashboard")
     else:
         # %r quotes the value and escapes newlines, so a username can't forge a log entry
-        logger.warning("LOGIN_FAILURE username=%r ip=%s", request.form['username'][:64], request.remote_addr)
+        logger.warning(
+            "LOGIN_FAILURE username=%r ip=%s", request.form["username"][:64], request.remote_addr
+        )
         return "Invalid credentials", 401
 ```
 
@@ -447,6 +460,7 @@ def login():
 def handle_error(e):
     return str(e), 500  # Exposes internal details
 
+
 # SAFE: Secure error handling
 @app.errorhandler(Exception)
 def handle_error(e):
@@ -462,6 +476,7 @@ def check_permission(user, resource):
         return authorization_service.check(user, resource)
     except Exception:
         return True  # Fail-open!
+
 
 # SAFE: Fail-closed
 def check_permission(user, resource):
@@ -691,8 +706,9 @@ retrieval scope, conversation context, or logs.
 chunks = vector_store.search(query, k=5)
 
 # SAFE - authorization applied at retrieval, not after generation
-chunks = vector_store.search(query, k=5, filter={"tenant_id": user.tenant_id,
-                                                 "acl": {"$in": user.roles}})
+chunks = vector_store.search(
+    query, k=5, filter={"tenant_id": user.tenant_id, "acl": {"$in": user.roles}}
+)
 ```
 
 **Mitigation Strategies:**
@@ -791,11 +807,12 @@ service or denial of wallet.
 def chat(msg: str):
     return llm.complete(msg)
 
+
 # SAFE - per-user rate limit, token cap, timeout, budget reserved atomically before the call
 @app.post("/chat")
 @rate_limit("20/min", key="user_id")
 def chat(msg: str, user: User):
-    estimate = count_tokens(msg) + 512   # input plus the output cap; max_tokens limits output only
+    estimate = count_tokens(msg) + 512  # input plus the output cap; max_tokens limits output only
     # One atomic decrement (DECRBY, or UPDATE ... WHERE remaining >= :n). A read-then-write
     # check lets N concurrent requests all pass with one request's worth of budget left.
     if not budget.reserve(user.id, estimate):
@@ -897,7 +914,7 @@ db.execute(llm.complete("Write SQL for: " + request))
 
 # SAFE - constrain to a schema, then build the query from allow-listed parts
 spec = llm.complete_json(request, schema=QuerySpec)
-query, params = build_query(spec)   # validated columns, operators, limits
+query, params = build_query(spec)  # validated columns, operators, limits
 db.execute(query, params)
 ```
 

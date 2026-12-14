@@ -14,6 +14,7 @@ Pieces: the targets database "Projets dev" (Nom, Slug, Résumé, Actif), DomTele
 (two-way to Projects, reverse renamed "Idée d'origine") and two rollups on Projects.
 Env: NOTION_TOKEN. Prints NOTION_TARGETS_DATABASE_ID=<id> at the end. Never prints the token.
 """
+
 import argparse
 import os
 import sys
@@ -66,7 +67,9 @@ def _norm(db_id: str) -> str:
 def reverse_name(props: Props, target_db: str) -> str | None:
     """Name of the relation property in `props` that points at `target_db`, if any."""
     for name, prop in props.items():
-        if prop.get("type") == "relation" and _norm(prop["relation"].get("database_id", "")) == _norm(target_db):
+        if prop.get("type") == "relation" and _norm(
+            prop["relation"].get("database_id", "")
+        ) == _norm(target_db):
             return name
     return None
 
@@ -109,7 +112,9 @@ def apply_step(n: Notion, step: str, a: argparse.Namespace, targets_id: str | No
         return n.create_targets(a.parent_page)
     assert targets_id, "targets database id unknown"
     if step == "add Cible":
-        n.patch(a.captures_db, {"Cible": {"relation": {"database_id": targets_id, "dual_property": {}}}})
+        n.patch(
+            a.captures_db, {"Cible": {"relation": {"database_id": targets_id, "dual_property": {}}}}
+        )
     elif step == "rename Cible reverse":
         old = reverse_name(n.props(targets_id), a.captures_db)
         if old is None:
@@ -118,7 +123,9 @@ def apply_step(n: Notion, step: str, a: argparse.Namespace, targets_id: str | No
     elif step == "add Veille cible faite":
         n.patch(a.captures_db, {"Veille cible faite": {"checkbox": {}}})
     elif step == "add Projet":
-        n.patch(a.lab_db, {"Projet": {"relation": {"database_id": a.projects_db, "dual_property": {}}}})
+        n.patch(
+            a.lab_db, {"Projet": {"relation": {"database_id": a.projects_db, "dual_property": {}}}}
+        )
     elif step == "rename Projet reverse":
         old = reverse_name(n.props(a.projects_db), a.lab_db)
         if old is None:
@@ -144,10 +151,14 @@ def current(n: Notion, a: argparse.Namespace) -> tuple[list[str], str | None]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     for flag in ("--parent-page", "--captures-db", "--lab-db", "--projects-db"):
         p.add_argument(flag, required=True)
-    p.add_argument("--targets-db", help="targets database id, when it exists but Cible does not yet")
+    p.add_argument(
+        "--targets-db", help="targets database id, when it exists but Cible does not yet"
+    )
     p.add_argument("--apply", action="store_true")
     a = p.parse_args(argv)
     token = os.environ.get("NOTION_TOKEN")
@@ -169,7 +180,9 @@ def main(argv: list[str] | None = None) -> int:
         a.targets_db = targets_id
         done.add(step)
         steps, targets_id = current(n, a)
-    print("reminder: set 'Sources d'origine' and 'Outils d'origine' to 'hide if empty' on Projects (UI only)")
+    print(
+        "reminder: set 'Sources d'origine' and 'Outils d'origine' to 'hide if empty' on Projects (UI only)"
+    )
     print(f"NOTION_TARGETS_DATABASE_ID={targets_id}")
     return 0
 

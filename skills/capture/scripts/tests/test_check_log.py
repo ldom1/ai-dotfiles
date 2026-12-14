@@ -144,13 +144,18 @@ def test_lookup_only_still_ok(tmp_path):
 
 
 def test_bad_harness_row_fails(tmp_path):
-    text = HARNESS.replace("\n**Metrics:** 1a", "\n- component · change · check: c\n**Metrics:** 1a")
+    text = HARNESS.replace(
+        "\n**Metrics:** 1a", "\n- component · change · check: c\n**Metrics:** 1a"
+    )
     fails = check(write(tmp_path, text))
     assert fails == ["harness row: Add a merge guard: line 11"]
 
 
 def test_harness_row_with_dot_and_verdict_ok(tmp_path):
-    text = HARNESS.replace("\n**Metrics:** 1a", "\n- a · b · c · expected: e · f · check: c · verdict: helped (1 vs 2, 2026-01-01)\n**Metrics:** 1a")
+    text = HARNESS.replace(
+        "\n**Metrics:** 1a",
+        "\n- a · b · c · expected: e · f · check: c · verdict: helped (1 vs 2, 2026-01-01)\n**Metrics:** 1a",
+    )
     assert check(write(tmp_path, text)) == []
 
 
@@ -188,13 +193,23 @@ def test_coverage_with_qualifier_is_validated(tmp_path):
 
 def test_capture_requires_the_ontologie_line(tmp_path):
     # Capture step 3 "Ontologie" must leave a trace: the elements added or proposed, or none with the list checked.
-    fails = check(write(tmp_path, GOOD.replace("**Ontologie:** none (checked: python, pytest)\n", "")))
+    fails = check(
+        write(tmp_path, GOOD.replace("**Ontologie:** none (checked: python, pytest)\n", ""))
+    )
     assert "section: 'Ontologie' appears 0 times in 'Fix the merge guard'" in fails
 
 
 def test_capture_rejects_an_empty_ontologie_line(tmp_path):
-    fails = check(write(tmp_path, GOOD.replace("**Ontologie:** none (checked: python, pytest)", "**Ontologie:**")))
-    assert "ontologie: empty in 'Fix the merge guard'; list the elements or write none (checked: ...)" in fails
+    fails = check(
+        write(
+            tmp_path,
+            GOOD.replace("**Ontologie:** none (checked: python, pytest)", "**Ontologie:**"),
+        )
+    )
+    assert (
+        "ontologie: empty in 'Fix the merge guard'; list the elements or write none (checked: ...)"
+        in fails
+    )
 
 
 def test_ontologie_comes_after_follow_ups(tmp_path):
@@ -206,16 +221,31 @@ def test_ontologie_comes_after_follow_ups(tmp_path):
 
 
 def test_missing_owner_recall(tmp_path):
-    fails = check(write(tmp_path, GOOD.replace("**Owner recall:** the guard blocked data-only commands; it now passes them.\n", "")))
+    fails = check(
+        write(
+            tmp_path,
+            GOOD.replace(
+                "**Owner recall:** the guard blocked data-only commands; it now passes them.\n", ""
+            ),
+        )
+    )
     assert "section: 'Owner recall' appears 0 times in 'Fix the merge guard'" in fails
 
 
 def test_empty_owner_recall(tmp_path):
-    text = GOOD.replace("**Owner recall:** the guard blocked data-only commands; it now passes them.", "**Owner recall:**")
-    assert "owner recall: empty in 'Fix the merge guard'; paste the owner's lines from step 0" in check(write(tmp_path, text))
+    text = GOOD.replace(
+        "**Owner recall:** the guard blocked data-only commands; it now passes them.",
+        "**Owner recall:**",
+    )
+    assert (
+        "owner recall: empty in 'Fix the merge guard'; paste the owner's lines from step 0"
+        in check(write(tmp_path, text))
+    )
 
 
 def test_owner_recall_on_following_lines_passes(tmp_path):
-    text = GOOD.replace("**Owner recall:** the guard blocked data-only commands; it now passes them.",
-                        "**Owner recall:**\n- the guard blocked data-only commands\n- it now passes them")
+    text = GOOD.replace(
+        "**Owner recall:** the guard blocked data-only commands; it now passes them.",
+        "**Owner recall:**\n- the guard blocked data-only commands\n- it now passes them",
+    )
     assert check(write(tmp_path, text), make_vault(tmp_path)) == []

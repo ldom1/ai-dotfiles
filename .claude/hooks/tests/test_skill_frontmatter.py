@@ -1,6 +1,7 @@
 """Skill files must keep matching frontmatter names and descriptions."""
-from pathlib import Path
+
 import subprocess
+from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -63,15 +64,11 @@ def test_mismatch_is_reported(tmp_path: Path):
     (skills / "good").mkdir(parents=True)
     (skills / "bad").mkdir(parents=True)
     (skills / "empty").mkdir(parents=True)
-    (skills / "good" / "SKILL.md").write_text(
-        "---\nname: good\ndescription: ok\n---\nbody\n"
-    )
-    (skills / "bad" / "SKILL.md").write_text(
-        "---\nname: other\ndescription: ok\n---\nbody\n"
-    )
-    (skills / "empty" / "SKILL.md").write_text(
-        "---\nname: empty\ndescription:\n---\nbody\n"
-    )
+    (skills / "good" / "SKILL.md").write_text("---\nname: good\ndescription: ok\n---\nbody\n")
+    (skills / "bad" / "SKILL.md").write_text("---\nname: other\ndescription: ok\n---\nbody\n")
+    (skills / "empty" / "SKILL.md").write_text("---\nname: empty\ndescription:\n---\nbody\n")
     subprocess.run(["git", "-C", str(tmp_path), "init"], check=True, capture_output=True, text=True)
-    subprocess.run(["git", "-C", str(tmp_path), "add", "skills"], check=True, capture_output=True, text=True)
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "add", "skills"], check=True, capture_output=True, text=True
+    )
     assert bad_skills(tmp_path) == ["bad", "empty"]

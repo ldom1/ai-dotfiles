@@ -91,12 +91,20 @@ P_A = VaultProject("a", "A", "sa", True)
 P_B = VaultProject("b", "B", "sb", True)
 
 
-def scan(*projects: VaultProject, malformed: list[str] | None = None, complete: bool = True) -> Scan:
+def scan(
+    *projects: VaultProject, malformed: list[str] | None = None, complete: bool = True
+) -> Scan:
     return Scan({p.slug: p for p in projects}, malformed or [], complete)
 
 
 def row(p: VaultProject, page_id: str, **change: object) -> Row:
-    data = {"page_id": page_id, "slug": p.slug, "name": p.name, "summary": p.summary, "active": p.active}
+    data = {
+        "page_id": page_id,
+        "slug": p.slug,
+        "name": p.name,
+        "summary": p.summary,
+        "active": p.active,
+    }
     return Row(**(data | change))
 
 
@@ -126,7 +134,10 @@ def test_already_inactive_absent_row_is_left_alone() -> None:
 
 def test_renamed_note_creates_new_and_deactivates_old() -> None:
     renamed = VaultProject("a-new", "A", "sa", True)
-    assert plan_sync({"a": row(P_A, "pa")}, scan(renamed)) == [("create", renamed), ("deactivate", "pa")]
+    assert plan_sync({"a": row(P_A, "pa")}, scan(renamed)) == [
+        ("create", renamed),
+        ("deactivate", "pa"),
+    ]
 
 
 def test_plan_is_idempotent() -> None:
@@ -149,4 +160,3 @@ def test_crlf_and_bom_notes_are_read(tmp_path: Path) -> None:
     assert scan.malformed == []
     assert scan.projects["crlf"].summary == "quoted"
     assert scan.projects["bom"].name == "Bom"
-

@@ -59,8 +59,7 @@ def normalize_path(uri: str, base_path: str = "") -> str:
         return ""
 
     # Remove file:// prefix
-    if uri.startswith("file://"):
-        uri = uri[7:]
+    uri = uri.removeprefix("file://")
 
     # URL decode
     uri = unquote(uri)

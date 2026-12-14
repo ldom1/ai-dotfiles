@@ -13,6 +13,7 @@ The algorithm alone is never the finding. `hashlib.md5` over a cache key is fine
 # File: src/auth/passwords.py
 import hashlib
 
+
 def hash_password(password):
     """Hash user password"""
     return hashlib.md5(password.encode()).hexdigest()
@@ -49,6 +50,7 @@ function verifySignature(payload, signature) {
 # File: src/utils/cache.py
 import hashlib
 
+
 def cache_key(data):
     """Generate cache key - not security-sensitive"""
     return hashlib.md5(data.encode()).hexdigest()  # OK - just for cache lookup
@@ -58,6 +60,7 @@ def cache_key(data):
 ```python
 # File: src/auth/passwords.py
 import bcrypt
+
 
 def hash_password(password):
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt())

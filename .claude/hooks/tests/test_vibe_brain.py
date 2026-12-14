@@ -1,5 +1,6 @@
 """bin/vibe-brain (sync start, context file, vibe, sync end), scripts/brain-context.sh (size budget) and the
 Cursor prewarm that uses it. Stubs stand in for sync.sh, brain-context.sh and vibe; HOME is a tmp dir."""
+
 import os
 import signal
 import subprocess
@@ -32,12 +33,18 @@ def setup(tmp_path: Path, sync: str = "", context: str = STUB_CONTEXT, vibe: str
     exe(bin_dir / "vibe", f'echo "vibe $*" >>{log}\necho "BRAIN_PATH=$BRAIN_PATH" >>{log}\n{vibe}')
     env_file = tmp_path / "brain.env"
     env_file.write_text("BRAIN_PATH=/the/vault\n")
-    return {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(home), "AI_DOTFILES": str(dot),
-            "BRAIN_ENV_FILE": str(env_file)}
+    return {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(home),
+        "AI_DOTFILES": str(dot),
+        "BRAIN_ENV_FILE": str(env_file),
+    }
 
 
 def run(env: dict, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["bash", str(VIBE_BRAIN), *args], env=env, capture_output=True, text=True, timeout=30)
+    return subprocess.run(
+        ["bash", str(VIBE_BRAIN), *args], env=env, capture_output=True, text=True, timeout=30
+    )
 
 
 def log_of(tmp_path: Path) -> list[str]:
@@ -49,12 +56,22 @@ def ctx_file(env: dict) -> Path:
 
 
 def test_runs_start_context_vibe_end_in_order(tmp_path):
-    env = setup(tmp_path, vibe=f'cp "$HOME/.vibe/brain-context.md" {tmp_path}/seen')  # what Vibe can read
+    env = setup(
+        tmp_path, vibe=f'cp "$HOME/.vibe/brain-context.md" {tmp_path}/seen'
+    )  # what Vibe can read
     r = run(env, "--resume", "x")
     assert r.returncode == 0, r.stderr
-    assert log_of(tmp_path) == ["sync start", "context", "vibe --resume x", "BRAIN_PATH=/the/vault", "sync end"]
+    assert log_of(tmp_path) == [
+        "sync start",
+        "context",
+        "vibe --resume x",
+        "BRAIN_PATH=/the/vault",
+        "sync end",
+    ]
     seen = (tmp_path / "seen").read_text().splitlines()
-    assert seen[0] == f"cwd: {os.getcwd()}" and seen[1].startswith("pid: ") and seen[1][5:].isdigit()
+    assert (
+        seen[0] == f"cwd: {os.getcwd()}" and seen[1].startswith("pid: ") and seen[1][5:].isdigit()
+    )
     assert "--- AI-AGENTS PITFALLS" in "\n".join(seen)
     assert not ctx_file(env).exists()  # removed at exit: it was this launcher's file
 
@@ -89,12 +106,19 @@ def test_keeps_no_partial_context(tmp_path):
     assert log_of(tmp_path).count("sync end") == 1
 
 
-@pytest.mark.parametrize("sig, code", [(signal.SIGTERM, 143), (signal.SIGINT, 130), (signal.SIGHUP, 129)])
+@pytest.mark.parametrize(
+    "sig, code", [(signal.SIGTERM, 143), (signal.SIGINT, 130), (signal.SIGHUP, 129)]
+)
 def test_signal_runs_end_once_and_exits_128_plus_n(tmp_path, sig, code):
     marker = tmp_path / "started"
     env = setup(tmp_path, vibe=f"touch {marker}\nexec sleep 30")
-    p = subprocess.Popen(["bash", str(VIBE_BRAIN)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True)
+    p = subprocess.Popen(
+        ["bash", str(VIBE_BRAIN)],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
     try:
         deadline = time.monotonic() + 10
         while not marker.exists() and time.monotonic() < deadline:
@@ -117,7 +141,9 @@ def test_keeps_vibes_code_when_end_fails(tmp_path):
 def pitfalls(target: int) -> str:
     text, i = "---\ntitle: pitfalls\n---\n\nIntro.\n\n", 0
     while True:
-        sec = f"## Section {i}\n" + "".join(f"- rule {i}.{j} {'r' * 80} ^r{i * 5 + j}\n" for j in range(5))
+        sec = f"## Section {i}\n" + "".join(
+            f"- rule {i}.{j} {'r' * 80} ^r{i * 5 + j}\n" for j in range(5)
+        )
         if len((text + sec).encode()) > target:
             return text
         text, i = text + sec, i + 1
@@ -126,41 +152,72 @@ def pitfalls(target: int) -> str:
 def vault(tmp_path: Path, pitfalls_size: int) -> dict:
     v = tmp_path / "vault"
     (v / "projects").mkdir(parents=True)
-    (v / "projects/proj.md").write_text("".join(f"note line {i:03d} {'n' * 60}\n" for i in range(100)))  # 7.4 KB
+    (v / "projects/proj.md").write_text(
+        "".join(f"note line {i:03d} {'n' * 60}\n" for i in range(100))
+    )  # 7.4 KB
     p = v / "resources/operational/ai-agents/pitfalls.md"
     p.parent.mkdir(parents=True)
     p.write_text(pitfalls(pitfalls_size))
     (tmp_path / "proj").mkdir()
     env_file = tmp_path / "brain.env"
     env_file.write_text(f"BRAIN_PATH={v}\n")
-    return {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path / "home"), "BRAIN_ENV_FILE": str(env_file),
-            "AI_DOTFILES": str(REPO)}
+    return {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path / "home"),
+        "BRAIN_ENV_FILE": str(env_file),
+        "AI_DOTFILES": str(REPO),
+    }
 
 
-@pytest.mark.parametrize("size, note_kept", [(1000, True), (6000, True), (8700, False), (12000, False)])
+@pytest.mark.parametrize(
+    "size, note_kept", [(1000, True), (6000, True), (8700, False), (12000, False)]
+)
 def test_brain_context_stays_within_budget_and_pitfalls_win(tmp_path, size, note_kept):
     env = vault(tmp_path, size)
-    out = subprocess.run(["bash", str(CONTEXT)], env=env, cwd=tmp_path / "proj", capture_output=True, text=True,
-                         check=True).stdout
+    out = subprocess.run(
+        ["bash", str(CONTEXT)],
+        env=env,
+        cwd=tmp_path / "proj",
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     assert len(out.encode()) <= BUDGET
     assert "--- AI-AGENTS PITFALLS (constraints) ---" in out and "--- END PITFALLS ---" in out
     assert ("note line 000" in out) == note_kept
     if size <= 8700:  # whole whenever they fit
         assert "[truncated" not in out
-        assert Path(env["BRAIN_ENV_FILE"]).parent.joinpath("vault/resources/operational/ai-agents/pitfalls.md") \
-            .read_text().splitlines()[-1] in out
+        assert (
+            Path(env["BRAIN_ENV_FILE"])
+            .parent.joinpath("vault/resources/operational/ai-agents/pitfalls.md")
+            .read_text()
+            .splitlines()[-1]
+            in out
+        )
 
 
 def test_prewarm_injects_pitfalls_inline(tmp_path):
     env = vault(tmp_path, 3000)
     dot = tmp_path / "dot"
-    for rel in ("scripts/brain-context.sh", "scripts/brain-context-lib.sh", "scripts/fit-sections.py",
-                ".cursor/hooks/lib-inject-rule.sh", "skills/brain-load/scripts/load.sh",
-                "skills/brain-load/scripts/_brain_env.sh"):
+    for rel in (
+        "scripts/brain-context.sh",
+        "scripts/brain-context-lib.sh",
+        "scripts/fit-sections.py",
+        ".cursor/hooks/lib-inject-rule.sh",
+        "skills/brain-load/scripts/load.sh",
+        "skills/brain-load/scripts/_brain_env.sh",
+    ):
         (dot / rel).parent.mkdir(parents=True, exist_ok=True)
         (dot / rel).symlink_to(REPO / rel)
     env |= {"AI_DOTFILES": str(dot), "BRAIN_HOOKS_LOG_DIR": str(tmp_path / "logs")}
-    subprocess.run(["bash", str(PREWARM)], env=env, cwd=tmp_path / "proj", capture_output=True, text=True, check=True)
+    subprocess.run(
+        ["bash", str(PREWARM)],
+        env=env,
+        cwd=tmp_path / "proj",
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     sidecar = (tmp_path / "logs/brain-hooks-last-context.md").read_text()
     assert "--- AI-AGENTS PITFALLS (constraints) ---" in sidecar
     assert "rule 0.0 " in sidecar
@@ -171,8 +228,17 @@ def test_prewarm_injects_pitfalls_inline(tmp_path):
 def test_brain_context_names_the_project_memory_and_a_missing_note(tmp_path):
     env = vault(tmp_path, 3000)
     (tmp_path / "vault/projects/proj.md").unlink()
-    out = subprocess.run(["bash", str(CONTEXT)], env=env, cwd=tmp_path / "proj", capture_output=True, text=True,
-                         check=True).stdout
-    assert "Project memory: read .claude/memory/OBJECTIVES.md and .claude/memory/CONTEXT.md if present." in out
+    out = subprocess.run(
+        ["bash", str(CONTEXT)],
+        env=env,
+        cwd=tmp_path / "proj",
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert (
+        "Project memory: read .claude/memory/OBJECTIVES.md and .claude/memory/CONTEXT.md if present."
+        in out
+    )
     assert any("PROJECT_NOTE_MISSING" in line for line in out.splitlines())
     assert "--- AI-AGENTS PITFALLS" in out and len(out.encode()) <= BUDGET

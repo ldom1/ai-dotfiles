@@ -10,15 +10,26 @@ Usage: replay-bash-rules.py [--days N]   (default 14; read-only)
   command (approximation of Claude Code's own matcher). Denies are counted apart: they never prompt.
 - Output: prompts per rule, per session and per day, then every prompt and deny with an empty label column.
 """
-import argparse, collections, datetime as dt, fnmatch, importlib.util, json  # noqa: E401
+
+import argparse
+import collections
+import datetime as dt
+import fnmatch
+import importlib.util
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("hardline", ROOT / ".claude/hooks/hardline-check.py")
 hook = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(hook)
-ASK = [r[5:-1] for r in json.loads((ROOT / ".claude/settings.json.tpl").read_text())["permissions"].get("ask", [])
-       if r.startswith("Bash(")]
+ASK = [
+    r[5:-1]
+    for r in json.loads((ROOT / ".claude/settings.json.tpl").read_text())["permissions"].get(
+        "ask", []
+    )
+    if r.startswith("Bash(")
+]
 
 
 def settings_ask(cmd):
@@ -52,7 +63,11 @@ def calls(days):
                     continue
                 content = (d.get("message") or {}).get("content")
                 for b in content if isinstance(content, list) and ts >= since else []:
-                    if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Bash":
+                    if (
+                        isinstance(b, dict)
+                        and b.get("type") == "tool_use"
+                        and b.get("name") == "Bash"
+                    ):
                         cmd = (b.get("input") or {}).get("command") or ""
                         seen.setdefault(b.get("id"), (src, session, ts.date().isoformat(), cmd))
     return seen.values()
@@ -65,7 +80,9 @@ def table(title, rows):
 
 
 def main():
-    ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--days", type=int, default=14)
     days = ap.parse_args().days
     n, sessions, active, listed = collections.Counter(), collections.defaultdict(set), set(), []
@@ -86,12 +103,20 @@ def main():
     print(f"\nWindow: last {days} days (UTC).\n\n| | main | subagent |\n|---|---|---|")
     for key in ("Bash calls", "Prompts", "Denies"):
         print(f"| {key} | {n[key, 'main']} | {n[key, 'subagent']} |")
-    print(f"| Sessions | {len(sessions['main'])} | {len(sessions['subagent'])} |\n| Active days | {len(active)} | - |")
+    print(
+        f"| Sessions | {len(sessions['main'])} | {len(sessions['subagent'])} |\n| Active days | {len(active)} | - |"
+    )
     rate = (n["Prompts", "main"] + n["Prompts", "subagent"]) / len(active) if active else 0
     print(f"\nPrompts per active day (all sources): {rate:.2f}")
-    for title, key in (("Prompts per rule", "rule"), ("Prompts per session", "session"), ("Prompts per day", "day")):
+    for title, key in (
+        ("Prompts per rule", "rule"),
+        ("Prompts per session", "session"),
+        ("Prompts per day", "day"),
+    ):
         table(title, per[key])
-    print("\n### Every prompt and deny\n\n| date | source | session | decision | rule | command | label |")
+    print(
+        "\n### Every prompt and deny\n\n| date | source | session | decision | rule | command | label |"
+    )
     print("|---|---|---|---|---|---|---|")
     for day, src, session, dec, rule, cmd in sorted(listed):
         text = cmd[:200].replace("\n", " ⏎ ").replace("|", "\\|")

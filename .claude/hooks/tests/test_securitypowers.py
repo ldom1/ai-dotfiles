@@ -1,9 +1,10 @@
 """securitypowers plugin: profile freshness check, ASVS generator, router and sub-skill contracts."""
+
 import hashlib
-import os
-import shutil
 import json
+import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -17,11 +18,15 @@ GEN_ASVS = PLUGIN / "scripts/gen-asvs.py"
 def _check(project: Path, today: str = "2026-11-20", *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [UV, "run", "--quiet", "--script", str(CHECK), *args, str(project)],
-        capture_output=True, text=True, env={**os.environ, "TODAY": today},
+        capture_output=True,
+        text=True,
+        env={**os.environ, "TODAY": today},
     )
 
 
-def _profile(project: Path, reviewed: str | None, sources: list[str], digest: str | None = None) -> None:
+def _profile(
+    project: Path, reviewed: str | None, sources: list[str], digest: str | None = None
+) -> None:
     lines = ["---"]
     if reviewed:
         lines.append(f"reviewed: {reviewed}")
@@ -88,7 +93,9 @@ def test_profile_no_reviewed(tmp_path):
 def test_profile_hash_mode_matches(tmp_path):
     p = _project(tmp_path)
     _profile(p, "2026-11-01", ["inventory.yml", "firewall.yml"], digest="0" * 64)
-    expected = hashlib.sha256(b"".join((p / s).read_bytes() for s in ["inventory.yml", "firewall.yml"])).hexdigest()
+    expected = hashlib.sha256(
+        b"".join((p / s).read_bytes() for s in ["inventory.yml", "firewall.yml"])
+    ).hexdigest()
     r = _check(p, "2026-11-20", "--hash")
     assert (r.returncode, r.stdout.strip()) == (0, expected)
 
@@ -129,7 +136,9 @@ def _write_raw(project: Path, front: str) -> None:
 def test_profile_yaml_variants_are_ok(tmp_path):
     """Blank line and comment inside the list, quoted date, trailing comment, CRLF: all valid YAML."""
     p = _project(tmp_path)
-    digest = hashlib.sha256((p / "inventory.yml").read_bytes() + (p / "firewall.yml").read_bytes()).hexdigest()
+    digest = hashlib.sha256(
+        (p / "inventory.yml").read_bytes() + (p / "firewall.yml").read_bytes()
+    ).hexdigest()
     front = (
         "---\r\nreviewed: '2026-11-01'  # owner\r\nsources:\r\n  - inventory.yml\r\n\r\n"
         "  # firewall\r\n  - firewall.yml\r\n"
@@ -157,7 +166,9 @@ ASVS_HEADER = "chapter_id,chapter_name,section_id,section_name,req_id,req_descri
 def _gen(tmp_path: Path, rows: str) -> tuple[subprocess.CompletedProcess, str]:
     csv_path, out = tmp_path / "asvs.csv", tmp_path / "asvs.md"
     csv_path.write_text(ASVS_HEADER + rows, encoding="utf-8")
-    r = subprocess.run(["python3", str(GEN_ASVS), str(csv_path), str(out)], capture_output=True, text=True)
+    r = subprocess.run(
+        ["python3", str(GEN_ASVS), str(csv_path), str(out)], capture_output=True, text=True
+    )
     return r, out.read_text() if out.exists() else ""
 
 
@@ -185,13 +196,20 @@ def test_gen_asvs_real_reference_is_complete():
 
 SUB = PLUGIN / "skills"
 STRIX = {"find-security-vulnerabilities-in-code", "fix-security-vulnerabilities-with-strix"}
-VENDORED = {"semgrep", "sarif-parsing", "differential-review", "sharp-edges", "supply-chain-risk-auditor", "owasp-security"}
+VENDORED = {
+    "semgrep",
+    "sarif-parsing",
+    "differential-review",
+    "sharp-edges",
+    "supply-chain-risk-auditor",
+    "owasp-security",
+}
 
 
 def _routing_table_names() -> set[str]:
     text = (PLUGIN / "SKILL.md").read_text()
     section = text.split("## Routing Table", 1)[1].split("\n## ", 1)[0]
-    return {m.group(1) for m in re.finditer(r"^\| `([a-z0-9-]+)` \|", section, re.M)}
+    return {m.group(1) for m in re.finditer(r"^\| `([a-z0-9-]+)` \|", section, re.MULTILINE)}
 
 
 def test_router_table_matches_dirs():
@@ -247,7 +265,10 @@ def test_every_sub_skill_reads_profile():
 
 def test_raw_outputs_ignored_before_write():
     for name in ("scan-fix-loop", "iac-scan", "host-hardening", "exposure-scan"):
-        assert "add `.agents/security-reports/` to the project `.gitignore`" in (SUB / name / "SKILL.md").read_text(), name
+        assert (
+            "add `.agents/security-reports/` to the project `.gitignore`"
+            in (SUB / name / "SKILL.md").read_text()
+        ), name
 
 
 def test_iac_scan_never_contacts_hosts():

@@ -1,4 +1,5 @@
 """install.sh refuses unknown arguments and refuses to run from a linked git worktree."""
+
 import os
 import shutil
 import subprocess
@@ -9,9 +10,20 @@ ENV_PATH = "/usr/bin:/bin"
 
 
 def git(*args, cwd):
-    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
-                   env={"PATH": ENV_PATH, "HOME": str(cwd), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
-                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+    subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+        env={
+            "PATH": ENV_PATH,
+            "HOME": str(cwd),
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@t",
+        },
+    )
 
 
 def fake_repo(tmp_path: Path) -> Path:
@@ -19,7 +31,9 @@ def fake_repo(tmp_path: Path) -> Path:
     (d / "scripts").mkdir(parents=True)
     shutil.copy(REPO / "scripts" / "install.sh", d / "scripts" / "install.sh")
     (d / "scripts" / "build-agent-rules.sh").write_text("true\n")
-    (d / "scripts" / "merge-settings.py").write_text("raise SystemExit(7)\n")  # stops install.sh after step 1c
+    (d / "scripts" / "merge-settings.py").write_text(
+        "raise SystemExit(7)\n"
+    )  # stops install.sh after step 1c
     git("init", "-q", cwd=d)
     git("add", ".", cwd=d)
     git("commit", "-q", "-m", "init", cwd=d)
@@ -28,8 +42,12 @@ def fake_repo(tmp_path: Path) -> Path:
 
 
 def install(script: Path, home: Path, *args):
-    return subprocess.run(["bash", str(script), *args], capture_output=True, text=True,
-                          env={"PATH": ENV_PATH, "HOME": str(home)})
+    return subprocess.run(
+        ["bash", str(script), *args],
+        capture_output=True,
+        text=True,
+        env={"PATH": ENV_PATH, "HOME": str(home)},
+    )
 
 
 def test_main_checkout_passes_the_guard(tmp_path):

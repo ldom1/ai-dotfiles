@@ -13,12 +13,8 @@ A credential in prose is a credential nobody can use. A credential in `bootstrap
 # File: src/models/user.py
 def bootstrap_admin():
     """Create default admin account if none exists"""
-    if not User.query.filter_by(role='admin').first():
-        admin = User(
-            username='admin',
-            password=hash_password('admin123'),
-            role='admin'
-        )
+    if not User.query.filter_by(role="admin").first():
+        admin = User(username="admin", password=hash_password("admin123"), role="admin")
         db.session.add(admin)
         db.session.commit()
 ```
@@ -50,11 +46,11 @@ private static final String DB_URL = System.getenv().getOrDefault(
 # File: src/models/user.py
 def bootstrap_admin():
     """Admin account MUST be configured via environment"""
-    username = os.environ['ADMIN_USERNAME']
-    password = os.environ['ADMIN_PASSWORD']
+    username = os.environ["ADMIN_USERNAME"]
+    password = os.environ["ADMIN_PASSWORD"]
 
     if not User.query.filter_by(username=username).first():
-        admin = User(username=username, password=hash_password(password), role='admin')
+        admin = User(username=username, password=hash_password(password), role="admin")
         db.session.add(admin)
 ```
 
@@ -72,5 +68,5 @@ Configure your API key:
 # File: tests/conftest.py
 @pytest.fixture
 def test_user():
-    return User(username='test_user', password='test_pass')  # OK - test scope
+    return User(username="test_user", password="test_pass")  # OK - test scope
 ```

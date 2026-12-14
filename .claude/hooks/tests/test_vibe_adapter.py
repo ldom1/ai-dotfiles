@@ -1,4 +1,5 @@
 """scripts/vibe-claude-hook.py runs a Claude Code hook as a Vibe hook. Only exact refusal shapes become a deny."""
+
 import json
 import os
 import shutil
@@ -15,18 +16,37 @@ ENV_PATH = "/usr/bin:/bin"
 
 
 def pre_tool(cwd: Path, command: str) -> dict:
-    return {"hook_event_name": "pre_tool", "session_id": "s", "parent_session_id": None, "transcript_path": "/t",
-            "cwd": str(cwd), "tool_name": "bash", "tool_call_id": "c1", "tool_input": {"command": command, "timeout": None}}
+    return {
+        "hook_event_name": "pre_tool",
+        "session_id": "s",
+        "parent_session_id": None,
+        "transcript_path": "/t",
+        "cwd": str(cwd),
+        "tool_name": "bash",
+        "tool_call_id": "c1",
+        "tool_input": {"command": command, "timeout": None},
+    }
 
 
 def post_agent(cwd: Path) -> dict:
-    return {"hook_event_name": "post_agent", "session_id": "s", "parent_session_id": None, "transcript_path": "/t",
-            "cwd": str(cwd)}
+    return {
+        "hook_event_name": "post_agent",
+        "session_id": "s",
+        "parent_session_id": None,
+        "transcript_path": "/t",
+        "cwd": str(cwd),
+    }
 
 
 def adapt(hook: Path, event: dict, tmp_path: Path) -> subprocess.CompletedProcess:
-    return subprocess.run(["python3", str(ADAPTER), str(hook)], input=json.dumps(event), cwd=event["cwd"],
-                          capture_output=True, text=True, env={"PATH": ENV_PATH, "HOME": str(tmp_path)})
+    return subprocess.run(
+        ["python3", str(ADAPTER), str(hook)],
+        input=json.dumps(event),
+        cwd=event["cwd"],
+        capture_output=True,
+        text=True,
+        env={"PATH": ENV_PATH, "HOME": str(tmp_path)},
+    )
 
 
 def decision(r: subprocess.CompletedProcess) -> dict:
@@ -45,20 +65,40 @@ def make_repo(path: Path, check: str) -> Path:
 
 def trust(repo: Path, tmp_path: Path) -> None:
     """Approve the repo's stop-check in the temp HOME, as the user does with `! stop-check-trust`."""
-    subprocess.run(["bash", str(REPO / "bin" / "stop-check-trust"), str(repo)], check=True, capture_output=True,
-                   env={"PATH": ENV_PATH, "HOME": str(tmp_path)})
+    subprocess.run(
+        ["bash", str(REPO / "bin" / "stop-check-trust"), str(repo)],
+        check=True,
+        capture_output=True,
+        env={"PATH": ENV_PATH, "HOME": str(tmp_path)},
+    )
 
 
 # Real hooks
 
+
 def test_bad_commit_message_is_denied(tmp_path):
-    out = decision(adapt(HOOKS / "git-commit-check.sh", pre_tool(tmp_path, 'git commit -m "bad message"'), tmp_path))
+    out = decision(
+        adapt(
+            HOOKS / "git-commit-check.sh",
+            pre_tool(tmp_path, 'git commit -m "bad message"'),
+            tmp_path,
+        )
+    )
     assert out["decision"] == "deny"
     assert "Commit message format invalid" in out["reason"]
 
 
 def test_good_commit_message_passes(tmp_path):
-    assert decision(adapt(HOOKS / "git-commit-check.sh", pre_tool(tmp_path, 'git commit -m "fix(x): y"'), tmp_path)) == {}
+    assert (
+        decision(
+            adapt(
+                HOOKS / "git-commit-check.sh",
+                pre_tool(tmp_path, 'git commit -m "fix(x): y"'),
+                tmp_path,
+            )
+        )
+        == {}
+    )
 
 
 def test_tier1_command_is_denied(tmp_path):
@@ -68,7 +108,13 @@ def test_tier1_command_is_denied(tmp_path):
 
 
 def test_tier2_command_needs_confirmation(tmp_path):
-    out = decision(adapt(HOOKS / "hardline-check.py", pre_tool(tmp_path, "git push --force origin main"), tmp_path))
+    out = decision(
+        adapt(
+            HOOKS / "hardline-check.py",
+            pre_tool(tmp_path, "git push --force origin main"),
+            tmp_path,
+        )
+    )
     assert out["decision"] == "deny"
     assert out["reason"].startswith("needs confirmation: hardline-check ")
     assert out["reason"].endswith(". Ask the user to run it.")
@@ -91,24 +137,40 @@ def test_passing_stop_check_is_silent(tmp_path):
 
 # Stub hooks: one case per mapping row and per error path
 
+
 def stub(tmp_path: Path, stdout: str = "", rc: int = 0, stderr: str = "") -> Path:
     (tmp_path / "out.txt").write_text(stdout)
     (tmp_path / "err.txt").write_text(stderr)
     hook = tmp_path / "hook.sh"
-    hook.write_text(f"#!/bin/bash\ncat > {tmp_path}/stdin.json\ncat {tmp_path}/out.txt\ncat {tmp_path}/err.txt >&2\nexit {rc}\n")
+    hook.write_text(
+        f"#!/bin/bash\ncat > {tmp_path}/stdin.json\ncat {tmp_path}/out.txt\ncat {tmp_path}/err.txt >&2\nexit {rc}\n"
+    )
     hook.chmod(0o755)
     return hook
 
 
 def pre_tool_output(d: str, reason: str) -> str:
-    return json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": d,
-                                              "permissionDecisionReason": reason}})
+    return json.dumps(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": d,
+                "permissionDecisionReason": reason,
+            }
+        }
+    )
 
 
 MAPPING = [
-    (json.dumps({"decision": "block", "reason": "[stop-check] tests fail"}), {"decision": "deny", "reason": "tests fail"}),
+    (
+        json.dumps({"decision": "block", "reason": "[stop-check] tests fail"}),
+        {"decision": "deny", "reason": "tests fail"},
+    ),
     (pre_tool_output("deny", "no"), {"decision": "deny", "reason": "no"}),
-    (pre_tool_output("ask", "risky."), {"decision": "deny", "reason": "needs confirmation: risky. Ask the user to run it."}),
+    (
+        pre_tool_output("ask", "risky."),
+        {"decision": "deny", "reason": "needs confirmation: risky. Ask the user to run it."},
+    ),
     ("", {}),
     (pre_tool_output("allow", "reminder"), {}),
     (json.dumps({"systemMessage": "note"}), {"system_message": "note"}),
@@ -129,19 +191,24 @@ def test_event_is_claude_shaped(tmp_path):
 
 
 def test_exit_2_is_deny_with_stderr(tmp_path):
-    out = decision(adapt(stub(tmp_path, rc=2, stderr="blocked by rule"), pre_tool(tmp_path, "ls"), tmp_path))
+    out = decision(
+        adapt(stub(tmp_path, rc=2, stderr="blocked by rule"), pre_tool(tmp_path, "ls"), tmp_path)
+    )
     assert out == {"decision": "deny", "reason": "blocked by rule"}
 
 
-@pytest.mark.parametrize("stdout,rc", [
-    (json.dumps({"foo": 1}), 0),
-    (json.dumps({"decision": "block"}), 0),
-    (json.dumps({"hookSpecificOutput": {"permissionDecision": "maybe"}}), 0),
-    (json.dumps(["deny"]), 0),
-    ("not json {", 0),
-    ("", 1),
-    (pre_tool_output("deny", "no"), 1),
-])
+@pytest.mark.parametrize(
+    "stdout,rc",
+    [
+        (json.dumps({"foo": 1}), 0),
+        (json.dumps({"decision": "block"}), 0),
+        (json.dumps({"hookSpecificOutput": {"permissionDecision": "maybe"}}), 0),
+        (json.dumps(["deny"]), 0),
+        ("not json {", 0),
+        ("", 1),
+        (pre_tool_output("deny", "no"), 1),
+    ],
+)
 def test_anything_else_is_an_adapter_error(stdout, rc, tmp_path):
     r = adapt(stub(tmp_path, stdout, rc=rc, stderr="boom"), pre_tool(tmp_path, "ls"), tmp_path)
     assert r.returncode == 1
@@ -156,8 +223,13 @@ def test_missing_hook_is_an_adapter_error(tmp_path):
 
 
 def test_timeout_message_becomes_system_message(tmp_path):
-    out = decision(adapt(stub(tmp_path, json.dumps({"systemMessage": "[stop-check] timed out"})), post_agent(tmp_path),
-                         tmp_path))
+    out = decision(
+        adapt(
+            stub(tmp_path, json.dumps({"systemMessage": "[stop-check] timed out"})),
+            post_agent(tmp_path),
+            tmp_path,
+        )
+    )
     assert out == {"system_message": "[stop-check] timed out"}
 
 
@@ -170,13 +242,29 @@ USER_HOOKS = REPO / ".vibe" / "user-hooks.toml"
 def test_hooks_toml_wires_the_four_sensors():
     hooks = {h["name"]: h for h in tomllib.loads(USER_HOOKS.read_text())["hooks"]}
     assert set(hooks) == {"hardline", "new-repo-guard", "commit-scope", "stop-check"}
-    for name, script in [("hardline", "hardline-check.py"), ("new-repo-guard", "new-repo-guard.py"),
-                         ("commit-scope", "git-commit-check.sh")]:
-        assert hooks[name]["type"] == "pre_tool" and hooks[name]["match"] == "bash" and hooks[name]["strict"] is True
-        assert hooks[name]["command"].endswith(f"vibe-claude-hook.py ~/ai-dotfiles/.claude/hooks/{script}")
+    for name, script in [
+        ("hardline", "hardline-check.py"),
+        ("new-repo-guard", "new-repo-guard.py"),
+        ("commit-scope", "git-commit-check.sh"),
+    ]:
+        assert (
+            hooks[name]["type"] == "pre_tool"
+            and hooks[name]["match"] == "bash"
+            and hooks[name]["strict"] is True
+        )
+        assert hooks[name]["command"].endswith(
+            f"vibe-claude-hook.py ~/ai-dotfiles/.claude/hooks/{script}"
+        )
     assert hooks["stop-check"]["type"] == "post_agent" and hooks["stop-check"]["timeout"] == 180.0
-    assert hooks["stop-check"]["command"].endswith("vibe-claude-hook.py ~/ai-dotfiles/.claude/hooks/stop-check.sh")
-    assert list(hooks) == ["hardline", "new-repo-guard", "commit-scope", "stop-check"]  # hardline runs first
+    assert hooks["stop-check"]["command"].endswith(
+        "vibe-claude-hook.py ~/ai-dotfiles/.claude/hooks/stop-check.sh"
+    )
+    assert list(hooks) == [
+        "hardline",
+        "new-repo-guard",
+        "commit-scope",
+        "stop-check",
+    ]  # hardline runs first
     assert not (REPO / ".vibe" / "hooks.toml").exists()
 
 
@@ -186,8 +274,14 @@ def test_install_links_user_hooks_toml(tmp_path):
     home.mkdir()
     shutil.copy(REPO / "scripts" / "install.sh", d / "scripts" / "install.sh")
     (d / "scripts" / "build-agent-rules.sh").write_text("true\n")
-    (d / "scripts" / "merge-settings.py").write_text("raise SystemExit(7)\n")  # stops install.sh after step 1c
-    r = subprocess.run(["bash", str(d / "scripts" / "install.sh")], capture_output=True, text=True,
-                       env={"PATH": ENV_PATH, "HOME": str(home)})
+    (d / "scripts" / "merge-settings.py").write_text(
+        "raise SystemExit(7)\n"
+    )  # stops install.sh after step 1c
+    r = subprocess.run(
+        ["bash", str(d / "scripts" / "install.sh")],
+        capture_output=True,
+        text=True,
+        env={"PATH": ENV_PATH, "HOME": str(home)},
+    )
     assert r.returncode == 7, r.stdout + r.stderr
     assert os.readlink(home / ".vibe" / "hooks.toml") == str(d / ".vibe" / "user-hooks.toml")

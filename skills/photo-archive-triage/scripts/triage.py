@@ -19,6 +19,7 @@ Never touches SOURCE_DIRS beyond reading — nothing is deleted or modified
 in place there. Survivors are *copied* into OUTPUT_DIR/clean or
 OUTPUT_DIR/review.
 """
+
 import argparse
 import hashlib
 import shutil
@@ -34,17 +35,43 @@ except ImportError:
     Image = None  # only required if an image file is actually encountered
 
 IMAGE_EXTS = {
-    ".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".bmp", ".tif", ".tiff",
-    ".webp", ".cr2", ".cr3", ".nef", ".arw", ".dng", ".orf", ".rw2", ".raf",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".heic",
+    ".heif",
+    ".gif",
+    ".bmp",
+    ".tif",
+    ".tiff",
+    ".webp",
+    ".cr2",
+    ".cr3",
+    ".nef",
+    ".arw",
+    ".dng",
+    ".orf",
+    ".rw2",
+    ".raf",
 }
 VIDEO_EXTS = {
-    ".mp4", ".mov", ".avi", ".mkv", ".m4v", ".3gp", ".3g2", ".mts", ".m2ts",
-    ".wmv", ".flv", ".webm",
+    ".mp4",
+    ".mov",
+    ".avi",
+    ".mkv",
+    ".m4v",
+    ".3gp",
+    ".3g2",
+    ".mts",
+    ".m2ts",
+    ".wmv",
+    ".flv",
+    ".webm",
 }
 EXTENSION_ALLOWLIST = IMAGE_EXTS | VIDEO_EXTS
 
-JUNK_MIN_BYTES = 30 * 1024   # below this size, route to review/ regardless of type
-JUNK_MIN_DIM = 200           # images with both dimensions below this go to review/
+JUNK_MIN_BYTES = 30 * 1024  # below this size, route to review/ regardless of type
+JUNK_MIN_DIM = 200  # images with both dimensions below this go to review/
 COMMIT_EVERY = 500
 FFPROBE_TIMEOUT_S = 30
 
@@ -105,7 +132,9 @@ def sha256_of(path: Path) -> str:
 
 def is_valid_image(path: Path) -> bool:
     if Image is None:
-        raise RuntimeError("Pillow not available — run via: uv run --with Pillow python3 triage.py ...")
+        raise RuntimeError(
+            "Pillow not available — run via: uv run --with Pillow python3 triage.py ..."
+        )
     try:
         im = Image.open(path)
         im.load()  # forces full decode; a header-only check would miss truncated files
@@ -117,8 +146,19 @@ def is_valid_image(path: Path) -> bool:
 def is_valid_video(path: Path) -> bool:
     try:
         result = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)],
-            capture_output=True, text=True, timeout=FFPROBE_TIMEOUT_S,
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=codec_type",
+                "-of",
+                "csv=p=0",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=FFPROBE_TIMEOUT_S,
         )
         return result.returncode == 0 and "video" in result.stdout
     except FileNotFoundError:
@@ -139,7 +179,9 @@ def image_dims_below_threshold(path: Path) -> bool:
         return False  # already caught by is_valid_image; don't double-report
 
 
-def process_one(conn: sqlite3.Connection, source_path: Path, output_dir: Path) -> tuple[str, str | None]:
+def process_one(
+    conn: sqlite3.Connection, source_path: Path, output_dir: Path
+) -> tuple[str, str | None]:
     """Returns (status, error). Mutates the ledger for this one row."""
     ext = source_path.suffix.lower()
     size = source_path.stat().st_size
@@ -172,7 +214,9 @@ def process_one(conn: sqlite3.Connection, source_path: Path, output_dir: Path) -
         )
         return "duplicate", None
 
-    is_junk = size < JUNK_MIN_BYTES or (ext in IMAGE_EXTS and image_dims_below_threshold(source_path))
+    is_junk = size < JUNK_MIN_BYTES or (
+        ext in IMAGE_EXTS and image_dims_below_threshold(source_path)
+    )
     subdir = "review" if is_junk else "clean"
     dest_dir = output_dir / subdir
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -223,8 +267,10 @@ def run(source_dirs: list[Path], output_dir: Path, db_path: Path):
         except FileNotFoundError:
             # ffprobe missing — leave this (and every other video) pending.
             if not ffprobe_missing_warned:
-                print("ffprobe not found — leaving video files pending. "
-                      "Install ffmpeg (see scripts/check_prereqs.sh) and re-run.")
+                print(
+                    "ffprobe not found — leaving video files pending. "
+                    "Install ffmpeg (see scripts/check_prereqs.sh) and re-run."
+                )
                 ffprobe_missing_warned = True
             continue
         except Exception as e:
@@ -261,7 +307,9 @@ def summary(db_path: Path):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("--source", action="append", dest="sources", type=Path, default=[])
     p.add_argument("--output", type=Path)
     p.add_argument("--db", type=Path, required=True)

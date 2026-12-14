@@ -60,9 +60,7 @@ def tags_merged(sha: str, repo_dir: str) -> list[str]:
 
 
 def tags_pointing_at(sha: str, repo_dir: str) -> list[str]:
-    return [
-        line for line in _git(["tag", "--points-at", sha], repo_dir).splitlines() if line
-    ]
+    return [line for line in _git(["tag", "--points-at", sha], repo_dir).splitlines() if line]
 
 
 def commits_ahead(head_ref: str, base_ref: str, repo_dir: str) -> list[str]:
@@ -105,9 +103,7 @@ def push_tag(tag_name: str, repo_dir: str) -> None:
     _git(["push", "origin", f"refs/tags/{tag_name}"], repo_dir)
 
 
-def push_atomic(
-    tag_name: str, target_sha: str, target_branch: str, repo_dir: str
-) -> None:
+def push_atomic(tag_name: str, target_sha: str, target_branch: str, repo_dir: str) -> None:
     """Tag (already created locally) and branch move in one transaction, so a
     branch never lands without its tag or the other way round."""
     _git(

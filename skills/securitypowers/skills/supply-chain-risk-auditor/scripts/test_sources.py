@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
+
 import sources
 from sources import (
     Http,
@@ -231,7 +232,7 @@ def test_rate_limit_retries_once_then_gives_up(tmp_path: Path, monkeypatch: pyte
 
 
 class _RedirectingHandler(BaseHTTPRequestHandler):
-    def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler's required casing
+    def do_GET(self):
         if self.path == "/old":
             self.send_response(301)
             self.send_header("Location", "/new")

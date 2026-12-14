@@ -15,6 +15,7 @@ Never blocks; fail-open (any error drops the line it concerns). Skipped on `comp
 Settings come from the environment (`.claude/hooks/wip-check.sh` sources config/brain.env first):
 BRAIN_PATH, LAB_ROOT, CLAUDE_SESSIONS_DIR, SESSIONS_MAX (2), WIP_DAYS (7), WIP_GITLAB_HOSTS (""), WIP_NET_TIMEOUT (8).
 """
+
 from __future__ import annotations
 
 import json
@@ -27,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DEFAULT_BRANCHES = ("main", "master", "develop", "preprod")
-PATH_RE = re.compile(r'^path:\s*"?([^"\n]*?)"?\s*$', re.M)
+PATH_RE = re.compile(r'^path:\s*"?([^"\n]*?)"?\s*$', re.MULTILINE)
 
 
 def env_int(name: str, default: int) -> int | None:
@@ -44,6 +45,7 @@ def run(cmd: list[str], timeout: float = 10) -> str | None:
 
 
 # ── 1. Active sessions
+
 
 def stat_fields(pid: int) -> list[str]:
     """Fields of /proc/<pid>/stat after the command name: [1] = ppid, [19] = start time."""
@@ -71,9 +73,16 @@ def sessions_line(folder: Path, limit: int, home: str) -> str | None:
         except (OSError, ValueError, KeyError, TypeError):
             continue
         fields = stat_fields(pid)
-        if pid in mine or d.get("status") == "shell" or len(fields) < 20 or fields[19] != str(d.get("procStart")):
+        if (
+            pid in mine
+            or d.get("status") == "shell"
+            or len(fields) < 20
+            or fields[19] != str(d.get("procStart"))
+        ):
             continue
-        others.append(f'{d.get("name") or "unnamed"} ({str(d.get("cwd", "?")).replace(home, "~", 1)})')
+        others.append(
+            f"{d.get('name') or 'unnamed'} ({str(d.get('cwd', '?')).replace(home, '~', 1)})"
+        )
     total = len(others) + 1  # + this session
     if total <= limit:
         return None
@@ -82,20 +91,48 @@ def sessions_line(folder: Path, limit: int, home: str) -> str | None:
 
 # ── 2. Open pull and merge requests
 
+
 def github_prs(timeout: float) -> list[tuple[str, str]]:
-    out = run(["gh", "search", "prs", "--author", "@me", "--state", "open", "--limit", "200",
-               "--json", "repository,number,createdAt"], timeout)
+    out = run(
+        [
+            "gh",
+            "search",
+            "prs",
+            "--author",
+            "@me",
+            "--state",
+            "open",
+            "--limit",
+            "200",
+            "--json",
+            "repository,number,createdAt",
+        ],
+        timeout,
+    )
     try:
-        return [(pr["createdAt"], f'{pr["repository"]["nameWithOwner"]}#{pr["number"]}') for pr in json.loads(out)]
+        return [
+            (pr["createdAt"], f"{pr['repository']['nameWithOwner']}#{pr['number']}")
+            for pr in json.loads(out)
+        ]
     except (TypeError, ValueError, KeyError):
         return []
 
 
 def gitlab_mrs(host: str, timeout: float) -> list[tuple[str, str]]:
-    out = run(["glab", "api", "--hostname", host,
-               "merge_requests?state=opened&scope=created_by_me&per_page=100"], timeout)
+    out = run(
+        [
+            "glab",
+            "api",
+            "--hostname",
+            host,
+            "merge_requests?state=opened&scope=created_by_me&per_page=100",
+        ],
+        timeout,
+    )
     try:
-        mrs = json.JSONDecoder().raw_decode(out.lstrip())[0]  # glab can print text after the JSON array
+        mrs = json.JSONDecoder().raw_decode(out.lstrip())[
+            0
+        ]  # glab can print text after the JSON array
         return [(mr["created_at"], mr["references"]["full"]) for mr in mrs]
     except (AttributeError, TypeError, ValueError, KeyError):
         return []
@@ -103,7 +140,9 @@ def gitlab_mrs(host: str, timeout: float) -> list[tuple[str, str]]:
 
 def requests_line(days: int, hosts: list[str], timeout: float, now: datetime) -> str | None:
     with ThreadPoolExecutor() as pool:
-        jobs = [pool.submit(github_prs, timeout)] + [pool.submit(gitlab_mrs, h, timeout) for h in hosts]
+        jobs = [pool.submit(github_prs, timeout)] + [
+            pool.submit(gitlab_mrs, h, timeout) for h in hosts
+        ]
         found = [item for job in jobs for item in job.result()]
     cutoff = now - timedelta(days=days)
     old = []
@@ -122,8 +161,12 @@ def requests_line(days: int, hosts: list[str], timeout: float, now: datetime) ->
 
 # ── 3. Agentic work streams
 
+
 def repo_paths(vault: Path) -> list[Path]:
-    home, lab = os.environ.get("HOME", ""), os.environ.get("LAB_ROOT") or f'{os.environ.get("HOME", "")}/lab_perso'
+    home, lab = (
+        os.environ.get("HOME", ""),
+        os.environ.get("LAB_ROOT") or f"{os.environ.get('HOME', '')}/lab_perso",
+    )
     paths = []
     for note in sorted((vault / "projects").glob("*.md")):
         m = PATH_RE.search(note.read_text(errors="replace"))
@@ -141,10 +184,29 @@ def streams_line(vault: Path, days: int) -> str | None:
         if run(["git", "-C", str(repo), "rev-parse", "--git-dir"]) is None:
             continue
         # --glob would append /* to a pattern without wildcard: list the existing default refs instead.
-        defaults = (run(["git", "-C", str(repo), "for-each-ref", "--format=%(refname)", *patterns]) or "").split()
-        out = run(["git", "-C", str(repo), "log", "--source", f"--since={days}.days", "-i",
-                   "--grep=^Co-Authored-By: Claude", "--format=%S", *[f"--exclude={b}" for b in DEFAULT_BRANCHES],
-                   "--branches", "--not", *defaults]) or ""
+        defaults = (
+            run(["git", "-C", str(repo), "for-each-ref", "--format=%(refname)", *patterns]) or ""
+        ).split()
+        out = (
+            run(
+                [
+                    "git",
+                    "-C",
+                    str(repo),
+                    "log",
+                    "--source",
+                    f"--since={days}.days",
+                    "-i",
+                    "--grep=^Co-Authored-By: Claude",
+                    "--format=%S",
+                    *[f"--exclude={b}" for b in DEFAULT_BRANCHES],
+                    "--branches",
+                    "--not",
+                    *defaults,
+                ]
+            )
+            or ""
+        )
         streams.update(f"{repo.name}:{ref.removeprefix('refs/heads/')}" for ref in out.split())
     if not streams:
         return None
@@ -159,7 +221,11 @@ def main() -> int:
         source = "startup"
     if source == "compact":
         return 0
-    limit, days, timeout = env_int("SESSIONS_MAX", 2), env_int("WIP_DAYS", 7), env_int("WIP_NET_TIMEOUT", 8)
+    limit, days, timeout = (
+        env_int("SESSIONS_MAX", 2),
+        env_int("WIP_DAYS", 7),
+        env_int("WIP_NET_TIMEOUT", 8),
+    )
     home = os.environ.get("HOME", "")
     sessions_dir = Path(os.environ.get("CLAUDE_SESSIONS_DIR") or f"{home}/.claude/sessions")
     vault = Path(os.environ.get("BRAIN_PATH") or "/nonexistent")
@@ -175,14 +241,19 @@ def main() -> int:
     if not lines:
         return 0
     text = "\n".join(lines)
-    print(json.dumps({
-        "systemMessage": text,
-        "hookSpecificOutput": {
-            "hookEventName": "SessionStart",
-            "additionalContext": text + "\nTell the user about the [wip] warnings before starting a new topic, "
-                                        "and ask which session to close or which PR/MR to finish.",
-        },
-    }))
+    print(
+        json.dumps(
+            {
+                "systemMessage": text,
+                "hookSpecificOutput": {
+                    "hookEventName": "SessionStart",
+                    "additionalContext": text
+                    + "\nTell the user about the [wip] warnings before starting a new topic, "
+                    "and ask which session to close or which PR/MR to finish.",
+                },
+            }
+        )
+    )
     return 0
 
 

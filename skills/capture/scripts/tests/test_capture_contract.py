@@ -10,12 +10,17 @@ def skill_text() -> str:
 
 def template_headers(name: str) -> list[str]:
     text = (REPO / "config/memory-templates" / name).read_text(encoding="utf-8")
-    return re.findall(r"^## (.+)$", text, re.M)
+    return re.findall(r"^## (.+)$", text, re.MULTILINE)
 
 
 def test_roadmap_template_and_capture_agree():
     assert template_headers("ROADMAP.md") == [
-        "Now", "Next", "Later", "Open debt", "Gates", "Rejected",
+        "Now",
+        "Next",
+        "Later",
+        "Open debt",
+        "Gates",
+        "Rejected",
     ]
     skill = skill_text()
     for name in ("Gates", "Rejected"):
@@ -35,7 +40,9 @@ def test_capture_routes_human_items_to_review():
 
 def test_capture_review_agent_side_rules():
     skill = skill_text()
-    assert '"${BRAIN_PATH:?}/inbox/review"' in skill  # unset BRAIN_PATH fails loudly, not `OK 0 items`
+    assert (
+        '"${BRAIN_PATH:?}/inbox/review"' in skill
+    )  # unset BRAIN_PATH fails loudly, not `OK 0 items`
     assert "`status: fait`" in skill and "`écarté`" in skill
     assert "status: répondu" not in skill  # only the human sets répondu
     assert "only the human sets `répondu`" in skill
@@ -45,7 +52,9 @@ def test_capture_review_agent_side_rules():
 
 def test_capture_reads_ticked_arbitrages():
     skill = skill_text()
-    assert "the recommended one first" in skill  # a ticked arbitrage with no answer accepts the first option
+    assert (
+        "the recommended one first" in skill
+    )  # a ticked arbitrage with no answer accepts the first option
     assert "`done: true`" in skill  # read-back covers the checkbox, not only `répondu`
     assert "never ticks `done`" in skill  # the checkbox is the human's
 
@@ -57,7 +66,9 @@ def test_pitfall_rules_have_one_home():
     compile_text = (REPO / "skills/brain-audit/skills/compile/SKILL.md").read_text(encoding="utf-8")
     for text in (skill_text(), compile_text):
         assert "reference/pitfall-rules.md" in text
-        assert "Letters in `pitfalls.md`" not in text  # the id-letter sentence lives only in the reference
+        assert (
+            "Letters in `pitfalls.md`" not in text
+        )  # the id-letter sentence lives only in the reference
         assert "check-pitfalls-budget.sh" not in text
 
 
@@ -105,9 +116,16 @@ def test_domain_project_keeps_only_state_in_repo():
 
 def test_capture_has_supersede_verdict():
     skill = skill_text()
-    for needle in ("**Supersede", "-superseded.md", "detect:", "pattern-drift.py scan", "pattern-drift.py check",
-                   "~/ai-dotfiles/skills/brain-audit/reference/pitfall-rules.md",
-                   "bash ~/ai-dotfiles/scripts/build-agent-rules.sh", "Never edit code or commit in the scanned repos"):
+    for needle in (
+        "**Supersede",
+        "-superseded.md",
+        "detect:",
+        "pattern-drift.py scan",
+        "pattern-drift.py check",
+        "~/ai-dotfiles/skills/brain-audit/reference/pitfall-rules.md",
+        "bash ~/ai-dotfiles/scripts/build-agent-rules.sh",
+        "Never edit code or commit in the scanned repos",
+    ):
         assert needle in skill
 
 
@@ -126,7 +144,14 @@ def test_brain_audit_runs_drift():
 
 def test_digest_lists_migrations():
     text = (REPO / "skills/brain-audit/skills/digest/SKILL.md").read_text(encoding="utf-8")
-    for needle in ("opened", "closed", "incomplete", "à vérifier", "modified <slug>", "WARN not-cloned"):
+    for needle in (
+        "opened",
+        "closed",
+        "incomplete",
+        "à vérifier",
+        "modified <slug>",
+        "WARN not-cloned",
+    ):
         assert needle in text
 
 
@@ -139,7 +164,9 @@ def _vault() -> Path:
     if not brain:
         env = REPO / "config/brain.env"
         if env.is_file():
-            m = re.search(r"^(?:export\s+)?BRAIN_PATH=[\"']?([^\"'\n]+)", env.read_text(), re.M)
+            m = re.search(
+                r"^(?:export\s+)?BRAIN_PATH=[\"']?([^\"'\n]+)", env.read_text(), re.MULTILINE
+            )
             brain = m.group(1).replace("$HOME", str(Path.home())) if m else None
     if not brain or not (Path(brain) / "resources/knowledge/patterns").is_dir():
         pytest.skip("no vault: BRAIN_PATH unset or without patterns")
@@ -149,7 +176,9 @@ def _vault() -> Path:
 def _parse_rules():
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("pattern_drift", REPO / "scripts/pattern-drift.py")
+    spec = importlib.util.spec_from_file_location(
+        "pattern_drift", REPO / "scripts/pattern-drift.py"
+    )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod.parse_rules
@@ -162,7 +191,7 @@ def test_agents_python_ids_are_active():
     sup = patterns / "python-patterns-superseded.md"
     superseded = {r.id for r in parse_rules(sup)[0]} if sup.exists() else set()
     text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
-    section = re.search(r"^## Python\n(.*?)(?=^## )", text, re.M | re.S).group(1)
+    section = re.search(r"^## Python\n(.*?)(?=^## )", text, re.MULTILINE | re.DOTALL).group(1)
     bullets = [b for b in section.splitlines() if b.startswith("- ")]
     assert bullets
     for bullet in bullets:

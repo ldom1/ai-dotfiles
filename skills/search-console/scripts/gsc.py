@@ -4,6 +4,7 @@
 Config: ~/.config/gsc/credentials.json (OAuth "Desktop app" client JSON),
         ~/.config/gsc/token.json (written by `auth`).
 """
+
 import argparse
 import datetime as dt
 import http.server
@@ -46,16 +47,25 @@ def post_form(url, fields):
     except urllib.error.HTTPError as e:
         body = e.read().decode()
         if "invalid_grant" in body:
-            die("refresh token expired or revoked (Testing apps expire after 7 days) — run: gsc.py auth", 3)
+            die(
+                "refresh token expired or revoked (Testing apps expire after 7 days) — run: gsc.py auth",
+                3,
+            )
         die(f"token endpoint HTTP {e.code}: {body}")
 
 
 def exchange(code):
     cid, secret = client()
-    tok = post_form("https://oauth2.googleapis.com/token", {
-        "code": code, "client_id": cid, "client_secret": secret,
-        "redirect_uri": REDIRECT, "grant_type": "authorization_code",
-    })
+    tok = post_form(
+        "https://oauth2.googleapis.com/token",
+        {
+            "code": code,
+            "client_id": cid,
+            "client_secret": secret,
+            "redirect_uri": REDIRECT,
+            "grant_type": "authorization_code",
+        },
+    )
     if "refresh_token" not in tok:
         die(f"no refresh_token in response: {sorted(tok)}")
     CONFIG.mkdir(parents=True, exist_ok=True)
@@ -75,13 +85,21 @@ def cmd_auth(args):
     if args.url:  # fallback: browser could not reach the loopback server (e.g. WSL)
         return exchange(code_from_url(args.url))
     cid, _ = client()
-    url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
-        "client_id": cid, "redirect_uri": REDIRECT, "response_type": "code",
-        "scope": SCOPE, "access_type": "offline", "prompt": "consent",
-    })
+    url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(
+        {
+            "client_id": cid,
+            "redirect_uri": REDIRECT,
+            "response_type": "code",
+            "scope": SCOPE,
+            "access_type": "offline",
+            "prompt": "consent",
+        }
+    )
     print(f"Open this URL and sign in:\n\n{url}\n")
-    print(f"If the browser then shows 'connection refused', copy its address bar and run:\n"
-          f"  gsc.py auth --url '<that URL>'\n")
+    print(
+        "If the browser then shows 'connection refused', copy its address bar and run:\n"
+        "  gsc.py auth --url '<that URL>'\n"
+    )
     webbrowser.open(url)
     got = {}
 
@@ -109,10 +127,15 @@ def access_token():
     cid, secret = client()
     if not TOKEN.exists():
         die("not authenticated — run: gsc.py auth", 3)
-    tok = post_form("https://oauth2.googleapis.com/token", {
-        "refresh_token": json.loads(TOKEN.read_text())["refresh_token"],
-        "client_id": cid, "client_secret": secret, "grant_type": "refresh_token",
-    })
+    tok = post_form(
+        "https://oauth2.googleapis.com/token",
+        {
+            "refresh_token": json.loads(TOKEN.read_text())["refresh_token"],
+            "client_id": cid,
+            "client_secret": secret,
+            "grant_type": "refresh_token",
+        },
+    )
     return tok["access_token"]
 
 
@@ -145,18 +168,37 @@ def cmd_query(args):
     end = args.end or (dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=3)).isoformat()
     start = args.start or (dt.date.fromisoformat(end) - dt.timedelta(days=27)).isoformat()
     dims = [d for d in args.dimensions.split(",") if d]
-    body = {"startDate": start, "endDate": end, "dimensions": dims,
-            "rowLimit": args.limit, "type": args.type}
+    body = {
+        "startDate": start,
+        "endDate": end,
+        "dimensions": dims,
+        "rowLimit": args.limit,
+        "type": args.type,
+    }
     if args.filter:
-        body["dimensionFilterGroups"] = [{"filters": [
-            dict(zip(("dimension", "operator", "expression"), f.split(":", 2))) for f in args.filter
-        ]}]
+        body["dimensionFilterGroups"] = [
+            {
+                "filters": [
+                    dict(zip(("dimension", "operator", "expression"), f.split(":", 2)))
+                    for f in args.filter
+                ]
+            }
+        ]
     rows = call(site_path(args.site) + "/searchAnalytics/query", body).get("rows", [])
     print(f"# {args.site} {start}..{end} type={args.type} rows={len(rows)}")
     print("\t".join(dims + ["clicks", "impressions", "ctr", "position"]))
     for r in rows:
-        print("\t".join(r.get("keys", []) + [
-            str(r["clicks"]), str(r["impressions"]), f"{r['ctr']:.4f}", f"{r['position']:.1f}"]))
+        print(
+            "\t".join(
+                r.get("keys", [])
+                + [
+                    str(r["clicks"]),
+                    str(r["impressions"]),
+                    f"{r['ctr']:.4f}",
+                    f"{r['position']:.1f}",
+                ]
+            )
+        )
 
 
 def cmd_inspect(args):
@@ -182,9 +224,17 @@ def main():
     q.add_argument("site", help="property, e.g. sc-domain:example.com or https://example.com/")
     q.add_argument("--start", help="YYYY-MM-DD (default: end - 27 days)")
     q.add_argument("--end", help="YYYY-MM-DD (default: today - 3 days, data lags)")
-    q.add_argument("--dimensions", default="query", help="comma list: query,page,country,device,date,searchAppearance")
-    q.add_argument("--filter", action="append", metavar="DIM:OP:EXPR",
-                   help="e.g. page:contains:/blog (OP: equals, contains, notEquals, notContains, includingRegex, excludingRegex); repeat = AND")
+    q.add_argument(
+        "--dimensions",
+        default="query",
+        help="comma list: query,page,country,device,date,searchAppearance",
+    )
+    q.add_argument(
+        "--filter",
+        action="append",
+        metavar="DIM:OP:EXPR",
+        help="e.g. page:contains:/blog (OP: equals, contains, notEquals, notContains, includingRegex, excludingRegex); repeat = AND",
+    )
     q.add_argument("--limit", type=int, default=100, help="rows, max 25000")
     q.add_argument("--type", default="web", help="web, image, video, news, discover, googleNews")
     q.set_defaults(fn=cmd_query)

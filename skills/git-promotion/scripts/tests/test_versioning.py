@@ -17,10 +17,18 @@ from versioning import (
     summarize_commits,
 )
 
-FIX = CommitTypeSummary(has_feat=False, has_fix_or_enh=True, has_breaking=False, has_versionable=True)
-FEAT = CommitTypeSummary(has_feat=True, has_fix_or_enh=False, has_breaking=False, has_versionable=True)
-BREAKING = CommitTypeSummary(has_feat=False, has_fix_or_enh=True, has_breaking=True, has_versionable=True)
-NOTHING = CommitTypeSummary(has_feat=False, has_fix_or_enh=False, has_breaking=False, has_versionable=False)
+FIX = CommitTypeSummary(
+    has_feat=False, has_fix_or_enh=True, has_breaking=False, has_versionable=True
+)
+FEAT = CommitTypeSummary(
+    has_feat=True, has_fix_or_enh=False, has_breaking=False, has_versionable=True
+)
+BREAKING = CommitTypeSummary(
+    has_feat=False, has_fix_or_enh=True, has_breaking=True, has_versionable=True
+)
+NOTHING = CommitTypeSummary(
+    has_feat=False, has_fix_or_enh=False, has_breaking=False, has_versionable=False
+)
 
 
 def test_parse_tag_with_and_without_prefix():
@@ -68,7 +76,10 @@ def test_highest_final_tag_ignores_prereleases_other_prefixes_and_junk():
 
 
 def test_highest_prerelease_for_candidate_uses_real_precedence_and_own_line_only():
-    assert highest_prerelease_for_candidate(["0.3.0a9", "0.3.0a10", "0.3.0a2"], Version(0, 3, 0), "") == 10
+    assert (
+        highest_prerelease_for_candidate(["0.3.0a9", "0.3.0a10", "0.3.0a2"], Version(0, 3, 0), "")
+        == 10
+    )
     assert highest_prerelease_for_candidate(["0.2.2a1", "0.2.2a2"], Version(0, 3, 0), "") == 0
 
 
@@ -86,7 +97,9 @@ def test_highest_alpha_tag():
 
 
 def test_next_release_version_is_the_base_of_an_unreleased_alpha():
-    assert next_release_version(Version(0, 2, 1), FIX, ["0.3.0a1", "0.3.0a2"], "") == Version(0, 3, 0)
+    assert next_release_version(Version(0, 2, 1), FIX, ["0.3.0a1", "0.3.0a2"], "") == Version(
+        0, 3, 0
+    )
 
 
 def test_next_release_version_ignores_an_already_released_alpha():

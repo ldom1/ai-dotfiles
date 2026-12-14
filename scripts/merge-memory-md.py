@@ -7,6 +7,7 @@ Never touches existing content — only adds a missing frontmatter block, top-le
 frontmatter keys present in the template but absent from dest (appended at the end
 of the block), and "## Section" headers present in the template but absent from dest.
 """
+
 import re
 import sys
 
@@ -15,17 +16,18 @@ tpl = open(tpl_path).read()
 dest = open(dest_path).read()
 changed = False
 
-frontmatter = re.match(r"^---\n.*?\n---\n", tpl, re.S)
+frontmatter = re.match(r"^---\n.*?\n---\n", tpl, re.DOTALL)
 if frontmatter and not dest.startswith("---\n"):
     dest = frontmatter.group(0) + "\n" + dest
     changed = True
 elif frontmatter:
-    dest_fm = re.match(r"^---\n.*?\n---\n", dest, re.S)
+    dest_fm = re.match(r"^---\n.*?\n---\n", dest, re.DOTALL)
     if dest_fm:
-        key_re = re.compile(r"^([A-Za-z_][\w-]*):", re.M)
+        key_re = re.compile(r"^([A-Za-z_][\w-]*):", re.MULTILINE)
         have = set(key_re.findall(dest_fm.group(0)))
         new_lines = [
-            line for line in frontmatter.group(0).splitlines()
+            line
+            for line in frontmatter.group(0).splitlines()
             if (m := key_re.match(line)) and m.group(1) not in have
         ]
         if new_lines:
@@ -33,8 +35,8 @@ elif frontmatter:
             dest = dest[:end] + "\n".join(new_lines) + "\n" + dest[end:]
             changed = True
 
-tpl_headers = re.findall(r"^(## .+)$", tpl, re.M)
-dest_headers = set(re.findall(r"^(## .+)$", dest, re.M))
+tpl_headers = re.findall(r"^(## .+)$", tpl, re.MULTILINE)
+dest_headers = set(re.findall(r"^(## .+)$", dest, re.MULTILINE))
 missing = [h for h in tpl_headers if h not in dest_headers]
 if missing:
     if not dest.endswith("\n"):

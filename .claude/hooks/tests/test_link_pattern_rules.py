@@ -1,10 +1,15 @@
 """link-pattern-rules.sh: link vault pattern notes with `paths:` into a Claude Code rules dir."""
+
 import subprocess
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "link-pattern-rules.sh"
-WITH_PATHS = "---\ntitle: Docker\ntags: [knowledge]\npaths:\n  - \"**/Dockerfile*\"\n---\n\n# Docker\n"
-NO_PATHS = "---\ntitle: Python\ntags: [knowledge]\n---\n\n# Python\npaths: in the body does not count\n"
+WITH_PATHS = (
+    '---\ntitle: Docker\ntags: [knowledge]\npaths:\n  - "**/Dockerfile*"\n---\n\n# Docker\n'
+)
+NO_PATHS = (
+    "---\ntitle: Python\ntags: [knowledge]\n---\n\n# Python\npaths: in the body does not count\n"
+)
 
 
 def vault(tmp_path: Path) -> Path:
@@ -17,7 +22,9 @@ def vault(tmp_path: Path) -> Path:
 
 
 def run(brain: Path, rules: Path) -> subprocess.CompletedProcess:
-    r = subprocess.run(["bash", str(SCRIPT), str(brain), str(rules)], capture_output=True, text=True)
+    r = subprocess.run(
+        ["bash", str(SCRIPT), str(brain), str(rules)], capture_output=True, text=True
+    )
     assert r.returncode == 0, r.stderr
     return r
 
@@ -53,7 +60,7 @@ def test_crlf_frontmatter_counts(tmp_path):
 def test_stale_links_removed_other_rules_kept(tmp_path):
     brain, rules = vault(tmp_path), tmp_path / "rules"
     run(brain, rules)
-    (rules / "my-rule.md").write_text("---\npaths: [\"**/x\"]\n---\nmine\n")
+    (rules / "my-rule.md").write_text('---\npaths: ["**/x"]\n---\nmine\n')
     gone = rules / "old-patterns.md"
     gone.symlink_to(tmp_path / "deleted-patterns.md")
     (brain / "resources/knowledge/patterns/docker-patterns.md").write_text(NO_PATHS)

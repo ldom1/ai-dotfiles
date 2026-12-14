@@ -80,7 +80,9 @@ def test_conflicting_pop_restores_upstream_and_keeps_stash(tmp_path: Path) -> No
 def test_end_refuses_to_commit_conflict_markers(tmp_path: Path) -> None:
     vault, script, env = setup(tmp_path)
     git(vault, "checkout", "-q", "--", ".")
-    (vault / "note.md").write_text("<<<<<<< Updated upstream\nup\n=======\nlocal\n>>>>>>> Stashed changes\n")
+    (vault / "note.md").write_text(
+        "<<<<<<< Updated upstream\nup\n=======\nlocal\n>>>>>>> Stashed changes\n"
+    )
     head = git(vault, "rev-parse", "HEAD")
 
     result = run(script, "end", env)
@@ -112,7 +114,9 @@ def test_end_refuses_conflict_markers_in_a_large_diff(tmp_path: Path) -> None:
     """`git diff | grep -q` under pipefail: grep stops early, git diff gets SIGPIPE, the guard is skipped."""
     vault, script, env = setup(tmp_path)
     git(vault, "checkout", "-q", "--", ".")
-    (vault / "a.md").write_text("<<<<<<< Updated upstream\nup\n=======\nlocal\n>>>>>>> Stashed changes\n")
+    (vault / "a.md").write_text(
+        "<<<<<<< Updated upstream\nup\n=======\nlocal\n>>>>>>> Stashed changes\n"
+    )
     (vault / "z.md").write_text("line of filler text\n" * 200_000)
     head = git(vault, "rev-parse", "HEAD")
 

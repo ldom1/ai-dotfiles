@@ -10,7 +10,9 @@ import git_ops
 
 
 def _git(repo_dir: Path, *args: str) -> str:
-    result = subprocess.run(["git", *args], cwd=repo_dir, capture_output=True, text=True, check=True)
+    result = subprocess.run(
+        ["git", *args], cwd=repo_dir, capture_output=True, text=True, check=True
+    )
     return result.stdout.strip()
 
 

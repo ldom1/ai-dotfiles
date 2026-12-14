@@ -13,6 +13,7 @@ archives a row: an absent project only unchecks Actif, and only after a scan tha
 A malformed note is logged and skipped; its row keeps its values.
 Env: BRAIN_PATH, NOTION_TOKEN, NOTION_TARGETS_DATABASE_ID. Logs counts, never the token.
 """
+
 import argparse
 import sys
 from dataclasses import dataclass
@@ -121,7 +122,9 @@ def scan_vault(projects_dir: Path) -> Scan:
             malformed.append(slug)
             continue
         meta, body = parsed
-        projects[slug] = VaultProject(slug, meta["title"], _summary(body), meta.get("status") == "active")
+        projects[slug] = VaultProject(
+            slug, meta["title"], _summary(body), meta.get("status") == "active"
+        )
     return Scan(projects, malformed, complete)
 
 
@@ -131,11 +134,17 @@ def plan_sync(rows: dict[str, Row], scan: Scan) -> list[Op]:
         current = rows.get(slug)
         if current is None:
             ops.append(("create", project))
-        elif (current.name, current.summary, current.active) != (project.name, project.summary, project.active):
+        elif (current.name, current.summary, current.active) != (
+            project.name,
+            project.summary,
+            project.active,
+        ):
             ops.append(("update", current.page_id, project))
     if scan.complete:
         known = set(scan.projects) | set(scan.malformed)
-        ops += [("deactivate", r.page_id) for slug, r in rows.items() if slug not in known and r.active]
+        ops += [
+            ("deactivate", r.page_id) for slug, r in rows.items() if slug not in known and r.active
+        ]
     return ops
 
 
@@ -144,7 +153,9 @@ def _text(value: str) -> list[dict[str, Any]]:
 
 
 def _plain(prop: dict[str, Any]) -> str:
-    return "".join(p.get("plain_text", "") for p in prop.get("title") or prop.get("rich_text") or [])
+    return "".join(
+        p.get("plain_text", "") for p in prop.get("title") or prop.get("rich_text") or []
+    )
 
 
 def _props(p: VaultProject) -> dict[str, Any]:
@@ -167,7 +178,13 @@ def fetch_rows(http: httpx.Client, db_id: str) -> dict[str, Row]:
             props = page["properties"]
             slug = _plain(props["Slug"])
             if slug:
-                rows[slug] = Row(page["id"], slug, _plain(props["Nom"]), _plain(props["Résumé"]), props["Actif"]["checkbox"])
+                rows[slug] = Row(
+                    page["id"],
+                    slug,
+                    _plain(props["Nom"]),
+                    _plain(props["Résumé"]),
+                    props["Actif"]["checkbox"],
+                )
         if not data.get("has_more"):
             return rows
         body["start_cursor"] = data["next_cursor"]
@@ -181,11 +198,15 @@ def apply(http: httpx.Client, db_id: str, ops: list[Op]) -> None:
         elif op[0] == "update":
             http.patch(f"/pages/{op[1]}", json={"properties": _props(op[2])}).raise_for_status()
         else:
-            http.patch(f"/pages/{op[1]}", json={"properties": {"Actif": {"checkbox": False}}}).raise_for_status()
+            http.patch(
+                f"/pages/{op[1]}", json={"properties": {"Actif": {"checkbox": False}}}
+            ).raise_for_status()
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--vault", type=Path)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
@@ -199,7 +220,10 @@ def main(argv: list[str] | None = None) -> int:
         logger.warning("malformed note skipped: {}", slug)
     http = httpx.Client(
         base_url=NOTION,
-        headers={"Authorization": f"Bearer {settings.notion_token.get_secret_value()}", "Notion-Version": VERSION},
+        headers={
+            "Authorization": f"Bearer {settings.notion_token.get_secret_value()}",
+            "Notion-Version": VERSION,
+        },
         timeout=30.0,
     )
     ops = plan_sync(fetch_rows(http, settings.notion_targets_database_id), scan)
@@ -207,7 +231,11 @@ def main(argv: list[str] | None = None) -> int:
     logger.info(
         "{}created={} updated={} deactivated={} malformed={} complete={}",
         "dry-run " if args.dry_run else "",
-        counts["create"], counts["update"], counts["deactivate"], len(scan.malformed), scan.complete,
+        counts["create"],
+        counts["update"],
+        counts["deactivate"],
+        len(scan.malformed),
+        scan.complete,
     )
     if not args.dry_run:
         apply(http, settings.notion_targets_database_id, ops)

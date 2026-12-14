@@ -39,12 +39,16 @@ def test_ruff_absent_uses_uvx(tmp_path):
 
 
 def test_ruff_found_with_extras_markers_case(tmp_path):
-    p = project(tmp_path, "[tool.uv]\ndev-dependencies = ['Ruff[x]>=0.5 ; python_version>\"3.9\"']\n")
+    p = project(
+        tmp_path, "[tool.uv]\ndev-dependencies = ['Ruff[x]>=0.5 ; python_version>\"3.9\"']\n"
+    )
     assert stop_check_command(p) == UV_RUN
 
 
 def test_include_group_from_dev_is_followed(tmp_path):
-    p = project(tmp_path, '[dependency-groups]\nlint = ["ruff"]\ndev = [{include-group = "lint"}]\n')
+    p = project(
+        tmp_path, '[dependency-groups]\nlint = ["ruff"]\ndev = [{include-group = "lint"}]\n'
+    )
     assert stop_check_command(p) == UV_RUN
 
 
@@ -54,17 +58,25 @@ def test_non_default_group_is_not_installed(tmp_path):
 
 
 def test_default_groups_setting_is_followed(tmp_path):
-    p = project(tmp_path, '[tool.uv]\ndefault-groups = ["lint"]\n[dependency-groups]\nlint = ["ruff"]\n')
+    p = project(
+        tmp_path, '[tool.uv]\ndefault-groups = ["lint"]\n[dependency-groups]\nlint = ["ruff"]\n'
+    )
     assert stop_check_command(p) == UV_RUN
 
 
 def test_optional_extra_is_not_installed(tmp_path):
-    p = project(tmp_path, '[project]\nname = "x"\n[project.optional-dependencies]\ntest = ["pytest", "ruff"]\n', test_file=True)
+    p = project(
+        tmp_path,
+        '[project]\nname = "x"\n[project.optional-dependencies]\ntest = ["pytest", "ruff"]\n',
+        test_file=True,
+    )
     assert stop_check_command(p) == UVX
 
 
 def test_no_uv_lock_uses_uvx_and_no_pytest(tmp_path):
-    p = project(tmp_path, '[dependency-groups]\ndev = ["ruff", "pytest"]\n', lock=False, test_file=True)
+    p = project(
+        tmp_path, '[dependency-groups]\ndev = ["ruff", "pytest"]\n', lock=False, test_file=True
+    )
     assert stop_check_command(p) == UVX
 
 
@@ -105,14 +117,25 @@ def test_cli_prints_command_or_exits_1(tmp_path, capsys):
     assert capsys.readouterr().out.strip() == UVX
 
 
-COMPLEX = "def f(x):\n" + "".join(f"    if x == {i}:\n        return {i}\n" for i in range(11)) + "    return -1\n"
+COMPLEX = (
+    "def f(x):\n"
+    + "".join(f"    if x == {i}:\n        return {i}\n" for i in range(11))
+    + "    return -1\n"
+)
 
 
 def git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
 
 
-def repo_with_legacy(tmp_path: Path, pyproject: str = '[project]\nname = "x"\n') -> tuple[Path, str]:
+def repo_with_legacy(
+    tmp_path: Path, pyproject: str = '[project]\nname = "x"\n'
+) -> tuple[Path, str]:
     project(tmp_path, pyproject, lock=False)
     (tmp_path / "legacy.py").write_text(COMPLEX)
     git(tmp_path, "init", "-q")
@@ -136,7 +159,9 @@ def test_command_checks_only_changed_files(tmp_path):
 
     (repo / "new.py").write_text(COMPLEX)
     proc = run(repo, command)
-    assert proc.returncode not in (0, 124), "stop-check.sh blocks on any failure except 124 (timeout)"
+    assert proc.returncode not in (0, 124), (
+        "stop-check.sh blocks on any failure except 124 (timeout)"
+    )
     assert "C901" in proc.stdout and "new.py" in proc.stdout and "legacy.py" not in proc.stdout
 
     (repo / "new.py").unlink()
@@ -155,7 +180,9 @@ def test_odd_file_names_are_passed_whole(tmp_path):
 
 @needs_uvx
 def test_excluded_paths_stay_excluded(tmp_path):
-    repo, command = repo_with_legacy(tmp_path, '[project]\nname = "x"\n[tool.ruff]\nextend-exclude = ["vendor"]\n')
+    repo, command = repo_with_legacy(
+        tmp_path, '[project]\nname = "x"\n[tool.ruff]\nextend-exclude = ["vendor"]\n'
+    )
     (repo / "vendor").mkdir()
     (repo / "vendor/lib.py").write_text(COMPLEX)
     proc = run(repo, command)

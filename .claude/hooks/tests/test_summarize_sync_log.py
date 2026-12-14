@@ -1,4 +1,5 @@
 """summarize-sync-log.py: brain-sync-end.log → one [last exit] line + at most 5 notable lines."""
+
 import subprocess
 from pathlib import Path
 
@@ -21,7 +22,9 @@ def run(tmp_path: Path, text: str | None) -> list[str]:
     log = tmp_path / "brain-sync-end.log"
     if text is not None:
         log.write_text(text)
-    out = subprocess.run(["python3", str(SCRIPT), str(log)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        ["python3", str(SCRIPT), str(log)], capture_output=True, text=True, check=True
+    ).stdout
     assert E not in out
     return out.splitlines()
 
@@ -34,8 +37,14 @@ def test_normal_exit_is_one_line(tmp_path):
 
 
 def test_push_failure_is_in_the_status(tmp_path):
-    log = LOG.replace("✓\x1b[0m brain      pushed → main", "✗\x1b[0m brain      push failed (remote rejected or no network)")
-    assert "brain: committed · 3 file(s) changed · push failed (remote rejected or no network)" in run(tmp_path, log)[0]
+    log = LOG.replace(
+        "✓\x1b[0m brain      pushed → main",
+        "✗\x1b[0m brain      push failed (remote rejected or no network)",
+    )
+    assert (
+        "brain: committed · 3 file(s) changed · push failed (remote rejected or no network)"
+        in run(tmp_path, log)[0]
+    )
 
 
 def test_log_without_vault_line_says_so(tmp_path):
@@ -45,8 +54,13 @@ def test_log_without_vault_line_says_so(tmp_path):
 
 
 def test_missing_notes_warning_is_kept(tmp_path):
-    log = LOG + "\n⚠️  [brain-session-end] No implementation notes found for 2026-10-06\n    Next session: run /capture\n"
-    assert run(tmp_path, log)[1:] == ["⚠️  [brain-session-end] No implementation notes found for 2026-10-06"]
+    log = (
+        LOG
+        + "\n⚠️  [brain-session-end] No implementation notes found for 2026-10-06\n    Next session: run /capture\n"
+    )
+    assert run(tmp_path, log)[1:] == [
+        "⚠️  [brain-session-end] No implementation notes found for 2026-10-06"
+    ]
 
 
 def test_notable_lines_are_capped_at_five(tmp_path):

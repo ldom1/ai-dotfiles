@@ -62,11 +62,19 @@ def valid(entry) -> bool:
         return False
     notes = entry.get("notes")
     texts = all(isinstance(entry.get(key), str) and entry[key] for key in ("topic", "question"))
-    return texts and isinstance(notes, list) and bool(notes) and all(isinstance(n, str) and n for n in notes)
+    return (
+        texts
+        and isinstance(notes, list)
+        and bool(notes)
+        and all(isinstance(n, str) and n for n in notes)
+    )
 
 
 def render(name: str, entries: list) -> str:
-    lines = [f"- **{e['topic']}** : {e['question']} → {', '.join(f'[[{n}]]' for n in e['notes'])}" for e in entries]
+    lines = [
+        f"- **{e['topic']}** : {e['question']} → {', '.join(f'[[{n}]]' for n in e['notes'])}"
+        for e in entries
+    ]
     head = [
         f"# {name} — carte",
         "",
@@ -84,7 +92,9 @@ def domains(vault: Path) -> list[str]:
 
 
 def note_names(vault: Path) -> set[str]:
-    return {p.stem for p in vault.rglob("*.md") if not SKIPPED_DIRS & set(p.relative_to(vault).parts)}
+    return {
+        p.stem for p in vault.rglob("*.md") if not SKIPPED_DIRS & set(p.relative_to(vault).parts)
+    }
 
 
 def write_map(vault: Path, name: str) -> int:
@@ -116,19 +126,32 @@ def check(vault: Path, name: str) -> int:
         if not valid(entry):
             fails.append(f"topic {label!r}: needs topic, question and at least one note")
             continue
-        fails += [f"topic {label!r}: [[{n}]] has no note in the vault" for n in entry["notes"] if n not in known]
+        fails += [
+            f"topic {label!r}: [[{n}]] has no note in the vault"
+            for n in entry["notes"]
+            if n not in known
+        ]
     out = map_path(vault, name)
     if not out.is_file():
         fails.append(f"no map.md: run domain.py map {name}")
-    elif entries and all(valid(e) for e in entries) and out.read_text(encoding="utf-8") != render(name, entries):
+    elif (
+        entries
+        and all(valid(e) for e in entries)
+        and out.read_text(encoding="utf-8") != render(name, entries)
+    ):
         fails.append(f"map.md differs from the map: header: run domain.py map {name}")
     rel = path.relative_to(vault).as_posix()
-    print("\n".join(f"FAIL {rel}: {reason}" for reason in fails) or f"OK {name}: {len(entries)} topics")
+    print(
+        "\n".join(f"FAIL {rel}: {reason}" for reason in fails)
+        or f"OK {name}: {len(entries)} topics"
+    )
     return 1 if fails else 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("command", choices=("map", "check"))
     parser.add_argument("domain", nargs="?")
     parser.add_argument("--vault", type=Path)

@@ -16,10 +16,7 @@ def test_carries_reconciliation_footer_true():
 
 
 def test_carries_reconciliation_footer_false_for_an_ordinary_commit():
-    assert (
-        reconciliation.carries_reconciliation_footer("fix(core): patch the leak")
-        is False
-    )
+    assert reconciliation.carries_reconciliation_footer("fix(core): patch the leak") is False
 
 
 def _git(repo_dir: Path, *args: str, env: dict[str, str] | None = None) -> str:
@@ -113,9 +110,7 @@ def test_is_authorized_divergence_true_when_footer_and_patch_id_both_match(repo:
     cherry_picked_sha = _git(repo, "rev-parse", "HEAD")
 
     assert (
-        reconciliation.is_authorized_divergence(
-            [hotfix_sha], [cherry_picked_sha], str(repo)
-        )
+        reconciliation.is_authorized_divergence([hotfix_sha], [cherry_picked_sha], str(repo))
         is True
     )
 
@@ -124,10 +119,7 @@ def test_is_authorized_divergence_false_without_the_footer(repo: Path):
     (repo / "file.txt").write_text("two\n")
     _git(repo, "commit", "-q", "-am", "fix(core): a normal commit, not an emergency")
     plain_sha = _git(repo, "rev-parse", "HEAD")
-    assert (
-        reconciliation.is_authorized_divergence([plain_sha], [plain_sha], str(repo))
-        is False
-    )
+    assert reconciliation.is_authorized_divergence([plain_sha], [plain_sha], str(repo)) is False
 
 
 def test_is_authorized_divergence_false_when_content_is_not_found_on_develop(

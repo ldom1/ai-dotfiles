@@ -3,6 +3,7 @@
 The fixture db uses the schema of Orca 1.4.256 (profile_state_meta + profile_state_documents);
 content_hash is the sha256 hex of the payload, updated_at is epoch ms.
 """
+
 import hashlib
 import json
 import os
@@ -37,23 +38,35 @@ def make_db(path: Path, payload: dict, revision: int = 4, meta_revision: int = 8
     path.parent.mkdir(parents=True, exist_ok=True)
     p = json.dumps(payload)
     c = sqlite3.connect(path)
-    c.execute("CREATE TABLE profile_state_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
-    c.execute("CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL,"
-              " domain_version INTEGER NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,"
-              " content_hash TEXT NOT NULL)")
-    c.executemany("INSERT INTO profile_state_meta VALUES (?, ?)",
-                  [("profile_id", "local-default"), ("revision", str(meta_revision))])
-    c.execute("INSERT INTO profile_state_documents VALUES ('settings', ?, 1, ?, 1000, ?)",
-              (p, revision, hashlib.sha256(p.encode()).hexdigest()))
+    c.execute(
+        "CREATE TABLE profile_state_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)"
+    )
+    c.execute(
+        "CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL,"
+        " domain_version INTEGER NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,"
+        " content_hash TEXT NOT NULL)"
+    )
+    c.executemany(
+        "INSERT INTO profile_state_meta VALUES (?, ?)",
+        [("profile_id", "local-default"), ("revision", str(meta_revision))],
+    )
+    c.execute(
+        "INSERT INTO profile_state_documents VALUES ('settings', ?, 1, ?, 1000, ?)",
+        (p, revision, hashlib.sha256(p.encode()).hexdigest()),
+    )
     c.commit()
     c.close()
 
 
 def row(db: Path) -> tuple[dict, int, int, str, str, int]:
     c = sqlite3.connect(db)
-    p, rev, upd, h = c.execute("SELECT payload, revision, updated_at, content_hash FROM profile_state_documents"
-                               " WHERE domain = 'settings'").fetchone()
-    meta = int(c.execute("SELECT value FROM profile_state_meta WHERE key = 'revision'").fetchone()[0])
+    p, rev, upd, h = c.execute(
+        "SELECT payload, revision, updated_at, content_hash FROM profile_state_documents"
+        " WHERE domain = 'settings'"
+    ).fetchone()
+    meta = int(
+        c.execute("SELECT value FROM profile_state_meta WHERE key = 'revision'").fetchone()[0]
+    )
     c.close()
     return json.loads(p), rev, upd, h, p, meta
 
@@ -76,8 +89,13 @@ def run(cmd: str, home: Path, cfg: Path, proc_dir: Path | None = None, real_proc
         proc_dir = proc_dir or home.parent / "no-proc"
         proc_dir.mkdir(parents=True, exist_ok=True)
         env["ORCA_PROC_DIR"] = str(proc_dir)
-    return subprocess.run([sys.executable, str(SCRIPT), cmd, "--config", str(cfg), "--orca-home", str(home)],
-                          capture_output=True, text=True, timeout=30, env=env)
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), cmd, "--config", str(cfg), "--orca-home", str(home)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env=env,
+    )
 
 
 def fake_proc(root: Path, *procs: tuple[str, list[str]]) -> Path:
@@ -118,7 +136,11 @@ def test_apply_deep_merges_objects(orca):
     make_db(db, LIVE)
     run("apply", home, cfg)
     s = row(db)[0]
-    assert s["notifications"] == {"enabled": True, "agentNeedsInput": True, "customSoundId": "system"}
+    assert s["notifications"] == {
+        "enabled": True,
+        "agentNeedsInput": True,
+        "customSoundId": "system",
+    }
     assert s["voice"] == {"enabled": True, "dictationMode": "toggle", "dictationHoldToRecord": True}
 
 
@@ -155,7 +177,9 @@ def test_apply_uses_active_profile(orca):
     home, _, cfg = orca
     db = home / "profiles" / "work" / "profile-state.db"
     make_db(db, LIVE)
-    (home / "orca-profile-index.json").write_text(json.dumps({"schemaVersion": 1, "activeProfileId": "work"}))
+    (home / "orca-profile-index.json").write_text(
+        json.dumps({"schemaVersion": 1, "activeProfileId": "work"})
+    )
     assert run("apply", home, cfg).returncode == 0
     assert row(db)[0]["theme"] == "dark"
 
@@ -204,6 +228,7 @@ def test_apply_ignores_other_programs_named_like_orca(orca, tmp_path):
     proc = fake_proc(tmp_path / "proc", ("/usr/bin/bash", [f"{tmp_path}/orca-ide --no-sandbox"]))
     assert run("apply", home, cfg, proc_dir=proc).returncode == 0
 
+
 def test_apply_reads_processes_from_orca_proc_dir(orca, tmp_path):
     """ORCA_PROC_DIR isolates the other tests from a real Orca (the target machine always runs one)."""
     home, db, cfg = orca
@@ -237,9 +262,17 @@ def test_versioned_config_has_no_machine_specific_keys():
     """Deep merge keeps live sub-keys absent from the file: device ids, model paths and lists that
     differ per machine must not be versioned, or apply resets them on every install.sh run."""
     cfg = json.loads((REPO / "config" / "orca" / "settings.json").read_text())
-    machine = {"notifications": {"customSoundPath", "mutedNotificationSourceIds"},
-               "voice": {"microphoneDeviceId", "microphoneDeviceLabel", "modelsDir", "openAiApiKeyConfigured",
-                         "sttModel", "userModels"}}
+    machine = {
+        "notifications": {"customSoundPath", "mutedNotificationSourceIds"},
+        "voice": {
+            "microphoneDeviceId",
+            "microphoneDeviceLabel",
+            "modelsDir",
+            "openAiApiKeyConfigured",
+            "sttModel",
+            "userModels",
+        },
+    }
     for key, subs in machine.items():
         assert not subs & set(cfg[key]), (key, sorted(subs & set(cfg[key])))
 
@@ -248,10 +281,22 @@ def test_apply_ignores_daemon_and_children(orca, tmp_path):
     home, db, cfg = orca
     make_db(db, LIVE)
     exe = "/opt/Orca/orca-ide"
-    proc = fake_proc(tmp_path / "proc",
-                     (exe, [exe, "--max-semi-space-size=4", "/opt/Orca/resources/app.asar.unpacked/out/main/daemon-entry.js"]),
-                     (exe, [exe, "/opt/Orca/resources/app.asar.unpacked/out/main/parcel-watcher-process-entry.js"]),
-                     (exe, [f"{exe} --type=zygote --no-sandbox"]))
+    proc = fake_proc(
+        tmp_path / "proc",
+        (
+            exe,
+            [
+                exe,
+                "--max-semi-space-size=4",
+                "/opt/Orca/resources/app.asar.unpacked/out/main/daemon-entry.js",
+            ],
+        ),
+        (
+            exe,
+            [exe, "/opt/Orca/resources/app.asar.unpacked/out/main/parcel-watcher-process-entry.js"],
+        ),
+        (exe, [f"{exe} --type=zygote --no-sandbox"]),
+    )
     r = run("apply", home, cfg, proc_dir=proc)
     assert r.returncode == 0, r.stderr
     assert row(db)[0]["theme"] == "dark"
@@ -260,18 +305,30 @@ def test_apply_ignores_daemon_and_children(orca, tmp_path):
 def test_apply_refuses_on_a_main_process_in_a_fake_proc(orca, tmp_path):
     home, db, cfg = orca
     make_db(db, LIVE)
-    proc = fake_proc(tmp_path / "proc", ("/opt/Orca/orca-ide (deleted)", ["/opt/Orca/orca-ide --no-sandbox"]))
+    proc = fake_proc(
+        tmp_path / "proc", ("/opt/Orca/orca-ide (deleted)", ["/opt/Orca/orca-ide --no-sandbox"])
+    )
     assert run("apply", home, cfg, proc_dir=proc).returncode == 3
+
 
 def test_export_roundtrip(orca):
     home, db, cfg = orca
-    make_db(db, {**LIVE, "notifications": {"enabled": False, "agentNeedsInput": True, "customSoundId": "x"}})
+    make_db(
+        db,
+        {
+            **LIVE,
+            "notifications": {"enabled": False, "agentNeedsInput": True, "customSoundId": "x"},
+        },
+    )
     r = run("export", home, cfg)
     assert r.returncode == 0
     out = json.loads(cfg.read_text())
     assert set(out) == set(CONFIG)
     assert out["theme"] == "system"
-    assert out["notifications"] == {"enabled": False, "agentNeedsInput": True}  # config's subkeys only
+    assert out["notifications"] == {
+        "enabled": False,
+        "agentNeedsInput": True,
+    }  # config's subkeys only
     assert out["terminalRightClickToPaste"] is True  # absent live: kept, warned
     assert "terminalRightClickToPaste" in r.stderr
     assert cfg.read_text().endswith("}\n")
@@ -282,8 +339,13 @@ def test_seed_writes_legacy_json_when_absent(orca):
     r = run("seed", home, cfg)
     assert r.returncode == 0, r.stderr
     data = json.loads((db.parent / "orca-data.json").read_text())
-    assert data == {"settings": {**CONFIG, "claudeCodeThemeSyncOffer": "settled",
-                                 "terminalRightClickToPasteDefaultedForPlatform": True}}
+    assert data == {
+        "settings": {
+            **CONFIG,
+            "claudeCodeThemeSyncOffer": "settled",
+            "terminalRightClickToPasteDefaultedForPlatform": True,
+        }
+    }
     index = json.loads((home / "orca-profile-index.json").read_text())
     assert index["activeProfileId"] == "local-default"
     assert [p["id"] for p in index["profiles"]] == ["local-default"]

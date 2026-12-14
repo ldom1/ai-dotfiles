@@ -1,4 +1,5 @@
 """Validate an SOP document against the fixed sop-builder template shape."""
+
 import re
 import sys
 
@@ -29,8 +30,7 @@ def validate_sop(text: str) -> list[str]:
         positions = [found_names.index(s) for s in REQUIRED_SECTIONS]
         if positions != sorted(positions):
             errors.append(
-                f"Sections out of order: expected {REQUIRED_SECTIONS}, "
-                f"found {found_names}"
+                f"Sections out of order: expected {REQUIRED_SECTIONS}, found {found_names}"
             )
 
     # body-emptiness check, independent of ordering result

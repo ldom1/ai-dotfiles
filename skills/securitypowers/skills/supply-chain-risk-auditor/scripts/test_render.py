@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 import pytest
+
 from model import CRITERIA, Dependency, ReconciliationError, Signal, to_json
 from render import (
     _download_line,

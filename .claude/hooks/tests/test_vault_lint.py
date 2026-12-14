@@ -1,11 +1,14 @@
 """vault-lint.sh: unresolved links, orphans, stale-cache warning, missing skill paths."""
+
 import json
 import os
 import subprocess
 import time
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[3] / "skills" / "brain-audit" / "scripts" / "vault-lint.sh"
+SCRIPT = (
+    Path(__file__).resolve().parents[3] / "skills" / "brain-audit" / "scripts" / "vault-lint.sh"
+)
 
 # STUB_CRLF=1 mimics the Windows .com (CRLF output).
 STUB = """#!/bin/bash
@@ -38,10 +41,12 @@ def setup(tmp_path: Path):
     stub.write_text(STUB)
     stub.chmod(0o755)
     unresolved = tmp_path / "unresolved.json"
-    unresolved.write_text(json.dumps(
-        [{"link": f"t{i}", "count": str(i), "sources": f"s{i}.md"} for i in range(1, 13)]
-        + [{"link": "arr", "count": "0", "sources": ["a.md", "b.md"]}]
-    ))
+    unresolved.write_text(
+        json.dumps(
+            [{"link": f"t{i}", "count": str(i), "sources": f"s{i}.md"} for i in range(1, 13)]
+            + [{"link": "arr", "count": "0", "sources": ["a.md", "b.md"]}]
+        )
+    )
     skills = tmp_path / "skills"
     skills.mkdir()
     return vault, note, stub, unresolved, skills
@@ -50,10 +55,18 @@ def setup(tmp_path: Path):
 def run(vault, stub, unresolved, skills, **env):
     base = {k: v for k, v in os.environ.items() if not k.startswith("STUB_")}
     return subprocess.run(
-        ["bash", str(SCRIPT)], capture_output=True, text=True,
-        env={**base, "BRAIN_PATH": str(vault), "OBSIDIAN_CLI": str(stub),
-             "STUB_UNRESOLVED_JSON": str(unresolved), "SKILLS_ROOT": str(skills),
-             "STUB_MODIFIED": str(int(time.time() * 1000) + 60000), **env},
+        ["bash", str(SCRIPT)],
+        capture_output=True,
+        text=True,
+        env={
+            **base,
+            "BRAIN_PATH": str(vault),
+            "OBSIDIAN_CLI": str(stub),
+            "STUB_UNRESOLVED_JSON": str(unresolved),
+            "SKILLS_ROOT": str(skills),
+            "STUB_MODIFIED": str(int(time.time() * 1000) + 60000),
+            **env,
+        },
     )
 
 
@@ -117,7 +130,10 @@ def test_stale_cache_warns(tmp_path):
     old = int(note.stat().st_mtime * 1000) - 60000
     r = run(vault, stub, unresolved, skills, STUB_MODIFIED=str(old))
     assert r.returncode == 0
-    assert "warning: Obsidian link cache is stale (resources/o.md changed since Obsidian indexed it)" in r.stdout
+    assert (
+        "warning: Obsidian link cache is stale (resources/o.md changed since Obsidian indexed it)"
+        in r.stdout
+    )
     assert "unresolved: 82" in r.stdout
 
 

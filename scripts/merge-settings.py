@@ -6,7 +6,13 @@ Owned keys: enabledPlugins, extraKnownMarketplaces, permissions.deny/ask, env, h
 template entries, keeps live-only ones. Semantic conflict (env value differs; same hook command with
 another event/matcher/timeout; live disableAllHooks): prints CONFLICT lines, writes nothing, exits 3.
 """
-import copy, json, os, shutil, sys, tempfile  # noqa: E401
+
+import copy
+import json
+import os
+import shutil
+import sys
+import tempfile
 
 
 def hook_entries(hooks):
@@ -41,11 +47,15 @@ def plan(tpl, cur):
             out.setdefault("env", {})[name] = val
             adds.append(f"env.{name}: {json.dumps(val)}")
         elif live_env[name] != val:
-            conflicts.append(f"CONFLICT env.{name}: live={json.dumps(live_env[name])} template={json.dumps(val)}"
-                             " → edit settings.json to the template value, or remove the key from the template")
+            conflicts.append(
+                f"CONFLICT env.{name}: live={json.dumps(live_env[name])} template={json.dumps(val)}"
+                " → edit settings.json to the template value, or remove the key from the template"
+            )
     if cur.get("disableAllHooks") is True and tpl.get("hooks"):
-        conflicts.append("CONFLICT disableAllHooks: live=true template=unset"
-                         " → remove disableAllHooks from settings.json, or no template hook runs")
+        conflicts.append(
+            "CONFLICT disableAllHooks: live=true template=unset"
+            " → remove disableAllHooks from settings.json, or no template hook runs"
+        )
     live_hooks = {}
     for event, matcher, h in hook_entries(cur.get("hooks")):
         live_hooks.setdefault(h.get("command"), []).append((event, matcher, h.get("timeout")))
@@ -56,13 +66,17 @@ def plan(tpl, cur):
             out.setdefault("hooks", {}).setdefault(event, []).append(group)
             adds.append(f"hooks.{event}: {h['command']}")
         elif want not in seen:
-            conflicts.append(f"CONFLICT hooks.{event} {h['command']}: live={where(*seen[0])} template={where(*want)}"
-                             " → set the live hook to the template event, matcher and timeout, or change the template")
+            conflicts.append(
+                f"CONFLICT hooks.{event} {h['command']}: live={where(*seen[0])} template={where(*want)}"
+                " → set the live hook to the template event, matcher and timeout, or change the template"
+            )
     return out, adds, notes, conflicts
 
 
 def write_atomic(path, data):
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), prefix=".settings.", suffix=".tmp")
+    fd, tmp = tempfile.mkstemp(
+        dir=os.path.dirname(os.path.abspath(path)), prefix=".settings.", suffix=".tmp"
+    )
     try:
         with os.fdopen(fd, "w") as f:
             f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
@@ -91,7 +105,9 @@ def main(argv):
     for line in [f"add {a}" for a in adds] + notes + conflicts:
         print(line)
     if conflicts:
-        print(f"{len(conflicts)} conflict(s): {path} unchanged. Resolve them, then run install.sh again.")
+        print(
+            f"{len(conflicts)} conflict(s): {path} unchanged. Resolve them, then run install.sh again."
+        )
         return 3
     if not adds:
         print(f"no changes: {path} has every template entry")

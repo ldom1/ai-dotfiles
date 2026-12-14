@@ -1,4 +1,5 @@
 """pattern-drift.py check: rule ids of the vault pattern notes."""
+
 import importlib.util
 import os
 import shutil
@@ -12,7 +13,9 @@ spec = importlib.util.spec_from_file_location("pattern_drift", SCRIPT)
 pd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pd)
 
-RULES_DOC = "Letters in pattern notes: `p` python-patterns, `m` storage-patterns, `g` git-patterns.\n"
+RULES_DOC = (
+    "Letters in pattern notes: `p` python-patterns, `m` storage-patterns, `g` git-patterns.\n"
+)
 
 
 def setup(tmp_path: Path, notes: dict[str, str]) -> tuple[Path, Path]:
@@ -68,8 +71,10 @@ def test_subsection_rules_counted(tmp_path):
 
 
 def test_link_is_not_an_id(tmp_path):
-    rules, fails = pd.parse_rules(setup(tmp_path, {"storage-patterns.md": note("- see [[pitfalls#^v5]] ^m1\n")})[0]
-                                  / "resources/knowledge/patterns/storage-patterns.md")
+    rules, fails = pd.parse_rules(
+        setup(tmp_path, {"storage-patterns.md": note("- see [[pitfalls#^v5]] ^m1\n")})[0]
+        / "resources/knowledge/patterns/storage-patterns.md"
+    )
     assert fails == [] and [r.id for r in rules] == ["m1"]
 
 
@@ -79,7 +84,13 @@ def test_link_alone_is_not_an_id(tmp_path):
 
 
 def test_duplicate_id_across_vault_fails(tmp_path):
-    fails = run(tmp_path, {"python-patterns.md": note("- a ^p1\n"), "python-patterns-superseded.md": note("- a ^p1\n")})
+    fails = run(
+        tmp_path,
+        {
+            "python-patterns.md": note("- a ^p1\n"),
+            "python-patterns-superseded.md": note("- a ^p1\n"),
+        },
+    )
     assert any(f.startswith("FAIL") and "duplicate id p1" in f for f in fails)
 
 
@@ -89,16 +100,33 @@ def test_undeclared_letter_fails(tmp_path):
 
 
 def test_supersede_target_must_be_active(tmp_path):
-    ok = run(tmp_path / "a", {"python-patterns.md": note("- b ^p2\n"),
-                        "python-patterns-superseded.md": note("- a ^p1 → ^p2\n")})
+    ok = run(
+        tmp_path / "a",
+        {
+            "python-patterns.md": note("- b ^p2\n"),
+            "python-patterns-superseded.md": note("- a ^p1 → ^p2\n"),
+        },
+    )
     assert ok == []
-    absent = run(tmp_path / "b", {"python-patterns.md": note("- b ^p2\n"),
-                            "python-patterns-superseded.md": note("- a ^p1 → ^p9\n")})
+    absent = run(
+        tmp_path / "b",
+        {
+            "python-patterns.md": note("- b ^p2\n"),
+            "python-patterns-superseded.md": note("- a ^p1 → ^p9\n"),
+        },
+    )
     assert any("^p9" in f for f in absent)
     # ^p3 exists only in a -superseded note: it is not an active target
-    replaced = run(tmp_path / "c", {"python-patterns.md": note("- b ^p2\n"),
-                              "python-patterns-superseded.md": note("- a ^p1 → ^p3\n- c ^p3 → ^p2\n")})
-    assert replaced == ["FAIL python-patterns-superseded.md: ^p1 supersede target ^p3 is not an active rule at line 8"]
+    replaced = run(
+        tmp_path / "c",
+        {
+            "python-patterns.md": note("- b ^p2\n"),
+            "python-patterns-superseded.md": note("- a ^p1 → ^p3\n- c ^p3 → ^p2\n"),
+        },
+    )
+    assert replaced == [
+        "FAIL python-patterns-superseded.md: ^p1 supersede target ^p3 is not an active rule at line 8"
+    ]
 
 
 def test_note_without_rules_section_fails(tmp_path):
@@ -114,10 +142,13 @@ def test_unclosed_fence_is_reported(tmp_path):
 
 def test_superseded_note_needs_no_rules_section(tmp_path):
     body = "# T\n\n## Superseded\n- ~~a~~ → ^p2 (2026-11-25, why) ^p1\n"
-    fails = run(tmp_path, {"python-patterns.md": note("- b ^p2\n"), "python-patterns-superseded.md": body})
+    fails = run(
+        tmp_path, {"python-patterns.md": note("- b ^p2\n"), "python-patterns-superseded.md": body}
+    )
     assert fails == []
     assert run(tmp_path / "n", {"python-patterns.md": "# T\n\n## Superseded\n- a ^p1\n"}) == [
-        "FAIL python-patterns.md: no ## Rules"]
+        "FAIL python-patterns.md: no ## Rules"
+    ]
 
 
 # ---- detect evaluation ----
@@ -127,7 +158,9 @@ OLD = (FIXTURES / "real/old_ad_generator_config.py").read_text()
 OLD_API = (FIXTURES / "real/old_api_server_config.py").read_text()
 NEW = (FIXTURES / "real/basesettings_prosper_config.py").read_text()
 NEW_DASH = (FIXTURES / "real/basesettings_dashboard_config.py").read_text()
-needs_ast_grep = pytest.mark.skipif(shutil.which("ast-grep") is None, reason="ast-grep not installed")
+needs_ast_grep = pytest.mark.skipif(
+    shutil.which("ast-grep") is None, reason="ast-grep not installed"
+)
 
 
 def repo_of(tmp_path: Path, files: dict[str, str]) -> Path:
@@ -183,11 +216,21 @@ def test_migrated_config_with_logger_absent(tmp_path):
     config = 'import logging\nfrom typing import TypeVar\n\nLOGGER = logging.getLogger(__name__)\nT = TypeVar("T")\n'
     settings = "from pydantic_settings import BaseSettings\n\n\nclass Settings(BaseSettings):\n    x: int = 1\n"
     detect = fixture_detect()
-    assert pd.evaluate(repo_of(tmp_path, {"pkg/config.py": config, "pkg/settings.py": settings}), detect).state == "absent"
+    assert (
+        pd.evaluate(
+            repo_of(tmp_path, {"pkg/config.py": config, "pkg/settings.py": settings}), detect
+        ).state
+        == "absent"
+    )
     # the guard is what makes it absent when the old form is still there
-    mixed = config + 'LIMIT = 3\n'
+    mixed = config + "LIMIT = 3\n"
     assert pd.evaluate(repo_of(tmp_path / "m", {"pkg/config.py": mixed}), detect).state == "match"
-    assert pd.evaluate(repo_of(tmp_path / "g", {"pkg/config.py": mixed, "pkg/settings.py": settings}), detect).state == "absent"
+    assert (
+        pd.evaluate(
+            repo_of(tmp_path / "g", {"pkg/config.py": mixed, "pkg/settings.py": settings}), detect
+        ).state
+        == "absent"
+    )
 
 
 @needs_ast_grep
@@ -209,17 +252,26 @@ def test_uv_build_matches(tmp_path):
 
 
 def test_hatchling_absent(tmp_path):
-    repo = repo_of(tmp_path, {"pyproject.toml": '[build-system]\nbuild-backend = "hatchling.build"\n'})
+    repo = repo_of(
+        tmp_path, {"pyproject.toml": '[build-system]\nbuild-backend = "hatchling.build"\n'}
+    )
     assert pd.evaluate(repo, toml_detect(UV_BUILD)).state == "absent"
 
 
 def test_toml_absent_key(tmp_path):
     repo = repo_of(tmp_path, {"pyproject.toml": '[project]\nname = "x"\n'})
-    assert pd.evaluate(repo, toml_detect({"key": "tool.uv.build-backend.module-root", "absent": True})).state == "match"
+    assert (
+        pd.evaluate(
+            repo, toml_detect({"key": "tool.uv.build-backend.module-root", "absent": True})
+        ).state
+        == "match"
+    )
 
 
 def test_bad_toml_incomplete(tmp_path):
-    out = pd.evaluate(repo_of(tmp_path, {"pyproject.toml": "[build-system\n"}), toml_detect(UV_BUILD))
+    out = pd.evaluate(
+        repo_of(tmp_path, {"pyproject.toml": "[build-system\n"}), toml_detect(UV_BUILD)
+    )
     assert out.state == "incomplete" and "pyproject.toml" in out.reason
 
 
@@ -230,7 +282,10 @@ def test_same_key_other_table_absent(tmp_path):
 
 def test_glob_without_file_is_absent(tmp_path):
     assert pd.evaluate(repo_of(tmp_path, {"README.md": "x"}), fixture_detect()).state == "absent"
-    assert pd.evaluate(repo_of(tmp_path / "t", {"README.md": "x"}), toml_detect(UV_BUILD)).state == "absent"
+    assert (
+        pd.evaluate(repo_of(tmp_path / "t", {"README.md": "x"}), toml_detect(UV_BUILD)).state
+        == "absent"
+    )
 
 
 @needs_ast_grep
@@ -245,10 +300,16 @@ def test_ast_grep_missing_is_incomplete(tmp_path, monkeypatch):
 
 
 def test_invalid_detect_is_incomplete(tmp_path):
-    bad = ("# T\n\n## Superseded\n- ~~a~~ → ^p2 (2026-11-25, why) ^p1\n  detect:\n    lang: ruby\n    files: [x]\n"
-           "- ~~b~~ → ^p2 (2026-11-25, why) ^p3\n  detect:\n    lang: [unclosed\n")
-    vault, rules = setup(tmp_path, {"python-patterns.md": note("- b ^p2\n"), "python-patterns-superseded.md": bad})
-    found, fails = pd.parse_superseded(vault / "resources/knowledge/patterns/python-patterns-superseded.md")
+    bad = (
+        "# T\n\n## Superseded\n- ~~a~~ → ^p2 (2026-11-25, why) ^p1\n  detect:\n    lang: ruby\n    files: [x]\n"
+        "- ~~b~~ → ^p2 (2026-11-25, why) ^p3\n  detect:\n    lang: [unclosed\n"
+    )
+    vault, rules = setup(
+        tmp_path, {"python-patterns.md": note("- b ^p2\n"), "python-patterns-superseded.md": bad}
+    )
+    found, fails = pd.parse_superseded(
+        vault / "resources/knowledge/patterns/python-patterns-superseded.md"
+    )
     assert len(fails) == 2 and all(f.startswith("FAIL") and "invalid detect" in f for f in fails)
     assert [(s.id, s.detect) for s in found] == [("p1", None), ("p3", None)]
     assert pd.check(vault, rules) == fails
@@ -259,18 +320,24 @@ def test_invalid_detect_is_incomplete(tmp_path):
 
 @needs_ast_grep
 def test_venv_ignored(tmp_path):
-    repo = repo_of(tmp_path, {".venv/lib/config.py": OLD, "node_modules/x/config.py": OLD,
-                              "app/config.py": NEW})
+    repo = repo_of(
+        tmp_path,
+        {".venv/lib/config.py": OLD, "node_modules/x/config.py": OLD, "app/config.py": NEW},
+    )
     assert pd.evaluate(repo, fixture_detect()).state == "absent"
     repo = repo_of(tmp_path / "b", {".venv/lib/config.py": OLD, "app/config.py": OLD})
     assert pd.evaluate(repo, fixture_detect()).files == ["app/config.py"]
 
 
 def test_toml_detect_without_conditions_rejected(tmp_path):
-    body = ("# T\n\n## Superseded\n- ~~a~~ → ^p2 (2026-11-25, why) ^p1\n  detect:\n    lang: toml\n"
-            "    files: [pyproject.toml]\n")
+    body = (
+        "# T\n\n## Superseded\n- ~~a~~ → ^p2 (2026-11-25, why) ^p1\n  detect:\n    lang: toml\n"
+        "    files: [pyproject.toml]\n"
+    )
     vault, _ = setup(tmp_path, {"python-patterns-superseded.md": body})
-    found, fails = pd.parse_superseded(vault / "resources/knowledge/patterns/python-patterns-superseded.md")
+    found, fails = pd.parse_superseded(
+        vault / "resources/knowledge/patterns/python-patterns-superseded.md"
+    )
     assert len(fails) == 1 and "at least one condition" in fails[0]
     assert found[0].detect is None and found[0].detect_error
 
@@ -279,7 +346,12 @@ def test_toml_without_conditions_is_incomplete(tmp_path):
     repo = repo_of(tmp_path, {"pyproject.toml": "[project]\n"})
     bare = pd.Detect.model_construct(lang="toml", files=["pyproject.toml"], all=None)
     assert pd.evaluate(repo, bare).state == "incomplete"
-    assert pd.evaluate(repo, pd.Detect.model_construct(lang="toml", files=["pyproject.toml"], all=[])).state == "incomplete"
+    assert (
+        pd.evaluate(
+            repo, pd.Detect.model_construct(lang="toml", files=["pyproject.toml"], all=[])
+        ).state
+        == "incomplete"
+    )
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads anything")
@@ -297,7 +369,7 @@ def test_unreadable_directory_is_incomplete(tmp_path):
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads anything")
 def test_untracked_unreadable_directory_is_incomplete(tmp_path):
     # untracked, not ignored: git cannot list it, so detection cannot be trusted
-    repo = repo_of(tmp_path, {"locked/config.py": OLD, "pyproject.toml": '[tool.foo]\nx = 1\n'})
+    repo = repo_of(tmp_path, {"locked/config.py": OLD, "pyproject.toml": "[tool.foo]\nx = 1\n"})
     (repo / "locked").chmod(0)
     try:
         assert pd.evaluate(repo, toml_detect(UV_BUILD)).state == "incomplete"
@@ -307,8 +379,14 @@ def test_untracked_unreadable_directory_is_incomplete(tmp_path):
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads anything")
 def test_ignored_unreadable_dir_is_skipped(tmp_path):
-    repo = repo_of(tmp_path, {"data/postgres/x": "1", ".gitignore": "data/\n",
-                              "pyproject.toml": '[build-system]\nbuild-backend = "uv_build"\n'})
+    repo = repo_of(
+        tmp_path,
+        {
+            "data/postgres/x": "1",
+            ".gitignore": "data/\n",
+            "pyproject.toml": '[build-system]\nbuild-backend = "uv_build"\n',
+        },
+    )
     (repo / "data/postgres").chmod(0)
     (repo / "data").chmod(0)
     try:
@@ -348,32 +426,48 @@ def test_unexpected_json_is_incomplete(tmp_path, monkeypatch):
 # ---- scan ----
 
 import re
-import subprocess
 from datetime import date, timedelta
 
-SUMMARY = re.compile(r"^scanned \d+ repos · skipped \d+( \((dormant|no-path|not-cloned|git-error|unreadable|unwritable): \d+"
-                     r"(, (dormant|no-path|not-cloned|git-error|unreadable|unwritable): \d+)*\))? · matches \d+ · opened \d+"
-                     r" · closed \d+ · incomplete \d+$")
-SUP = ("# T\n\n## Superseded\n- ~~old~~ → ^p31 (2026-11-25, uv_build replaces hatchling) ^p9\n"
-       "  detect:\n    lang: toml\n    files: [pyproject.toml]\n    all:\n"
-       "      - {key: build-system.build-backend, equals: hatchling}\n")
+SUMMARY = re.compile(
+    r"^scanned \d+ repos · skipped \d+( \((dormant|no-path|not-cloned|git-error|unreadable|unwritable): \d+"
+    r"(, (dormant|no-path|not-cloned|git-error|unreadable|unwritable): \d+)*\))? · matches \d+ · opened \d+"
+    r" · closed \d+ · incomplete \d+$"
+)
+SUP = (
+    "# T\n\n## Superseded\n- ~~old~~ → ^p31 (2026-11-25, uv_build replaces hatchling) ^p9\n"
+    "  detect:\n    lang: toml\n    files: [pyproject.toml]\n    all:\n"
+    "      - {key: build-system.build-backend, equals: hatchling}\n"
+)
 OLD_TOML = '[build-system]\nbuild-backend = "hatchling"\n'
 NEW_TOML = '[build-system]\nbuild-backend = "uv_build"\n'
 MARK = "<!-- pattern-drift:^p9 -->"
 
 
 def git(repo: Path, *args: str, when: str = "") -> None:
-    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-           "GIT_COMMITTER_EMAIL": "t@t"}
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@t",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@t",
+    }
     if when:
         env["GIT_COMMITTER_DATE"] = env["GIT_AUTHOR_DATE"] = when
     subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True)
 
 
-def world(tmp_path: Path, status: str = "active", age: int = 1, toml: str = OLD_TOML,
-          roadmap: str | bytes | None = "# R\n\n## Next\n- a\n\n## Later\n- b\n", path: bool = True):
+def world(
+    tmp_path: Path,
+    status: str = "active",
+    age: int = 1,
+    toml: str = OLD_TOML,
+    roadmap: str | bytes | None = "# R\n\n## Next\n- a\n\n## Later\n- b\n",
+    path: bool = True,
+):
     """Vault with one project `proj` (repo under lab/proj) and the toml superseded note."""
-    vault, _ = setup(tmp_path, {"python-patterns.md": note("- n ^p31\n"), "python-patterns-superseded.md": SUP})
+    vault, _ = setup(
+        tmp_path, {"python-patterns.md": note("- n ^p31\n"), "python-patterns-superseded.md": SUP}
+    )
     lab = tmp_path / "lab"
     repo = lab / "proj"
     repo.mkdir(parents=True)
@@ -487,8 +581,9 @@ def test_open_then_no_duplicate(tmp_path):
     assert "opened 0" in pd.scan(vault, lab, 60)
     text = road(repo).decode()
     assert text.count(MARK) == 1
-    assert text.index("- Migrate: ^p9 → ^p31 (uv_build replaces hatchling) in `pyproject.toml` " + MARK) \
-        < text.index("## Later")
+    assert text.index(
+        "- Migrate: ^p9 → ^p31 (uv_build replaces hatchling) in `pyproject.toml` " + MARK
+    ) < text.index("## Later")
     assert text.index("- a\n") < text.index("- Migrate")
 
 
@@ -540,10 +635,15 @@ def test_matched_files_change_line_unchanged(tmp_path):
     before = road(repo)
     (repo / "sub").mkdir()
     (repo / "sub/pyproject.toml").write_text(OLD_TOML)
-    sup = pd.parse_superseded(vault / "resources/knowledge/patterns/python-patterns-superseded.md")[0][0]
+    sup = pd.parse_superseded(vault / "resources/knowledge/patterns/python-patterns-superseded.md")[
+        0
+    ][0]
     sup.detect.files = ["**/pyproject.toml"]
     out = pd.evaluate(repo, sup.detect)
-    assert len(out.files) == 2 and pd.apply_task(repo / ".claude/memory/ROADMAP.md", sup, out) == "kept"
+    assert (
+        len(out.files) == 2
+        and pd.apply_task(repo / ".claude/memory/ROADMAP.md", sup, out) == "kept"
+    )
     assert road(repo) == before
 
 
@@ -570,7 +670,9 @@ def test_dormant_open_task_kept(tmp_path):
 
 
 def test_crlf_roadmap_kept(tmp_path):
-    vault, lab, repo = world(tmp_path, roadmap=b"# R\r\n\r\n## Next\r\n- a\r\n\r\n## Later\r\n- b\r\n")
+    vault, lab, repo = world(
+        tmp_path, roadmap=b"# R\r\n\r\n## Next\r\n- a\r\n\r\n## Later\r\n- b\r\n"
+    )
     pd.scan(vault, lab, 60)
     data = road(repo)
     assert data.count(b"\n") == data.count(b"\r\n") and MARK.encode() in data
@@ -583,7 +685,11 @@ def test_same_path_scanned_once(tmp_path):
     vault, lab, repo = world(tmp_path)
     (vault / "projects/twin.md").write_text(f"---\nstatus: active\npath: {repo}\n---\n")
     summary = pd.scan(vault, lab, 60)
-    assert "scanned 1 repos" in summary and "opened 1" in summary and road(repo).decode().count(MARK) == 1
+    assert (
+        "scanned 1 repos" in summary
+        and "opened 1" in summary
+        and road(repo).decode().count(MARK) == 1
+    )
 
 
 def test_summary_format(tmp_path, capsys):
@@ -616,20 +722,30 @@ def test_dormant_rejected_marker_not_listed(tmp_path, capsys):
 
 # ---- follow-up: letter owner, fallback remote, unreadable inputs ----
 
+
 def test_rule_with_another_notes_letter_fails(tmp_path):
-    fails = run(tmp_path, {"git-patterns.md": note("- a ^g1\n"), "storage-patterns.md": note("- b ^g2\n")})
+    fails = run(
+        tmp_path, {"git-patterns.md": note("- a ^g1\n"), "storage-patterns.md": note("- b ^g2\n")}
+    )
     assert fails == ["FAIL storage-patterns.md: ^g2 uses letter g of git-patterns"]
 
 
 def test_pitfalls_letter_allowed_in_pattern_note(tmp_path):
-    vault, rules = setup(tmp_path, {"git-patterns.md": note("- a ^g1\n- moved from pitfalls ^v12\n"),
-                                    "python-patterns-superseded.md": "# T\n\n## Superseded\n- ~~a~~ → ^g1 (2026-11-25, w) ^p1\n"})
+    vault, rules = setup(
+        tmp_path,
+        {
+            "git-patterns.md": note("- a ^g1\n- moved from pitfalls ^v12\n"),
+            "python-patterns-superseded.md": "# T\n\n## Superseded\n- ~~a~~ → ^g1 (2026-11-25, w) ^p1\n",
+        },
+    )
     rules.write_text("Letters in `pitfalls.md`: `v` Verification. " + RULES_DOC, encoding="utf-8")
     assert pd.check(vault, rules) == []
 
 
 def note_with_repo(vault: Path, path: str, repo_url: str) -> None:
-    (vault / "projects/proj.md").write_text(f"---\nstatus: active\npath: {path}\nrepo: {repo_url}\n---\n")
+    (vault / "projects/proj.md").write_text(
+        f"---\nstatus: active\npath: {path}\nrepo: {repo_url}\n---\n"
+    )
 
 
 def test_fallback_rejects_other_remote(tmp_path, capsys):

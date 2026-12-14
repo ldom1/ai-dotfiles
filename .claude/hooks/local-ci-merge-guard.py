@@ -9,6 +9,7 @@ not guarded, and GitHub Free private repos enforce nothing.
 A command made only of data commands (`grep`, `echo`, `cat > file <<'EOF'`, `gh pr view|edit`, `git commit -m`) is
 allowed first: a merge named in its arguments is text. Every other command keeps the text-based, fail-closed check. Spec: vault [[2026-10-07-local-ci-replication-design]] §5, §7.
 """
+
 import json
 import os
 import re
@@ -21,38 +22,80 @@ IMAGE = "local-ci-runner:24.04"
 CONTEXT = "local-ci/pull_request"
 DESC = re.compile(r"^full base=([0-9a-f]{40}) img=([0-9a-f]{12}) \S+")
 SEPARATORS = {";", "&&", "||", "|", "&", "\n"}
-VALUE_OPTS = {"-R", "--repo", "-t", "--subject", "-b", "--body", "-F", "--body-file", "-A", "--author-email",
-              "--match-head-commit"}
+VALUE_OPTS = {
+    "-R",
+    "--repo",
+    "-t",
+    "--subject",
+    "-b",
+    "--body",
+    "-F",
+    "--body-file",
+    "-A",
+    "--author-email",
+    "--match-head-commit",
+}
 
 
 def deny(reason: str) -> None:
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                             "permissionDecisionReason": f"local-ci merge guard: {reason}"}}))
+    print(
+        json.dumps(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": f"local-ci merge guard: {reason}",
+                }
+            }
+        )
+    )
     sys.exit(0)
 
 
-MERGE_RE = re.compile(r"\bgh\b.*\bpr\b.*\bmerge\b", re.S)
-API_MERGE_RE = re.compile(r"pulls/[^/]*/merge|mergePullRequest", re.I)
+MERGE_RE = re.compile(r"\bgh\b.*\bpr\b.*\bmerge\b", re.DOTALL)
+API_MERGE_RE = re.compile(r"pulls/[^/]*/merge|mergePullRequest", re.IGNORECASE)
 CD_RE = re.compile(r"(?:^|[\s(])(?:cd|pushd)(?:\s|$)")
 # In a command the parser cannot check: any repo flag, GH_REPO or directory change, anywhere.
-REDIRECT_RE = re.compile(r"(?:^|[\s(;&|'\"`])(?:-R|-[A-Za-z0-9]*C|--repo\b|--c(?:h(?:d(?:ir?)?)?)?(?![A-Za-z0-9-])|GH_REPO=|(?:cd|pushd)(?:[\s;)'\"]|$))")
+REDIRECT_RE = re.compile(
+    r"(?:^|[\s(;&|'\"`])(?:-R|-[A-Za-z0-9]*C|--repo\b|--c(?:h(?:d(?:ir?)?)?)?(?![A-Za-z0-9-])|GH_REPO=|(?:cd|pushd)(?:[\s;)'\"]|$))"
+)
 # A PR URL selector (`https://github.com/o/r/pull/5`, scheme optional) names the repo, like -R.
-URL_SELECTOR_RE = re.compile(r"^(?:https?://)?([^/\s]+)/([^/\s]+)/([^/\s]+)/pull/", re.I)
+URL_SELECTOR_RE = re.compile(r"^(?:https?://)?([^/\s]+)/([^/\s]+)/([^/\s]+)/pull/", re.IGNORECASE)
 SHELL_BUILT_RE = re.compile(r"[$`]")
 ASSIGN_RE = re.compile(r"^\w+=")
-REDIRECT = "run gh pr merge from the repo directory, without -R/GH_REPO/cd or a URL for another repo"
+REDIRECT = (
+    "run gh pr merge from the repo directory, without -R/GH_REPO/cd or a URL for another repo"
+)
 # A command made only of these runs nothing from its arguments, so a merge named there is text (a grep pattern, a PR
 # body, a commit message). Anything else keeps the full check below: this list may only grow with commands that cannot
 # execute code from their arguments. `git` and `gh` run hooks and read config, so a line that also writes a file
 # (which could plant a hook or a config entry) is never data.
-DATA_COMMANDS = {"echo", "printf", "grep", "egrep", "fgrep", "cat", "head", "tail", "wc", "jq", "test", "[", "true",
-                 "cd", "pwd", "ls"}
+DATA_COMMANDS = {
+    "echo",
+    "printf",
+    "grep",
+    "egrep",
+    "fgrep",
+    "cat",
+    "head",
+    "tail",
+    "wc",
+    "jq",
+    "test",
+    "[",
+    "true",
+    "cd",
+    "pwd",
+    "ls",
+}
 GH_DATA = {"view", "list", "create", "edit", "comment", "diff", "checks", "status"}
 GIT_DATA = {"commit", "log", "show", "diff", "status"}
 FD_DUP_RE = re.compile(r"\d*[<>]&(?:\d+|-)")
 # The only heredocs read as data: a quoted delimiter (no expansion in the body) and one of 2 exact line shapes.
 _FILE = r"[^\s;&|<>()`'\"]+"
-CAT_FILE_RE = re.compile(rf"\s*cat\s+(?:>>?\s*{_FILE}\s+<<-?\s*(['\"])(\w+)\1|<<-?\s*(['\"])(\w+)\3\s+>>?\s*{_FILE})\s*")
+CAT_FILE_RE = re.compile(
+    rf"\s*cat\s+(?:>>?\s*{_FILE}\s+<<-?\s*(['\"])(\w+)\1|<<-?\s*(['\"])(\w+)\3\s+>>?\s*{_FILE})\s*"
+)
 SUBST_RE = re.compile(r"(.*)\"\$\(cat\s+<<-?\s*(['\"])(\w+)\2\s*")
 
 
@@ -76,8 +119,14 @@ def collapse_heredocs(command: str) -> str | None:
             if "<<" in subst.group(1):
                 return None
         delim, dash = (cat.group(2) or cat.group(4)) if cat else subst.group(3), "<<-" in line
-        end = next((j for j in range(i + 1, len(lines))
-                    if (lines[j].lstrip("\t") if dash else lines[j]) == delim), None)
+        end = next(
+            (
+                j
+                for j in range(i + 1, len(lines))
+                if (lines[j].lstrip("\t") if dash else lines[j]) == delim
+            ),
+            None,
+        )
         if end is None:
             return None
         if cat:
@@ -92,7 +141,11 @@ def collapse_heredocs(command: str) -> str | None:
 
 
 def is_data(words: list[str]) -> bool:
-    if not words or ASSIGN_RE.match(words[0]) or any(s in w for w in words for s in ("$(", "`", "<(", ">(")):
+    if (
+        not words
+        or ASSIGN_RE.match(words[0])
+        or any(s in w for w in words for s in ("$(", "`", "<(", ">("))
+    ):
         return False
     cmd = words[0]
     if cmd == "gh":
@@ -121,7 +174,9 @@ def only_data(command: str) -> bool:
             continue
         if cur and not is_data(cur):
             return False
-        writes = writes or any(">" in w or w.startswith("--output") for w in cur)  # `git log --output=<file>`
+        writes = writes or any(
+            ">" in w or w.startswith("--output") for w in cur
+        )  # `git log --output=<file>`
         runs_tool = runs_tool or (bool(cur) and cur[0] in ("git", "gh"))
         cur = []
     return not (writes and runs_tool)
@@ -146,7 +201,7 @@ def parse(command: str) -> tuple[list[list[str]], list[str], bool, bool]:
             if tok not in SEPARATORS:
                 cur.append(tok)
                 continue
-            env_repos += [w[len("GH_REPO="):] for w in cur if w.startswith("GH_REPO=")]
+            env_repos += [w[len("GH_REPO=") :] for w in cur if w.startswith("GH_REPO=")]
             words = list(cur)
             while words and ASSIGN_RE.match(words[0]):
                 words.pop(0)
@@ -165,7 +220,9 @@ def parse(command: str) -> tuple[list[list[str]], list[str], bool, bool]:
 
 
 def gh(cwd, *args) -> str:
-    return subprocess.run([GH, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(
+        [GH, *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
 
 
 def split_args(args: list[str]) -> tuple[str | None, list[str]]:
@@ -179,7 +236,7 @@ def split_args(args: list[str]) -> tuple[str | None, list[str]]:
             i += 2
             continue
         if a.startswith("--repo="):
-            repos.append(a[len("--repo="):])
+            repos.append(a[len("--repo=") :])
         elif a.startswith("-R"):
             repos.append(a[2:].lstrip("="))
         elif not a.startswith("-") and selector is None:
@@ -188,12 +245,16 @@ def split_args(args: list[str]) -> tuple[str | None, list[str]]:
     url = URL_SELECTOR_RE.match(selector or "")
     if url:  # a host other than github.com stays in the name, so it never equals the origin slug
         host, owner, name = url.groups()
-        repos.append(f"{owner}/{name}" if host.lower() == "github.com" else f"{host}/{owner}/{name}")
+        repos.append(
+            f"{owner}/{name}" if host.lower() == "github.com" else f"{host}/{owner}/{name}"
+        )
     return selector, repos
 
 
 def origin_slug(cwd: str) -> str | None:
-    url = subprocess.run(["git", "-C", cwd, "remote", "get-url", "origin"], capture_output=True, text=True).stdout
+    url = subprocess.run(
+        ["git", "-C", cwd, "remote", "get-url", "origin"], capture_output=True, text=True
+    ).stdout
     m = re.search(r"github\.com[:/]([^/]+)/(.+?)(?:\.git)?\s*$", url)
     return f"{m.group(1)}/{m.group(2)}" if m else None
 
@@ -203,7 +264,16 @@ def check(cwd: str, args: list[str]) -> None:
     slug = origin_slug(cwd)
     if not slug:
         deny("cannot read the origin GitHub URL")
-    pr = json.loads(gh(cwd, "pr", "view", *([selector] if selector else []), "--json", "number,headRefOid,baseRefName"))
+    pr = json.loads(
+        gh(
+            cwd,
+            "pr",
+            "view",
+            *([selector] if selector else []),
+            "--json",
+            "number,headRefOid,baseRefName",
+        )
+    )
     head = pr["headRefOid"]
     base_tip = gh(cwd, "api", f"repos/{slug}/branches/{pr['baseRefName']}", "-q", ".commit.sha")
     combined = json.loads(gh(cwd, "api", f"repos/{slug}/commits/{head}/status?per_page=100"))
@@ -214,7 +284,9 @@ def check(cwd: str, args: list[str]) -> None:
         deny(f"incomplete status response ({len(statuses)} of {combined.get('total_count')})")
     mine = [s for s in statuses if str(s.get("context", "")).lower() == CONTEXT]
     if not mine:
-        deny(f"no {CONTEXT} status on {head[:12]}: run `local-ci run --event pull_request --pr {pr['number']}`")
+        deny(
+            f"no {CONTEXT} status on {head[:12]}: run `local-ci run --event pull_request --pr {pr['number']}`"
+        )
     if len(mine) != 1:
         deny(f"expected exactly one {CONTEXT} status, found {len(mine)}")
     s = mine[0]
@@ -225,10 +297,16 @@ def check(cwd: str, args: list[str]) -> None:
         deny(f"unexpected status description: {s.get('description')!r}")
     if d.group(1) != base_tip:
         deny(f"stale: re-run local-ci (tested base {d.group(1)[:12]}, base is now {base_tip[:12]})")
-    image_id = os.environ.get("LOCAL_CI_IMAGE_ID") or subprocess.run(
-        ["docker", "image", "inspect", "-f", "{{.Id}}", IMAGE], capture_output=True, text=True).stdout.strip()
+    image_id = (
+        os.environ.get("LOCAL_CI_IMAGE_ID")
+        or subprocess.run(
+            ["docker", "image", "inspect", "-f", "{{.Id}}", IMAGE], capture_output=True, text=True
+        ).stdout.strip()
+    )
     if image_id[7:19] != d.group(2):
-        deny(f"image changed since the run (status {d.group(2)}, local {image_id[7:19] or 'missing'}): re-run local-ci")
+        deny(
+            f"image changed since the run (status {d.group(2)}, local {image_id[7:19] or 'missing'}): re-run local-ci"
+        )
     # The combined status has no `creator`: read it from the statuses list entry with the same id.
     listed = json.loads(gh(cwd, "api", f"repos/{slug}/commits/{head}/statuses?per_page=100"))
     entry = next((e for e in listed if e.get("id") == s["id"]), None)
@@ -265,7 +343,9 @@ def main(raw: str) -> None:
         other = [r for r in repos if not slug or r.lower() != slug.lower()]
         if other:
             deny(f"{REDIRECT} ({other[0]} is not {slug or 'the origin of ' + cwd})")
-    on = subprocess.run(["git", "-C", cwd, "config", "--get", "local-ci.guard"], capture_output=True, text=True)
+    on = subprocess.run(
+        ["git", "-C", cwd, "config", "--get", "local-ci.guard"], capture_output=True, text=True
+    )
     if on.stdout.strip() != "true":
         return
     if uncheckable:
@@ -281,6 +361,8 @@ if __name__ == "__main__":
     stdin = sys.stdin.read()
     try:
         main(stdin)
-    except Exception as e:  # bad input or a bug outside check(): deny what may be a merge, allow the rest
+    except (
+        Exception
+    ) as e:  # bad input or a bug outside check(): deny what may be a merge, allow the rest
         if MERGE_RE.search(stdin) or API_MERGE_RE.search(stdin):
             deny(f"cannot read the hook input ({type(e).__name__}): denied")

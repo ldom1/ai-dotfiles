@@ -15,6 +15,7 @@ It prints names, counts and enum values. It never prints the body of an item.
 `done` is the Obsidian checkbox: a ticked item is closed; a ticked arbitrage still `ouvert` is an
 answer for the agent (no `answer` means the first option, the recommended one).
 """
+
 import argparse
 import os
 import re
@@ -28,7 +29,7 @@ TYPES = ("action", "arbitrage")
 STATUSES = ("ouvert", "répondu", "fait", "écarté")
 TOOLS = ("claude", "cursor", "vibe")
 REQUIRED = ("type", "project", "tool", "status", "created")
-FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 SLUG_LINK = re.compile(r"\A\[\[([^\[\]|#/\\]+)\]\]\Z")
 ANSWER_DAYS = 7
 
@@ -84,7 +85,7 @@ def problems(item: dict, vault: Path) -> list[str]:
         if isinstance(project, list):
             out.append('project must be a quoted link: "[[slug]]"')
         elif slug is None:
-            out.append(f"project {project!r} must be \"[[slug]]\", not a path")
+            out.append(f'project {project!r} must be "[[slug]]", not a path')
         elif not (vault / "projects" / f"{slug}.md").is_file():
             out.append(f"no projects/{slug}.md")
     created = item.get("created")
@@ -117,7 +118,11 @@ def is_answer(item: dict) -> bool:
     (no `answer` means the first option, the recommended one)."""
     if item.get("status") == "répondu":
         return True
-    return item.get("type") == "arbitrage" and item.get("status") == "ouvert" and item.get("done") is True
+    return (
+        item.get("type") == "arbitrage"
+        and item.get("status") == "ouvert"
+        and item.get("done") is True
+    )
 
 
 def summary_line(items: list[dict], slug: str, today: date) -> str:
@@ -134,7 +139,9 @@ def summary_line(items: list[dict], slug: str, today: date) -> str:
             kinds.append(f"{actions} action{'s' if actions > 1 else ''}")
         if arbitrages:
             kinds.append(f"{arbitrages} arbitrage{'s' if arbitrages > 1 else ''}")
-        kinds_text = f" ({', '.join(kinds)})" if kinds else ""  # an invalid type is counted, not itemised
+        kinds_text = (
+            f" ({', '.join(kinds)})" if kinds else ""
+        )  # an invalid type is counted, not itemised
         parts.append(f"{len(opened)} ouvert{'s' if len(opened) > 1 else ''}{kinds_text}")
     if answered:
         parts.append(f"{len(answered)} répondu{'s' if len(answered) > 1 else ''} < {ANSWER_DAYS} j")

@@ -1,4 +1,5 @@
 """git-commit-check.sh picks the scope list of the repo the commit targets, not the session cwd."""
+
 import json
 import subprocess
 from pathlib import Path
@@ -14,8 +15,14 @@ def make_repo(path: Path, marker: str) -> Path:
 
 
 def decision(cwd: Path, command: str) -> str:
-    out = subprocess.run(["bash", str(HOOK)], cwd=cwd, input=json.dumps({"tool_input": {"command": command}}),
-                         capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        ["bash", str(HOOK)],
+        cwd=cwd,
+        input=json.dumps({"tool_input": {"command": command}}),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     return json.loads(out)["hookSpecificOutput"]["permissionDecision"] if out.strip() else "allow"
 
 
@@ -27,7 +34,9 @@ def test_scope_follows_cd_target(tmp_path):
     session = make_repo(tmp_path / "ansible-proj", "ansible.cfg")
     py = make_repo(tmp_path / "py-proj", "pyproject.toml")
     assert decision(session, f"cd {py} && git commit {msg('api')}") == "allow"  # python-only scope
-    assert decision(session, f"cd {py} && git commit {msg('roles')}") == "deny"  # ansible-only scope
+    assert (
+        decision(session, f"cd {py} && git commit {msg('roles')}") == "deny"
+    )  # ansible-only scope
 
 
 def test_last_cd_before_commit_wins(tmp_path):
@@ -51,9 +60,16 @@ def test_session_cwd_still_used_without_target(tmp_path):
 
 # T10: commit-like text inside data (heredoc bodies, quotes, args) is not a commit.
 
+
 def output(cwd: Path, command: str) -> str:
-    return subprocess.run(["bash", str(HOOK)], cwd=cwd, input=json.dumps({"tool_input": {"command": command}}),
-                          capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(
+        ["bash", str(HOOK)],
+        cwd=cwd,
+        input=json.dumps({"tool_input": {"command": command}}),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
 
 
 def py_session(tmp_path):
@@ -130,4 +146,4 @@ def test_message_forms_still_parsed(tmp_path):
 
 
 def test_unparsable_command_fails_open(tmp_path):
-    assert output(py_session(tmp_path), "git commit -m \"unterminated") == ""
+    assert output(py_session(tmp_path), 'git commit -m "unterminated') == ""

@@ -1,4 +1,5 @@
 """new-repo-guard.py: deny creating a `$LAB_ROOT/*-deployment` repo; existing ones stay usable."""
+
 import json
 import subprocess
 from pathlib import Path
@@ -17,10 +18,20 @@ def lab(tmp_path: Path) -> Path:
 
 
 def decision(lab: Path, tool: str, tool_input: dict, cwd: Path | None = None) -> str:
-    event = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input,
-             "cwd": str(cwd or lab.parent)}
-    out = subprocess.run([str(HOOK)], input=json.dumps(event), capture_output=True, text=True, check=True,
-                         env={"PATH": "/usr/bin:/bin", "HOME": str(lab.parent), "LAB_ROOT": str(lab)}).stdout
+    event = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": tool,
+        "tool_input": tool_input,
+        "cwd": str(cwd or lab.parent),
+    }
+    out = subprocess.run(
+        [str(HOOK)],
+        input=json.dumps(event),
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(lab.parent), "LAB_ROOT": str(lab)},
+    ).stdout
     return json.loads(out)["hookSpecificOutput"]["permissionDecision"] if out.strip() else "allow"
 
 
@@ -58,8 +69,15 @@ def test_bash_on_existing_or_unrelated_paths_is_allowed(lab, cmd):
 
 
 def test_gh_repo_create_from_deployment_cwd_is_denied(lab):
-    assert decision(lab, "Bash", {"command": "gh repo create --private --source . --push"},
-                    cwd=lab / "old-deployment") == "deny"
+    assert (
+        decision(
+            lab,
+            "Bash",
+            {"command": "gh repo create --private --source . --push"},
+            cwd=lab / "old-deployment",
+        )
+        == "deny"
+    )
 
 
 def test_relative_mkdir_from_lab_cwd_is_denied(lab):
@@ -67,11 +85,21 @@ def test_relative_mkdir_from_lab_cwd_is_denied(lab):
 
 
 def test_write_into_new_deployment_dir_is_denied(lab):
-    assert decision(lab, "Write", {"file_path": str(lab / "wud-deployment" / "deploy.yml"), "content": ""}) == "deny"
+    assert (
+        decision(
+            lab, "Write", {"file_path": str(lab / "wud-deployment" / "deploy.yml"), "content": ""}
+        )
+        == "deny"
+    )
 
 
 def test_write_into_existing_deployment_dir_is_allowed(lab):
-    assert decision(lab, "Write", {"file_path": str(lab / "old-deployment" / "README.md"), "content": ""}) == "allow"
+    assert (
+        decision(
+            lab, "Write", {"file_path": str(lab / "old-deployment" / "README.md"), "content": ""}
+        )
+        == "allow"
+    )
 
 
 def test_edit_in_server_setup_is_allowed(lab):
@@ -79,13 +107,29 @@ def test_edit_in_server_setup_is_allowed(lab):
 
 
 def test_reason_points_to_edge_vhosts(lab):
-    event = {"tool_name": "Bash", "tool_input": {"command": "mkdir ~/lab/a-deployment"}, "cwd": str(lab)}
-    out = subprocess.run([str(HOOK)], input=json.dumps(event), capture_output=True, text=True, check=True,
-                         env={"PATH": "/usr/bin:/bin", "HOME": str(lab.parent), "LAB_ROOT": str(lab)}).stdout
+    event = {
+        "tool_name": "Bash",
+        "tool_input": {"command": "mkdir ~/lab/a-deployment"},
+        "cwd": str(lab),
+    }
+    out = subprocess.run(
+        [str(HOOK)],
+        input=json.dumps(event),
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(lab.parent), "LAB_ROOT": str(lab)},
+    ).stdout
     assert "edge_vhosts" in json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"]
 
 
 def test_bad_input_fails_open(lab):
-    out = subprocess.run([str(HOOK)], input="not json", capture_output=True, text=True, check=True,
-                         env={"PATH": "/usr/bin:/bin", "HOME": str(lab.parent), "LAB_ROOT": str(lab)}).stdout
+    out = subprocess.run(
+        [str(HOOK)],
+        input="not json",
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(lab.parent), "LAB_ROOT": str(lab)},
+    ).stdout
     assert out == ""

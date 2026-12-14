@@ -11,7 +11,12 @@ Usage: replay-prose-questions.py [--days N]   (default 30; read-only)
 - Output: matches, turns, active_days, matches_per_active_day, then 20 sampled last lines.
   Only the last line of a message is printed, never more.
 """
-import argparse, datetime as dt, json, random, re  # noqa: E401
+
+import argparse
+import datetime as dt
+import json
+import random
+import re
 from pathlib import Path
 
 
@@ -20,8 +25,11 @@ def is_question(message):
     lines = re.sub(r"\s+$", "", message).split("\n")
     last = lines[-1]
     fences = sum(1 for line in lines if re.match(r"\s*```", line))
-    return (last.endswith(("?", "？")) and fences % 2 == 0  # odd: the last line is inside a fenced block
-            and not re.search(r"https?://\S*\?\S*$", last))
+    return (
+        last.endswith(("?", "？"))
+        and fences % 2 == 0  # odd: the last line is inside a fenced block
+        and not re.search(r"https?://\S*\?\S*$", last)
+    )
 
 
 def last_line(message):
@@ -45,9 +53,16 @@ def turns(days):
             content = (d.get("message") or {}).get("content")
             if d.get("type") == "assistant":
                 blocks = content if isinstance(content, list) else []
-                text = "\n".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
+                text = "\n".join(
+                    b.get("text", "")
+                    for b in blocks
+                    if isinstance(b, dict) and b.get("type") == "text"
+                )
                 day = ts.date().isoformat()
-            elif not (isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content)):
+            elif not (
+                isinstance(content, list)
+                and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content)
+            ):
                 if day:
                     yield day, text
                 text, day = None, None
@@ -66,7 +81,9 @@ def main():
         if text and is_question(text):
             hits.append(last_line(text)[:200])
     per_day = len(hits) / len(active) if active else 0
-    print(f"matches={len(hits)} turns={n} active_days={len(active)} matches_per_active_day={per_day:.1f}")
+    print(
+        f"matches={len(hits)} turns={n} active_days={len(active)} matches_per_active_day={per_day:.1f}"
+    )
     for line in random.Random(0).sample(hits, min(20, len(hits))):
         print("-", line)
 

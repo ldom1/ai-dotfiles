@@ -167,9 +167,7 @@ import sherpa_onnx
 
 
 def get_args():
-    parser = argparse.ArgumentParser(
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter
-    )
+    parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 
     parser.add_argument(
         "--silero-vad-model",
@@ -463,14 +461,10 @@ def create_recognizer(args) -> sherpa_onnx.OfflineRecognizer:
         assert len(args.fire_red_asr_encoder) == 0, args.fire_red_asr_encoder
         assert len(args.fire_red_asr_decoder) == 0, args.fire_red_asr_decoder
         assert len(args.fire_red_asr_ctc) == 0, args.fire_red_asr_ctc
-        assert (
-            len(args.funasr_nano_encoder_adaptor) == 0
-        ), args.funasr_nano_encoder_adaptor
+        assert len(args.funasr_nano_encoder_adaptor) == 0, args.funasr_nano_encoder_adaptor
         assert len(args.moonshine_preprocessor) == 0, args.moonshine_preprocessor
         assert len(args.moonshine_encoder) == 0, args.moonshine_encoder
-        assert (
-            len(args.moonshine_uncached_decoder) == 0
-        ), args.moonshine_uncached_decoder
+        assert len(args.moonshine_uncached_decoder) == 0, args.moonshine_uncached_decoder
         assert len(args.moonshine_cached_decoder) == 0, args.moonshine_cached_decoder
         assert len(args.qwen3_asr_conv_frontend) == 0, args.qwen3_asr_conv_frontend
 
@@ -498,14 +492,10 @@ def create_recognizer(args) -> sherpa_onnx.OfflineRecognizer:
         assert len(args.fire_red_asr_encoder) == 0, args.fire_red_asr_encoder
         assert len(args.fire_red_asr_decoder) == 0, args.fire_red_asr_decoder
         assert len(args.fire_red_asr_ctc) == 0, args.fire_red_asr_ctc
-        assert (
-            len(args.funasr_nano_encoder_adaptor) == 0
-        ), args.funasr_nano_encoder_adaptor
+        assert len(args.funasr_nano_encoder_adaptor) == 0, args.funasr_nano_encoder_adaptor
         assert len(args.moonshine_preprocessor) == 0, args.moonshine_preprocessor
         assert len(args.moonshine_encoder) == 0, args.moonshine_encoder
-        assert (
-            len(args.moonshine_uncached_decoder) == 0
-        ), args.moonshine_uncached_decoder
+        assert len(args.moonshine_uncached_decoder) == 0, args.moonshine_uncached_decoder
         assert len(args.moonshine_cached_decoder) == 0, args.moonshine_cached_decoder
         assert len(args.qwen3_asr_conv_frontend) == 0, args.qwen3_asr_conv_frontend
 
@@ -527,14 +517,10 @@ def create_recognizer(args) -> sherpa_onnx.OfflineRecognizer:
         assert len(args.fire_red_asr_encoder) == 0, args.fire_red_asr_encoder
         assert len(args.fire_red_asr_decoder) == 0, args.fire_red_asr_decoder
         assert len(args.fire_red_asr_ctc) == 0, args.fire_red_asr_ctc
-        assert (
-            len(args.funasr_nano_encoder_adaptor) == 0
-        ), args.funasr_nano_encoder_adaptor
+        assert len(args.funasr_nano_encoder_adaptor) == 0, args.funasr_nano_encoder_adaptor
         assert len(args.moonshine_preprocessor) == 0, args.moonshine_preprocessor
         assert len(args.moonshine_encoder) == 0, args.moonshine_encoder
-        assert (
-            len(args.moonshine_uncached_decoder) == 0
-        ), args.moonshine_uncached_decoder
+        assert len(args.moonshine_uncached_decoder) == 0, args.moonshine_uncached_decoder
         assert len(args.moonshine_cached_decoder) == 0, args.moonshine_cached_decoder
         assert len(args.qwen3_asr_conv_frontend) == 0, args.qwen3_asr_conv_frontend
 
@@ -552,14 +538,10 @@ def create_recognizer(args) -> sherpa_onnx.OfflineRecognizer:
         assert len(args.fire_red_asr_encoder) == 0, args.fire_red_asr_encoder
         assert len(args.fire_red_asr_decoder) == 0, args.fire_red_asr_decoder
         assert len(args.fire_red_asr_ctc) == 0, args.fire_red_asr_ctc
-        assert (
-            len(args.funasr_nano_encoder_adaptor) == 0
-        ), args.funasr_nano_encoder_adaptor
+        assert len(args.funasr_nano_encoder_adaptor) == 0, args.funasr_nano_encoder_adaptor
         assert len(args.moonshine_preprocessor) == 0, args.moonshine_preprocessor
         assert len(args.moonshine_encoder) == 0, args.moonshine_encoder
-        assert (
-            len(args.moonshine_uncached_decoder) == 0
-        ), args.moonshine_uncached_decoder
+        assert len(args.moonshine_uncached_decoder) == 0, args.moonshine_uncached_decoder
         assert len(args.moonshine_cached_decoder) == 0, args.moonshine_cached_decoder
         assert len(args.qwen3_asr_conv_frontend) == 0, args.qwen3_asr_conv_frontend
 
@@ -580,14 +562,10 @@ def create_recognizer(args) -> sherpa_onnx.OfflineRecognizer:
         assert len(args.fire_red_asr_encoder) == 0, args.fire_red_asr_encoder
         assert len(args.fire_red_asr_decoder) == 0, args.fire_red_asr_decoder
         assert len(args.fire_red_asr_ctc) == 0, args.fire_red_asr_ctc
-        assert (
-            len(args.funasr_nano_encoder_adaptor) == 0
-        ), args.funasr_nano_encoder_adaptor
+        assert len(args.funasr_nano_encoder_adaptor) == 0, args.funasr_nano_encoder_adaptor
         assert len(args.moonshine_preprocessor) == 0, args.moonshine_preprocessor
         assert len(args.moonshine_encoder) == 0, args.moonshine_encoder
-        assert (
-            len(args.moonshine_uncached_decoder) == 0
-        ), args.moonshine_uncached_decoder
+        assert len(args.moonshine_uncached_decoder) == 0, args.moonshine_uncached_decoder
         assert len(args.moonshine_cached_decoder) == 0, args.moonshine_cached_decoder
         assert len(args.qwen3_asr_conv_frontend) == 0, args.qwen3_asr_conv_frontend
 
@@ -606,9 +584,7 @@ def create_recognizer(args) -> sherpa_onnx.OfflineRecognizer:
         assert len(args.fire_red_asr_encoder) == 0, args.fire_red_asr_encoder
         assert len(args.fire_red_asr_decoder) == 0, args.fire_red_asr_decoder
         assert len(args.fire_red_asr_ctc) == 0, args.fire_red_asr_ctc
-        assert (
-            len(args.funasr_nano_encoder_adaptor) == 0
-        ), args.funasr_nano_encoder_adaptor
+        assert len(args.funasr_nano_encoder_adaptor) == 0, args.funasr_nano_encoder_adaptor
         assert len(args.qwen3_asr_conv_frontend) == 0, args.qwen3_asr_conv_frontend
         assert_file_exists(args.moonshine_preprocessor)
         assert_file_exists(args.moonshine_encoder)
@@ -637,9 +613,7 @@ def create_recognizer(args) -> sherpa_onnx.OfflineRecognizer:
             debug=args.debug,
         )
     elif args.fire_red_asr_ctc:
-        assert (
-            len(args.funasr_nano_encoder_adaptor) == 0
-        ), args.funasr_nano_encoder_adaptor
+        assert len(args.funasr_nano_encoder_adaptor) == 0, args.funasr_nano_encoder_adaptor
         assert len(args.qwen3_asr_conv_frontend) == 0, args.qwen3_asr_conv_frontend
 
         assert_file_exists(args.fire_red_asr_ctc)
@@ -740,9 +714,9 @@ def main():
             print(f"warning: {p} exists!", file=sys.stderr)
         sys.exit("Please delete or rename the file(s) above first!")
 
-    assert (
-        args.sample_rate == 16000
-    ), f"Only sample rate 16000 is supported.Given: {args.sample_rate}"
+    assert args.sample_rate == 16000, (
+        f"Only sample rate 16000 is supported.Given: {args.sample_rate}"
+    )
 
     recognizer = create_recognizer(args)
 
@@ -774,9 +748,7 @@ def main():
         "-",
     ]
 
-    process = subprocess.Popen(
-        ffmpeg_cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
-    )
+    process = subprocess.Popen(ffmpeg_cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     frames_per_read = int(args.sample_rate * 100)  # 100 second
 
@@ -848,8 +820,8 @@ def main():
                     current_segment = vad.current_segment
                     if len(current_segment.samples) > 0:
                         print(
-                            f"speech starts at {current_segment.start/16000} seconds: ",
-                            f"duration {len(current_segment.samples)/16000} seconds",
+                            f"speech starts at {current_segment.start / 16000} seconds: ",
+                            f"duration {len(current_segment.samples) / 16000} seconds",
                         )
 
         streams = []
@@ -886,7 +858,7 @@ def main():
         for i, seg in enumerate(segment_list):
             print(i + 1, file=f)
             print(seg, file=f)
-            print("", file=f)
+            print(file=f)
 
     with open(txt_filename, "w", encoding="utf-8") as f:
         for seg in segment_list:

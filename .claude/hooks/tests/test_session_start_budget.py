@@ -3,6 +3,7 @@
 Dependencies of the hook (sync, load, vendored check) are stubs with realistic output sizes
 (measured 2026-10-06: project note 2,099 B, vendored warnings 375 B).
 """
+
 import json
 import shutil
 import subprocess
@@ -12,20 +13,34 @@ REPO = Path(__file__).resolve().parents[3]
 HOOK = REPO / ".claude" / "hooks" / "brain-session-start.sh"
 BUDGET = 9500
 E = "\x1b"
-EXIT_LOG = "\n".join(
-    [f"{E}[1m{E}[0;36m━━━ brain-sync · session end · 2026-10-06T14:26:49 ━━━{E}[0m", ""]
-    + [f"[sync-project] proj{i}: syncing /home/u/p{i}/.claude/memory ↔ /mnt/c/vault/projects/proj{i}" for i in range(9)]
-    + [f"[sync-project] proj{i}: done." for i in range(9)]
-    + [f"[sync-project] WARNING: /home/u/lab/gone{i} does not exist, skipping." for i in range(7)]
-    + [f"{E}[0;32m✓{E}[0m brain      committed · 3 file(s) changed", f"{E}[0;32m✓{E}[0m brain      pushed → main"]
-) + "\n"
+EXIT_LOG = (
+    "\n".join(
+        [f"{E}[1m{E}[0;36m━━━ brain-sync · session end · 2026-10-06T14:26:49 ━━━{E}[0m", ""]
+        + [
+            f"[sync-project] proj{i}: syncing /home/u/p{i}/.claude/memory ↔ /mnt/c/vault/projects/proj{i}"
+            for i in range(9)
+        ]
+        + [f"[sync-project] proj{i}: done." for i in range(9)]
+        + [
+            f"[sync-project] WARNING: /home/u/lab/gone{i} does not exist, skipping."
+            for i in range(7)
+        ]
+        + [
+            f"{E}[0;32m✓{E}[0m brain      committed · 3 file(s) changed",
+            f"{E}[0;32m✓{E}[0m brain      pushed → main",
+        ]
+    )
+    + "\n"
+)
 
 
 def pitfalls(target: int) -> str:
     """A pitfalls file of at most `target` bytes, made of 5-rule sections."""
     text, i = "---\ntitle: AI-agent pitfalls\n---\n\nIntro.\n\n", 0
     while True:
-        sec = f"## Section {i}\n" + "".join(f"- rule {i}.{j} {'r' * 80} ^r{i * 5 + j}\n" for j in range(5))
+        sec = f"## Section {i}\n" + "".join(
+            f"- rule {i}.{j} {'r' * 80} ^r{i * 5 + j}\n" for j in range(5)
+        )
         if len((text + sec).encode()) > target:
             return text
         text, i = text + sec, i + 1
@@ -53,21 +68,38 @@ UV = shutil.which("uv")
 
 def uv_env() -> dict:
     """Lets `uv run --script` resolve pyyaml from the real cache, offline, with a fake HOME."""
-    cache = subprocess.run([UV, "cache", "dir"], capture_output=True, text=True, check=True).stdout.strip()
-    py = subprocess.run([UV, "python", "dir"], capture_output=True, text=True, check=True).stdout.strip()
-    return {"PATH": f"/usr/bin:/bin:{Path(UV).parent}", "UV_CACHE_DIR": cache, "UV_PYTHON_INSTALL_DIR": py,
-            "UV_OFFLINE": "1"}
+    cache = subprocess.run(
+        [UV, "cache", "dir"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    py = subprocess.run(
+        [UV, "python", "dir"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    return {
+        "PATH": f"/usr/bin:/bin:{Path(UV).parent}",
+        "UV_CACHE_DIR": cache,
+        "UV_PYTHON_INSTALL_DIR": py,
+        "UV_OFFLINE": "1",
+    }
 
 
-def env_for(tmp_path: Path, pitfalls_text: str, exit_log: str | None, review: str | None = None) -> dict:
+def env_for(
+    tmp_path: Path, pitfalls_text: str, exit_log: str | None, review: str | None = None
+) -> dict:
     dot, vault, home = tmp_path / "dot", tmp_path / "vault", tmp_path / "home"
     exe(dot / "skills/brain-sync/scripts/sync.sh", "exit 0")
     note = "\n".join(f"note line {i:02d} " + "n" * 56 for i in range(30))
-    exe(dot / "skills/brain-load/scripts/load.sh",
-        f"[[ \"${{1:-}}\" == --slug-only ]] && {{ echo slug=proj; exit 0; }}\ncat <<'EOF'\n{note}\nEOF")
+    exe(
+        dot / "skills/brain-load/scripts/load.sh",
+        f"[[ \"${{1:-}}\" == --slug-only ]] && {{ echo slug=proj; exit 0; }}\ncat <<'EOF'\n{note}\nEOF",
+    )
     exe(dot / "scripts/log-skill-usage.sh", "exit 0")
     exe(dot / "scripts/check-vendored-skill-updates.sh", "printf 'w%.0s' {1..374}; echo")
-    for name in ("summarize-sync-log.py", "fit-sections.py", "tasks-review.py", "brain-context-lib.sh"):
+    for name in (
+        "summarize-sync-log.py",
+        "fit-sections.py",
+        "tasks-review.py",
+        "brain-context-lib.sh",
+    ):
         (dot / "scripts" / name).symlink_to(REPO / "scripts" / name)
     (dot / "config").mkdir()
     (dot / "config" / "brain.env").write_text(f"BRAIN_PATH={vault}\n")
@@ -86,12 +118,24 @@ def env_for(tmp_path: Path, pitfalls_text: str, exit_log: str | None, review: st
 
 
 def run_hook(env: dict, source: str = "startup", cwd: Path | None = None) -> str:
-    return subprocess.run(["bash", str(HOOK)], input=json.dumps({"source": source}), capture_output=True,
-                          text=True, check=True, env=env, cwd=cwd).stdout
+    return subprocess.run(
+        ["bash", str(HOOK)],
+        input=json.dumps({"source": source}),
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+        cwd=cwd,
+    ).stdout
 
 
-def run_real_load(tmp_path: Path, note: bytes | None, pitfalls_text: str | None = None, exit_log: str | None = None,
-                  review: str | None = None) -> str:
+def run_real_load(
+    tmp_path: Path,
+    note: bytes | None,
+    pitfalls_text: str | None = None,
+    exit_log: str | None = None,
+    review: str | None = None,
+) -> str:
     """Runs the hook with the REAL load.sh on a fixture vault: `projects/proj.md` holds `note` (none: no note file),
     the cwd is `proj/`."""
     env = env_for(tmp_path, pitfalls_text or pitfalls(1000), exit_log, review)
@@ -109,7 +153,9 @@ def run_real_load(tmp_path: Path, note: bytes | None, pitfalls_text: str | None 
 def note_text(out: str) -> str:
     """The injected project note: what sits between the header and the footer, without the truncation marker."""
     body = out.split("--- PROJECT NOTE: proj ---\n", 1)[1].split("--- END NOTE ---", 1)[0]
-    return "".join(line for line in body.splitlines(keepends=True) if "[brain-load] note truncated" not in line)
+    return "".join(
+        line for line in body.splitlines(keepends=True) if "[brain-load] note truncated" not in line
+    )
 
 
 def test_note_cut_by_bytes_not_lines(tmp_path):
@@ -130,7 +176,9 @@ def test_short_note_passes_unchanged(tmp_path):
 
 
 def test_cut_never_splits_utf8(tmp_path):
-    out = run_real_load(tmp_path, ("é" * 30 + "\n").encode() * 80)  # 61 B per line: 49 lines fit in 3,000 B
+    out = run_real_load(
+        tmp_path, ("é" * 30 + "\n").encode() * 80
+    )  # 61 B per line: 49 lines fit in 3,000 B
     lines = note_text(out).splitlines(keepends=True)
     assert lines == ["é" * 30 + "\n"] * 49
     assert "note truncated: 2989 of 4880 B" in out
@@ -143,7 +191,9 @@ def test_empty_note_prints_nothing(tmp_path):
 
 
 def test_last_line_without_newline(tmp_path):
-    note = "".join(f"line {i:02d} ".ljust(99, "x") + "\n" for i in range(29)) + "last".ljust(90, "y")
+    note = "".join(f"line {i:02d} ".ljust(99, "x") + "\n" for i in range(29)) + "last".ljust(
+        90, "y"
+    )
     assert len(note.encode()) == 2990 and not note.endswith("\n")
     out = run_real_load(tmp_path, note.encode())
     assert note_text(out) == note + "\n"
@@ -163,7 +213,10 @@ def test_full_budget_case_fits_without_truncation(tmp_path):
 def test_exit_log_is_one_status_line_and_kept_as_prev(tmp_path):
     env = env_for(tmp_path, pitfalls(1000), EXIT_LOG)
     out = run_hook(env)
-    assert "[last exit] brain: committed · 3 file(s) changed · pushed → main | projects: 9 synced, 7 missing" in out
+    assert (
+        "[last exit] brain: committed · 3 file(s) changed · pushed → main | projects: 9 synced, 7 missing"
+        in out
+    )
     assert "syncing /home/u/p0" not in out
     logs = Path(env["HOME"]) / ".claude/logs"
     assert not (logs / "brain-sync-end.log").exists()
@@ -192,7 +245,9 @@ def test_huge_project_note_leaves_only_the_pitfalls_note(tmp_path):
     big = "\n".join("N" * 300 for _ in range(30))  # 9 KB note: the room for pitfalls drops to 0
     exe(Path(env["AI_DOTFILES"]) / "skills/brain-load/scripts/load.sh", f"cat <<'EOF'\n{big}\nEOF")
     out = run_hook(env)
-    printed = out.split("--- AI-AGENTS PITFALLS (constraints) ---\n", 1)[1].split("--- END PITFALLS ---", 1)[0]
+    printed = out.split("--- AI-AGENTS PITFALLS (constraints) ---\n", 1)[1].split(
+        "--- END PITFALLS ---", 1
+    )[0]
     assert printed.splitlines() == [printed.strip()]  # only the one-line note, no rule
     assert "sections dropped: (preamble), Section 0" in printed
 
@@ -204,8 +259,12 @@ def test_review_line_printed_before_pitfalls(tmp_path):
 
 
 def test_no_review_dir_output_unchanged(tmp_path):
-    missing = run_hook(env_for(tmp_path / "a", pitfalls(1000), EXIT_LOG)).replace(str(tmp_path / "a"), "T")
-    empty = run_hook(env_for(tmp_path / "b", pitfalls(1000), EXIT_LOG, review="")).replace(str(tmp_path / "b"), "T")
+    missing = run_hook(env_for(tmp_path / "a", pitfalls(1000), EXIT_LOG)).replace(
+        str(tmp_path / "a"), "T"
+    )
+    empty = run_hook(env_for(tmp_path / "b", pitfalls(1000), EXIT_LOG, review="")).replace(
+        str(tmp_path / "b"), "T"
+    )
     assert "[review]" not in missing
     assert missing == empty
 
@@ -229,9 +288,13 @@ def real_size_pitfalls() -> str:
 def test_pitfalls_outrank_a_big_project_note(tmp_path):
     text = real_size_pitfalls()
     assert len(text.encode()) == 5987
-    note = ("".join(f"line {i:02d} ".ljust(59, "x") + "\n" for i in range(51))).encode()  # 3,060 B: over the 3,000 B cap
+    note = (
+        "".join(f"line {i:02d} ".ljust(59, "x") + "\n" for i in range(51))
+    ).encode()  # 3,060 B: over the 3,000 B cap
     out = run_real_load(tmp_path, note, text, EXIT_LOG, ITEM)
-    printed = out.split("--- AI-AGENTS PITFALLS (constraints) ---\n", 1)[1].split("--- END PITFALLS ---", 1)[0]
+    printed = out.split("--- AI-AGENTS PITFALLS (constraints) ---\n", 1)[1].split(
+        "--- END PITFALLS ---", 1
+    )[0]
     assert "[truncated" not in printed
     assert printed == text  # every section present
     assert REVIEW_LINE in out
@@ -255,19 +318,27 @@ def test_missing_note_exits_2_inside_the_hook(tmp_path):
 def test_load_rejects_an_unknown_option(tmp_path):
     (tmp_path / "vault/projects").mkdir(parents=True)
     (tmp_path / "brain.env").write_text(f"BRAIN_PATH={tmp_path / 'vault'}\n")
-    r = subprocess.run(["bash", str(REPO / "skills/brain-load/scripts/load.sh"), "--max-byte", "3000"],
-                       capture_output=True, text=True, env={**uv_env(), "BRAIN_ENV_FILE": str(tmp_path / "brain.env")},
-                       cwd=tmp_path)
+    r = subprocess.run(
+        ["bash", str(REPO / "skills/brain-load/scripts/load.sh"), "--max-byte", "3000"],
+        capture_output=True,
+        text=True,
+        env={**uv_env(), "BRAIN_ENV_FILE": str(tmp_path / "brain.env")},
+        cwd=tmp_path,
+    )
     assert r.returncode == 64
     assert "usage:" in r.stderr and "--max-bytes" in r.stderr
     assert r.stdout == ""
 
 
-ONTOLOGIE = "\n## Ontologie\n" + " ".join(f"[[technologie-{i:02d}]]" for i in range(13)) + "\n"  # about 250 B
+ONTOLOGIE = (
+    "\n## Ontologie\n" + " ".join(f"[[technologie-{i:02d}]]" for i in range(13)) + "\n"
+)  # about 250 B
 
 
 def pitfalls_block(out: str) -> str:
-    return out.split("--- AI-AGENTS PITFALLS (constraints) ---\n", 1)[1].split("--- END PITFALLS ---", 1)[0]
+    return out.split("--- AI-AGENTS PITFALLS (constraints) ---\n", 1)[1].split(
+        "--- END PITFALLS ---", 1
+    )[0]
 
 
 def lines_note(size: int) -> str:
@@ -280,7 +351,8 @@ def with_and_without(tmp_path, size: int) -> tuple[str, str, str]:
     """Hook output for a note of `size` bytes without, then with, the `## Ontologie` last section."""
     note, text = lines_note(size), real_size_pitfalls()
     assert len(note.encode()) == size and 200 <= len(ONTOLOGIE.encode()) <= 300
-    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
     plain = run_real_load(tmp_path / "a", note.encode(), text, EXIT_LOG, ITEM)
     linked = run_real_load(tmp_path / "b", (note + ONTOLOGIE).encode(), text, EXIT_LOG, ITEM)
     for out in (plain, linked):

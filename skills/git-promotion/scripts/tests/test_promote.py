@@ -12,7 +12,9 @@ from promote import promote
 
 
 def _git(repo_dir: Path, *args: str) -> str:
-    result = subprocess.run(["git", *args], cwd=repo_dir, capture_output=True, text=True, check=True)
+    result = subprocess.run(
+        ["git", *args], cwd=repo_dir, capture_output=True, text=True, check=True
+    )
     return result.stdout.strip()
 
 
@@ -29,7 +31,9 @@ def _init_repo(tmp_path: Path, config: dict) -> Path:
     subprocess.run(["git", "init", "-q", "--bare"], cwd=remote_dir, check=True)
     repo_dir = tmp_path / "repo"
     repo_dir.mkdir()
-    _git(repo_dir, "init", "-q", "-b", "scratch")  # never a stage name, whatever init.defaultBranch says
+    _git(
+        repo_dir, "init", "-q", "-b", "scratch"
+    )  # never a stage name, whatever init.defaultBranch says
     _git(repo_dir, "config", "user.email", "test@example.com")
     _git(repo_dir, "config", "user.name", "Test")
     _git(repo_dir, "remote", "add", "origin", str(remote_dir))
@@ -48,9 +52,7 @@ def _remote_ref(repo_dir: Path, ref: str) -> str:
 
 @pytest.fixture
 def three_stage_repo(tmp_path: Path) -> Path:
-    repo_dir = _init_repo(
-        tmp_path, {"stages": ["develop", "preprod", "main"], "gate": [["true"]]}
-    )
+    repo_dir = _init_repo(tmp_path, {"stages": ["develop", "preprod", "main"], "gate": [["true"]]})
     root = _commit(repo_dir, "fix(core): initial commit", "one")
     _git(repo_dir, "tag", "-a", "0.2.1", root, "-m", "start")
     for branch in ("main", "preprod", "develop"):
@@ -63,7 +65,9 @@ def three_stage_repo(tmp_path: Path) -> Path:
 def test_refuses_without_a_config(tmp_path: Path):
     repo_dir = tmp_path / "repo"
     repo_dir.mkdir()
-    _git(repo_dir, "init", "-q", "-b", "scratch")  # never a stage name, whatever init.defaultBranch says
+    _git(
+        repo_dir, "init", "-q", "-b", "scratch"
+    )  # never a stage name, whatever init.defaultBranch says
     assert promote("main", str(repo_dir), execute=False) == 2
 
 
@@ -221,7 +225,9 @@ class FakeGitHub:
         raise AssertionError(f"unexpected gh call: {args}")
 
 
-CHANGELOG_070 = "# Changelog\n\n## [Unreleased]\n\n## [0.7.0] - 2026-09-29\n\n### Added\n- git-promotion\n"
+CHANGELOG_070 = (
+    "# Changelog\n\n## [Unreleased]\n\n## [0.7.0] - 2026-09-29\n\n### Added\n- git-promotion\n"
+)
 
 
 @pytest.fixture
@@ -275,7 +281,9 @@ def test_pr_execute_merges_tags_and_releases_with_changelog_notes(single_stage):
 
 def test_pr_execute_refuses_without_a_changelog_section(single_stage):
     repo_dir, open_pr = single_stage
-    fake = open_pr("feat(skill): add git-promotion", changelog="# Changelog\n\n## [Unreleased]\n- x\n")
+    fake = open_pr(
+        "feat(skill): add git-promotion", changelog="# Changelog\n\n## [Unreleased]\n- x\n"
+    )
     assert promote("main", str(repo_dir), execute=True, pr=19) == 1
     assert fake.merges == 0
 

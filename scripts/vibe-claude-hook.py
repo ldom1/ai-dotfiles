@@ -7,6 +7,7 @@ Only exact refusal shapes become {"decision": "deny"}. Claude "ask" becomes a de
 Any other output, or a hook exit code other than 0 and 2, is an adapter error: details on stderr,
 exit 1. Vibe then denies the call when the hook is strict, or warns.
 """
+
 import json
 import re
 import subprocess
@@ -24,12 +25,20 @@ def translate(out: object) -> dict | None:
     """Map one Claude hook output to Vibe output. None means the shape is unknown."""
     if not isinstance(out, dict):
         return None
-    if out.keys() == {"decision", "reason"} and out["decision"] == "block" and isinstance(out["reason"], str):
+    if (
+        out.keys() == {"decision", "reason"}
+        and out["decision"] == "block"
+        and isinstance(out["reason"], str)
+    ):
         return deny(out["reason"])
     if out.keys() == {"systemMessage"} and isinstance(out["systemMessage"], str):
         return {"system_message": out["systemMessage"]}
     hso = out.get("hookSpecificOutput")
-    if out.keys() != {"hookSpecificOutput"} or not isinstance(hso, dict) or not hso.keys() <= HSO_KEYS:
+    if (
+        out.keys() != {"hookSpecificOutput"}
+        or not isinstance(hso, dict)
+        or not hso.keys() <= HSO_KEYS
+    ):
         return None
     decision, reason = hso.get("permissionDecision"), str(hso.get("permissionDecisionReason", ""))
     if decision == "allow":

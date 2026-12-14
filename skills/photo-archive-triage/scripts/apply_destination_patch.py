@@ -32,6 +32,7 @@ Usage:
 Requires only stdlib (urllib) so it runs anywhere `uv run python3` does,
 without needing the destination's own SDK installed.
 """
+
 import argparse
 import csv
 import json
@@ -55,8 +56,11 @@ def load_immich_auth(auth_file: Path) -> tuple[str, str]:
             elif k == "key":
                 key = v
     if not url or not key:
-        print(f"Could not parse url/key out of {auth_file} — expected the plain "
-              f"'url: ...\\nkey: ...' format immich-cli's `login-key` writes.", file=sys.stderr)
+        print(
+            f"Could not parse url/key out of {auth_file} — expected the plain "
+            f"'url: ...\\nkey: ...' format immich-cli's `login-key` writes.",
+            file=sys.stderr,
+        )
         sys.exit(1)
     return url.rstrip("/"), key
 
@@ -87,7 +91,7 @@ def build_immich_api(auth_file: Path):
 
     def bulk_set_date(asset_ids: list[str], iso_date: str):
         for i in range(0, len(asset_ids), BATCH_SIZE):
-            batch = asset_ids[i:i + BATCH_SIZE]
+            batch = asset_ids[i : i + BATCH_SIZE]
             call("PUT", "/assets", {"ids": batch, "dateTimeOriginal": iso_date})
 
     def ensure_album(name: str) -> str:
@@ -96,26 +100,38 @@ def build_immich_api(auth_file: Path):
 
     def bulk_add_to_album(album_id: str, asset_ids: list[str]):
         for i in range(0, len(asset_ids), BATCH_SIZE):
-            batch = asset_ids[i:i + BATCH_SIZE]
+            batch = asset_ids[i : i + BATCH_SIZE]
             call("PUT", f"/albums/{album_id}/assets", {"ids": batch})
 
     return find_asset_id_by_name, bulk_set_date, ensure_album, bulk_add_to_album
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--csv", type=Path, required=True, help="output of recover_dates.py --emit-patch-csv")
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument(
+        "--csv", type=Path, required=True, help="output of recover_dates.py --emit-patch-csv"
+    )
     p.add_argument("--backend", choices=["immich"], required=True)
     p.add_argument("--immich-auth-file", type=Path, default=Path.home() / ".config/immich/auth.yml")
-    p.add_argument("--quarantine-album", default="Undated / Recovered",
-                    help="album name for rows with no recoverable date")
-    p.add_argument("--placeholder-date", required=True,
-                    help="ISO date (YYYY-MM-DD) to apply to undated assets — must come from the "
-                         "user, never invented by this script or by whoever is running it")
+    p.add_argument(
+        "--quarantine-album",
+        default="Undated / Recovered",
+        help="album name for rows with no recoverable date",
+    )
+    p.add_argument(
+        "--placeholder-date",
+        required=True,
+        help="ISO date (YYYY-MM-DD) to apply to undated assets — must come from the "
+        "user, never invented by this script or by whoever is running it",
+    )
     args = p.parse_args()
 
     if args.backend == "immich":
-        find_asset_id_by_name, bulk_set_date, ensure_album, bulk_add_to_album = build_immich_api(args.immich_auth_file)
+        find_asset_id_by_name, bulk_set_date, ensure_album, bulk_add_to_album = build_immich_api(
+            args.immich_auth_file
+        )
 
     with open(args.csv, newline="") as f:
         rows = list(csv.DictReader(f))
@@ -141,12 +157,16 @@ def main():
             by_date.setdefault(row["recovered_date"], []).append(asset_id)
         for iso_date, asset_ids in by_date.items():
             bulk_set_date(asset_ids, iso_date)
-        print(f"  patched {len(matched)} asset(s) across {len(by_date)} distinct date(s); "
-              f"{len(not_found)} not found on the destination (not uploaded yet?)")
+        print(
+            f"  patched {len(matched)} asset(s) across {len(by_date)} distinct date(s); "
+            f"{len(not_found)} not found on the destination (not uploaded yet?)"
+        )
 
     if undated_rows:
-        print(f"Matching undated rows, quarantining into '{args.quarantine_album}' "
-              f"@ {args.placeholder_date}...")
+        print(
+            f"Matching undated rows, quarantining into '{args.quarantine_album}' "
+            f"@ {args.placeholder_date}..."
+        )
         matched, not_found = match_all(undated_rows)
         asset_ids = [asset_id for _, asset_id in matched]
         if asset_ids:
@@ -154,8 +174,10 @@ def main():
             album_id = ensure_album(args.quarantine_album)
             bulk_set_date(asset_ids, placeholder_iso)
             bulk_add_to_album(album_id, asset_ids)
-            print(f"  quarantined {len(asset_ids)} asset(s) into album {album_id}; "
-                  f"{len(not_found)} not found on the destination")
+            print(
+                f"  quarantined {len(asset_ids)} asset(s) into album {album_id}; "
+                f"{len(not_found)} not found on the destination"
+            )
         else:
             print("  nothing matched — nothing to quarantine")
 

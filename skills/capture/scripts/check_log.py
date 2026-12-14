@@ -5,6 +5,7 @@ Usage: check_log.py <log.md> [--vault <BRAIN_PATH>]
 Prints one `FAIL <check>: <detail>` line per problem, or `OK`.
 Exit 0 = OK, 1 = at least one FAIL, 2 = usage error.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -14,7 +15,17 @@ import sys
 from pathlib import Path
 
 LOOKUP_ONLY = "Lookup/Q&A only. No files modified."
-ORDER = ["Owner recall", "Goal", "Changes", "Commands/tests", "Follow-ups", "Ontologie", "Coverage", "Harness changes", "Metrics"]
+ORDER = [
+    "Owner recall",
+    "Goal",
+    "Changes",
+    "Commands/tests",
+    "Follow-ups",
+    "Ontologie",
+    "Coverage",
+    "Harness changes",
+    "Metrics",
+]
 # Ontologie: the capture step "Ontologie" is never skipped; the line names the elements, or none with the list checked.
 # Owner recall: the owner's own lines from capture step 0 (memory of the session, written without rereading).
 REQUIRED = {"Owner recall", "Changes", "Follow-ups", "Ontologie"}
@@ -23,7 +34,7 @@ NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9.]+(?:-[a-z0-9.]+)*\.md$")
 LABEL_RE = re.compile(r"^\*\*([^*]+?):\*\*")
 QUALIFIER_RE = re.compile(r"\s*\(.*\)$")
 LINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]")
-FENCE_RE = re.compile(r"^```.*?^```", re.M | re.S)
+FENCE_RE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 CODE_RE = re.compile(r"`[^`\n]*`")
 # Same row regex as scripts/harness-metrics.py (separate plugins, no shared import): keep both in sync.
 COVERAGE_LABEL_RE = re.compile(r"^\*\*Coverage\b[^*]*:\*\*")
@@ -63,7 +74,7 @@ def recall_text(block: str) -> str:
     lines = block.splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith("**Owner recall:**"))
     text = [lines[start].removeprefix("**Owner recall:**")]
-    for line in lines[start + 1:]:
+    for line in lines[start + 1 :]:
         if LABEL_RE.match(line):
             break
         text.append(line)
@@ -78,13 +89,15 @@ def check(path: Path, vault: Path | None = None) -> list[str]:
     if text.strip() == LOOKUP_ONLY:
         return fails
     prose = CODE_RE.sub("", FENCE_RE.sub("", text))
-    blocks = re.split(r"^## ", prose, flags=re.M)[1:]
+    blocks = re.split(r"^## ", prose, flags=re.MULTILINE)[1:]
     if not blocks:
         fails.append("structure: no '## <topic>' block")
     for block in blocks:
         topic = block.splitlines()[0].strip()
         labels = [
-            QUALIFIER_RE.sub("", m.group(1).strip()) for line in block.splitlines() if (m := LABEL_RE.match(line))
+            QUALIFIER_RE.sub("", m.group(1).strip())
+            for line in block.splitlines()
+            if (m := LABEL_RE.match(line))
         ]
         for label in labels:
             if label not in ORDER and label not in REPEATABLE:
@@ -97,9 +110,13 @@ def check(path: Path, vault: Path | None = None) -> list[str]:
         if "Owner recall" in found and not recall_text(block):
             fails.append(f"owner recall: empty in '{topic}'; paste the owner's lines from step 0")
         if any(re.fullmatch(r"\*\*Ontologie:\*\*\s*", line) for line in block.splitlines()):
-            fails.append(f"ontologie: empty in '{topic}'; list the elements or write none (checked: ...)")
+            fails.append(
+                f"ontologie: empty in '{topic}'; list the elements or write none (checked: ...)"
+            )
         if found != sorted(found, key=ORDER.index):
-            fails.append(f"order: '{topic}' has {', '.join(found)}; expected order {', '.join(ORDER)}")
+            fails.append(
+                f"order: '{topic}' has {', '.join(found)}; expected order {', '.join(ORDER)}"
+            )
     fails.extend(
         f"coverage: '{line}' is not '**Coverage:** note=<n> live/code=<n> wrong=<n> vault=<n> repo=<n>'"
         for line in FENCE_RE.sub("", text).splitlines()

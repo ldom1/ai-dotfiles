@@ -13,6 +13,7 @@ Orca 1.4.256 stores settings in profiles/<id>/profile-state.db, table profile_st
 row domain='settings': payload JSON, content_hash = sha256 hex of payload, revision, updated_at
 (epoch ms); profile_state_meta holds a global revision. Orca has no settings CLI (upstream #21767).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,7 +31,10 @@ REPO = Path(__file__).resolve().parents[1]
 DEFAULT_PROFILE = "local-default"
 # One-time Orca migrations reset these two keys on a legacy-JSON import unless their flags are set
 # (spike 2026-11-11): claudeCodeThemeSync and terminalRightClickToPaste.
-SEED_FLAGS = {"claudeCodeThemeSyncOffer": "settled", "terminalRightClickToPasteDefaultedForPlatform": True}
+SEED_FLAGS = {
+    "claudeCodeThemeSyncOffer": "settled",
+    "terminalRightClickToPasteDefaultedForPlatform": True,
+}
 
 
 def log(msg: str) -> None:
@@ -56,7 +60,9 @@ def orca_running(proc: Path | None = None) -> bool:
         try:
             if Path(str(exe.readlink()).removesuffix(" (deleted)")).name != "orca-ide":
                 continue
-            cmdline = (exe.parent / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+            cmdline = (
+                (exe.parent / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+            )
         except OSError:
             continue
         words = cmdline.split()
@@ -88,7 +94,9 @@ def read_config(path: Path) -> dict:
 def apply(config: Path, orca_home: Path) -> int:
     db = profile_dir(orca_home) / "profile-state.db"
     if not db.exists():
-        print(f"Orca has no profile yet: open Orca once, close it, then run: bash {REPO}/scripts/install.sh")
+        print(
+            f"Orca has no profile yet: open Orca once, close it, then run: bash {REPO}/scripts/install.sh"
+        )
         return 4
     if orca_running():
         log("Orca is running: close it first (nothing written)")
@@ -97,7 +105,8 @@ def apply(config: Path, orca_home: Path) -> int:
     con = sqlite3.connect(db)
     try:
         payload, revision = con.execute(
-            "SELECT payload, revision FROM profile_state_documents WHERE domain = 'settings'").fetchone()
+            "SELECT payload, revision FROM profile_state_documents WHERE domain = 'settings'"
+        ).fetchone()
         live = json.loads(payload)
         merged = deep_merge(live, wanted)
         if merged == live:
@@ -108,11 +117,24 @@ def apply(config: Path, orca_home: Path) -> int:
         shutil.copy2(db, backup)
         new = json.dumps(merged, separators=(",", ":"))
         with con:
-            con.execute("UPDATE profile_state_documents SET payload = ?, content_hash = ?, revision = ?,"
-                        " updated_at = ? WHERE domain = 'settings'",
-                        (new, hashlib.sha256(new.encode()).hexdigest(), revision + 1, int(time.time() * 1000)))
-            meta = int(con.execute("SELECT value FROM profile_state_meta WHERE key = 'revision'").fetchone()[0])
-            con.execute("UPDATE profile_state_meta SET value = ? WHERE key = 'revision'", (str(meta + 1),))
+            con.execute(
+                "UPDATE profile_state_documents SET payload = ?, content_hash = ?, revision = ?,"
+                " updated_at = ? WHERE domain = 'settings'",
+                (
+                    new,
+                    hashlib.sha256(new.encode()).hexdigest(),
+                    revision + 1,
+                    int(time.time() * 1000),
+                ),
+            )
+            meta = int(
+                con.execute(
+                    "SELECT value FROM profile_state_meta WHERE key = 'revision'"
+                ).fetchone()[0]
+            )
+            con.execute(
+                "UPDATE profile_state_meta SET value = ? WHERE key = 'revision'", (str(meta + 1),)
+            )
     finally:
         con.close()
     changed = sorted(k for k in wanted if live.get(k) != merged.get(k))
@@ -127,8 +149,11 @@ def export(config: Path, orca_home: Path) -> int:
         return 4
     con = sqlite3.connect(db)
     try:
-        live = json.loads(con.execute(
-            "SELECT payload FROM profile_state_documents WHERE domain = 'settings'").fetchone()[0])
+        live = json.loads(
+            con.execute(
+                "SELECT payload FROM profile_state_documents WHERE domain = 'settings'"
+            ).fetchone()[0]
+        )
     finally:
         con.close()
     shape = read_config(config)
@@ -151,13 +176,30 @@ def seed(config: Path, orca_home: Path) -> int:
     index = orca_home / "orca-profile-index.json"
     if not index.exists():
         now = int(time.time() * 1000)
-        index.write_text(json.dumps({
-            "schemaVersion": 1, "activeProfileId": pdir.name,
-            "profiles": [{"id": pdir.name, "name": "Personal",
-                          "avatar": {"kind": "initials", "initials": "P", "color": "neutral"},
-                          "kind": "local", "createdAt": now, "updatedAt": now, "lastOpenedAt": now}],
-        }, indent=2) + "\n")
-    legacy.write_text(json.dumps({"settings": {**read_config(config), **SEED_FLAGS}}, indent=2) + "\n")
+        index.write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "activeProfileId": pdir.name,
+                    "profiles": [
+                        {
+                            "id": pdir.name,
+                            "name": "Personal",
+                            "avatar": {"kind": "initials", "initials": "P", "color": "neutral"},
+                            "kind": "local",
+                            "createdAt": now,
+                            "updatedAt": now,
+                            "lastOpenedAt": now,
+                        }
+                    ],
+                },
+                indent=2,
+            )
+            + "\n"
+        )
+    legacy.write_text(
+        json.dumps({"settings": {**read_config(config), **SEED_FLAGS}}, indent=2) + "\n"
+    )
     log(f"{legacy} written: Orca imports it on first launch")
     return 0
 

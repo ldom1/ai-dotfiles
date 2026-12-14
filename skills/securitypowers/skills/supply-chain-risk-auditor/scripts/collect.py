@@ -307,8 +307,27 @@ def _requirement_name(line: str) -> str | None:
 # extras `docker` ("doc") and `tracing` ("ci") as build-time only, which understates
 # blast radius — the unsafe direction for this report.
 _DEV_GROUP_TOKENS = frozenset(
-    "test tests testing dev development doc docs lint linting type types typing "
-    "typecheck check checks bench benchmark benchmarks ci".split()
+    [
+        "test",
+        "tests",
+        "testing",
+        "dev",
+        "development",
+        "doc",
+        "docs",
+        "lint",
+        "linting",
+        "type",
+        "types",
+        "typing",
+        "typecheck",
+        "check",
+        "checks",
+        "bench",
+        "benchmark",
+        "benchmarks",
+        "ci",
+    ]
 )
 _TOKEN_SPLIT = re.compile(r"[^a-z0-9]+")
 

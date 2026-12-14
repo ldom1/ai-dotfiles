@@ -19,10 +19,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+
 import sources
 from collect import (
     STALE_DAYS,
-    _read_json,
     _advisory_signal,
     _concentration_signal,
     _exact_npm_pin,
@@ -30,6 +30,7 @@ from collect import (
     _npm_all_locked,
     _npm_spec_kind,
     _pypi_version,
+    _read_json,
     _staleness_signal,
     _uv_all_locked,
     collect,

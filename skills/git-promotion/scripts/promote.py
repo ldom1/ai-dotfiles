@@ -21,10 +21,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-import git_ops  # noqa: E402
-import reconciliation  # noqa: E402
-import versioning  # noqa: E402
-from versioning import ZERO, Version  # noqa: E402
+import git_ops
+import reconciliation
+import versioning
+from versioning import ZERO, Version
 
 CONFIG_FILE = ".git-promotion.json"
 EXAMPLE_CONFIG = """{
@@ -181,7 +181,10 @@ def _release_pr(target: str, pr: int, config: dict, repo_dir: str, execute: bool
     prefix = config["tag_prefix"]
     info = git_ops.gh_json(
         [
-            "pr", "view", str(pr), "--json",
+            "pr",
+            "view",
+            str(pr),
+            "--json",
             "state,baseRefName,headRefName,headRefOid,mergeCommit,commits,url",
         ],
         repo_dir,
@@ -200,19 +203,26 @@ def _release_pr(target: str, pr: int, config: dict, repo_dir: str, execute: bool
 
     if merged:
         merge_sha = info["mergeCommit"]["oid"]
-        released = [t for t in git_ops.tags_pointing_at(merge_sha, repo_dir)
-                    if versioning.parse_tag(t, prefix)]
+        released = [
+            t
+            for t in git_ops.tags_pointing_at(merge_sha, repo_dir)
+            if versioning.parse_tag(t, prefix)
+        ]
         if released:
             print(f"nothing to do: PR #{pr} is merged and released as {released[0]}")
             return 0
         print(f"PR #{pr} is already merged ({merge_sha}) but untagged -- resuming at the tag step")
         base = f"{merge_sha}^"
     else:
-        if not _check_and_run_gate(config["gate"], info["headRefName"], head_sha, repo_dir, execute):
+        if not _check_and_run_gate(
+            config["gate"], info["headRefName"], head_sha, repo_dir, execute
+        ):
             return 1
         base = f"origin/{target}"
 
-    current_final = versioning.highest_final_tag(git_ops.tags_merged(base, repo_dir), prefix) or ZERO
+    current_final = (
+        versioning.highest_final_tag(git_ops.tags_merged(base, repo_dir), prefix) or ZERO
+    )
     messages = [f"{c['messageHeadline']}\n\n{c['messageBody']}".strip() for c in info["commits"]]
     summary = versioning.summarize_commits(messages)
     version = versioning.next_release_version(current_final, summary, [], prefix)
@@ -236,8 +246,15 @@ def _release_pr(target: str, pr: int, config: dict, repo_dir: str, execute: bool
         # --repo keeps gh from switching or deleting the local checkout's branch.
         git_ops.gh(
             [
-                "pr", "merge", str(pr), "--repo", repo["nameWithOwner"], "--squash",
-                "--delete-branch", "--match-head-commit", head_sha,
+                "pr",
+                "merge",
+                str(pr),
+                "--repo",
+                repo["nameWithOwner"],
+                "--squash",
+                "--delete-branch",
+                "--match-head-commit",
+                head_sha,
             ],
             repo_dir,
         )

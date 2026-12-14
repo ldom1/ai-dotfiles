@@ -1,11 +1,18 @@
 """run-cursor.sh: Cursor runs in a container that mounts only the run dir, gets no GitHub credentials, gets the API key
 by name only; pins the model, stops on a usage limit (no fallback), times out hangs, resumes by session id."""
+
 import json
 import os
 import subprocess
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[3] / "skills" / "implement-with-cursor-agent" / "scripts" / "run-cursor.sh"
+SCRIPT = (
+    Path(__file__).resolve().parents[3]
+    / "skills"
+    / "implement-with-cursor-agent"
+    / "scripts"
+    / "run-cursor.sh"
+)
 KEY = "test-key-123"
 
 FAKE_DOCKER = """#!/usr/bin/env bash
@@ -25,18 +32,31 @@ def run_script(tmp_path: Path, model: str, *extra: str, timeout: str = "30", key
     bin_dir = tmp_path / "bin"
     if not bin_dir.exists():
         bin_dir.mkdir()
-        for name, body in (("docker", FAKE_DOCKER), ("agent", "#!/bin/sh\n"), ("uv", "#!/bin/sh\n")):
+        for name, body in (
+            ("docker", FAKE_DOCKER),
+            ("agent", "#!/bin/sh\n"),
+            ("uv", "#!/bin/sh\n"),
+        ):
             (bin_dir / name).write_text(body)
             (bin_dir / name).chmod(0o755)
         (tmp_path / "run").mkdir()
         (tmp_path / "prompt.md").write_text("do task 1")
     env = {k: v for k, v in os.environ.items() if k != "CURSOR_API_KEY"}
-    env.update(PATH=f"{bin_dir}:{os.environ['PATH']}", CALLS=str(tmp_path / "calls"), CURSOR_MODEL=model,
-               CURSOR_TIMEOUT=timeout, CURSOR_API_KEY_FILE=str(tmp_path / "no-such-key-file"))
+    env.update(
+        PATH=f"{bin_dir}:{os.environ['PATH']}",
+        CALLS=str(tmp_path / "calls"),
+        CURSOR_MODEL=model,
+        CURSOR_TIMEOUT=timeout,
+        CURSOR_API_KEY_FILE=str(tmp_path / "no-such-key-file"),
+    )
     if key is not None:
         env["CURSOR_API_KEY"] = key
-    return subprocess.run(["bash", str(SCRIPT), str(tmp_path / "run"), str(tmp_path / "prompt.md"), *extra],
-                          env=env, capture_output=True, text=True)
+    return subprocess.run(
+        ["bash", str(SCRIPT), str(tmp_path / "run"), str(tmp_path / "prompt.md"), *extra],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
 
 
 def calls(tmp_path: Path) -> list[str]:
@@ -63,7 +83,9 @@ def test_container_sees_only_the_run_dir_and_gets_key_by_name(tmp_path):
     assert args[args.index("--model") + 1] == "gpt-5.3-codex"
     assert args[args.index("--workspace") + 1] == "/work/project"
     assert json.loads((tmp_path / "run" / "result-0.json").read_text())["session_id"] == "s-123"
-    plugins = tmp_path / "run" / "home" / ".cursor" / "plugins"  # read-only: account plugins cannot install
+    plugins = (
+        tmp_path / "run" / "home" / ".cursor" / "plugins"
+    )  # read-only: account plugins cannot install
     assert oct(plugins.stat().st_mode & 0o777) == "0o555" and not any(plugins.iterdir())
 
 

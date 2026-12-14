@@ -3,12 +3,13 @@ migration (drop the aif-statusline wrapper of the removed ai-dotdeck).
 
 Each block starts at its comment line and ends at the first blank line, as in install.sh.
 """
+
 import json
 import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-PRELUDE = "log() { echo \"$*\"; }; warn() { echo \"$*\"; }\n"
+PRELUDE = 'log() { echo "$*"; }; warn() { echo "$*"; }\n'
 
 
 def block(start: str) -> str:
@@ -23,16 +24,23 @@ def block(start: str) -> str:
 
 
 def run_block(start: str, home: Path, dotfiles: Path = REPO, shell: str = "/bin/zsh"):
-    return subprocess.run(["bash", "-c", PRELUDE + block(start)], capture_output=True, text=True,
-                          env={"PATH": "/usr/bin:/bin", "HOME": str(home), "DOTFILES": str(dotfiles),
-                               "SHELL": shell})
+    return subprocess.run(
+        ["bash", "-c", PRELUDE + block(start)],
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(home), "DOTFILES": str(dotfiles), "SHELL": shell},
+    )
 
 
 def test_terminal_init_adds_the_zshenv_line_once(tmp_path):
     for _ in range(2):
         r = run_block("# Terminal init:", tmp_path)
         assert r.returncode == 0, r.stderr
-    lines = [line for line in (tmp_path / ".zshenv").read_text().splitlines() if "config/shell-init.sh" in line]
+    lines = [
+        line
+        for line in (tmp_path / ".zshenv").read_text().splitlines()
+        if "config/shell-init.sh" in line
+    ]
     assert len(lines) == 1
     assert f'. "{REPO}/config/shell-init.sh"' in lines[0]
 
@@ -56,8 +64,14 @@ def statusline(tmp_path: Path, command: str | None) -> dict:
 
 
 def test_statusline_wrapper_is_stripped(tmp_path):
-    s = statusline(tmp_path, f"{tmp_path}/.local/bin/aif-statusline {tmp_path}/.local/bin/ccstatusline --config x.json")
-    assert s["statusLine"] == {"type": "command", "command": f"{tmp_path}/.local/bin/ccstatusline --config x.json"}
+    s = statusline(
+        tmp_path,
+        f"{tmp_path}/.local/bin/aif-statusline {tmp_path}/.local/bin/ccstatusline --config x.json",
+    )
+    assert s["statusLine"] == {
+        "type": "command",
+        "command": f"{tmp_path}/.local/bin/ccstatusline --config x.json",
+    }
     assert s["model"] == "opus"
 
 
@@ -81,10 +95,17 @@ def obsidian_block(tmp_path: Path, aif_os: str, with_exe: bool = True):
         exe.parent.mkdir(parents=True)
         exe.write_text("")
     # install.sh runs under set -euo pipefail: a glob with no match must not stop it.
-    r = subprocess.run(["bash", "-c", "set -euo pipefail\n" + PRELUDE + block("# Obsidian CLI")],
-                       capture_output=True, text=True,
-                       env={"PATH": "/usr/bin:/bin", "HOME": str(home), "AIF_OS": aif_os,
-                            "AIF_WIN_USERS": str(users)})
+    r = subprocess.run(
+        ["bash", "-c", "set -euo pipefail\n" + PRELUDE + block("# Obsidian CLI")],
+        capture_output=True,
+        text=True,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "HOME": str(home),
+            "AIF_OS": aif_os,
+            "AIF_WIN_USERS": str(users),
+        },
+    )
     assert r.returncode == 0, r.stderr
     return home / ".local" / "bin" / "obsidian", exe
 

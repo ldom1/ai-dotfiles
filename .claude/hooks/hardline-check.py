@@ -25,7 +25,13 @@ exempt), targets (exact) and target_globs on positional args, target_prefix (`of
 before the first option), no_targets, dynamic (decision for a $ or ` target), redirect_globs (file after
 > or >>), pipe_from (programs piped into a shell), raw_regex (on the command without heredoc bodies).
 """
-import io, json, os, re, shlex, sys  # noqa: E401
+
+import io
+import json
+import os
+import re
+import shlex
+import sys
 from fnmatch import fnmatchcase
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hardline-rules.json")) as _f:
@@ -41,12 +47,20 @@ def strip_heredocs(cmd):
 
     def placeholder(m):
         nonlocal i
-        end = next((k for k in range(i, len(lines)) if (lines[k].lstrip("\t") if m[1] else lines[k]) == m[3]), None)
+        end = next(
+            (
+                k
+                for k in range(i, len(lines))
+                if (lines[k].lstrip("\t") if m[1] else lines[k]) == m[3]
+            ),
+            None,
+        )
         if end is None:
             return m[0]
         bodies.append("\n".join(lines[i:end]))
         i = end + 1
         return f"<< __hd{len(bodies) - 1}__"
+
     while i < len(lines):
         i += 1
         out.append(HEREDOC.sub(placeholder, lines[i - 1]))
@@ -54,7 +68,9 @@ def strip_heredocs(cmd):
 
 
 class _Lines(io.StringIO):
-    def readline(self, size=-1):  # shlex skips a comment with readline(): keep its newline as an operator
+    def readline(
+        self, size=-1
+    ):  # shlex skips a comment with readline(): keep its newline as an operator
         s, pos = self.getvalue(), self.tell()
         end = s.find("\n", pos)
         end = len(s) if end < 0 else end
@@ -64,7 +80,9 @@ class _Lines(io.StringIO):
 
 def commands(cmd):
     """Split into simple commands: dicts of op (operator before it), words, redirs. Raises ValueError."""
-    lex = shlex.shlex(_Lines(re.sub(r"(?<=[^\s;&|()<>])#", "_", cmd)), posix=True, punctuation_chars=";&|()<>\n")
+    lex = shlex.shlex(
+        _Lines(re.sub(r"(?<=[^\s;&|()<>])#", "_", cmd)), posix=True, punctuation_chars=";&|()<>\n"
+    )
     lex.whitespace, lex.whitespace_split = " \t\r", True
     toks = iter(list(lex))
     cur = {"op": "", "words": [], "redirs": []}
@@ -87,10 +105,10 @@ def resolve(c, bodies):
         if re.match(r"[A-Za-z_]\w*=", w[0]):
             w.pop(0)
             continue
-        skip = next((s.split() for s in CFG["skip"] if w[:len(s.split())] == s.split()), None)
+        skip = next((s.split() for s in CFG["skip"] if w[: len(s.split())] == s.split()), None)
         if not skip:
             break
-        w = w[len(skip):]
+        w = w[len(skip) :]
         while w and (w[0].startswith("-") or re.fullmatch(r"[\d.]+[smhd]?", w[0])):
             w.pop(0)
         if skip == ["rtk", "proxy"] and len(w) == 1 and " " in w[0]:
@@ -104,7 +122,11 @@ def resolve(c, bodies):
                 break
             if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", a) and i + 1 < len(args):
                 payloads.append(args[i + 1])
-        payloads += [bodies[int(t[4:-2])] for op, t in c["redirs"] if op == "<<" and re.fullmatch(r"__hd\d+__", t)]
+        payloads += [
+            bodies[int(t[4:-2])]
+            for op, t in c["redirs"]
+            if op == "<<" and re.fullmatch(r"__hd\d+__", t)
+        ]
     return prog, args, payloads
 
 
@@ -116,7 +138,10 @@ def has(opts, alt):
 
 def match(r, prog, args, c, prev):
     if "redirect_globs" in r:
-        return any(">" in op and any(fnmatchcase(t, g) for g in r["redirect_globs"]) for op, t in c["redirs"])
+        return any(
+            ">" in op and any(fnmatchcase(t, g) for g in r["redirect_globs"])
+            for op, t in c["redirs"]
+        )
     if "pipe_from" in r:
         return c["op"] in ("|", "|&") and prog in SHELLS and prev in r["pipe_from"]
     if not any(fnmatchcase(prog, g) for g in r.get("program", [])):
@@ -130,22 +155,27 @@ def match(r, prog, args, c, prev):
             next(it, None) if a in r.get("option_values", []) else None
         else:
             pos.append(a)
-    sub = next((s for s in r.get("subcommand", [[]]) if pos[:len(s)] == s), None)
+    sub = next((s for s in r.get("subcommand", [[]]) if pos[: len(s)] == s), None)
     if sub is None or not all(any(has(opts, a) for a in g) for g in r.get("flags", [])):
         return False
     if any(has(opts, a) for a in r.get("unless", [])):
         return False
-    cand = pos[len(sub):]
+    cand = pos[len(sub) :]
     if r.get("leading_only"):
-        cand = [a for a in args[:next((i for i, a in enumerate(args) if a[:1] in "-(!"), len(args))]]
+        cand = [
+            a for a in args[: next((i for i, a in enumerate(args) if a[:1] in "-(!"), len(args))]
+        ]
     pre = r.get("target_prefix", "")
-    cand = [a[len(pre):] for a in cand if a.startswith(pre)]
+    cand = [a[len(pre) :] for a in cand if a.startswith(pre)]
     if r.get("no_targets"):
         return not cand
     if "targets" not in r and "target_globs" not in r:
         return True
     norm = [a.rstrip("/") or a for a in cand]
-    if any(a in r.get("targets", []) or any(fnmatchcase(a, g) for g in r.get("target_globs", [])) for a in norm):
+    if any(
+        a in r.get("targets", []) or any(fnmatchcase(a, g) for g in r.get("target_globs", []))
+        for a in norm
+    ):
         return True
     return "dynamic" if r.get("dynamic") and any("$" in a or "`" in a for a in cand) else False
 
@@ -153,7 +183,11 @@ def match(r, prog, args, c, prev):
 def classify(cmd, depth=0):
     """Return (decision, rule_id, why) for the most severe hit, or None."""
     cmd, bodies = strip_heredocs(cmd.replace("\\\n", ""))
-    hits = [(r["tier"], r["id"], r["why"]) for r in CFG["rules"] if re.search(r.get("raw_regex", "$^"), cmd)]
+    hits = [
+        (r["tier"], r["id"], r["why"])
+        for r in CFG["rules"]
+        if re.search(r.get("raw_regex", "$^"), cmd)
+    ]
     try:
         cmds = commands(cmd)
     except ValueError:
@@ -167,7 +201,13 @@ def classify(cmd, depth=0):
         for r in CFG["rules"]:
             m = match(r, prog, args, c, prev)
             if m == "dynamic":
-                hits.append((r["dynamic"], r["id"] + "-dynamic", r["why"] + ", target not readable statically"))
+                hits.append(
+                    (
+                        r["dynamic"],
+                        r["id"] + "-dynamic",
+                        r["why"] + ", target not readable statically",
+                    )
+                )
             elif m:
                 hits.append((r["tier"], r["id"], r["why"]))
         prev = prog
@@ -181,10 +221,21 @@ def main():
         return
     tier, rid, why = hit
     reason = f"hardline-check {rid}: {why}."
-    if tier == "deny":  # never echo the command: a ready-to-paste `! <cmd>` would be a copy-paste wipe
+    if (
+        tier == "deny"
+    ):  # never echo the command: a ready-to-paste `! <cmd>` would be a copy-paste wipe
         reason += " Not run. If this is intended, the user runs it themselves with ! after checking the target."
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": tier,
-                                             "permissionDecisionReason": reason}}))
+    print(
+        json.dumps(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": tier,
+                    "permissionDecisionReason": reason,
+                }
+            }
+        )
+    )
 
 
 if __name__ == "__main__":

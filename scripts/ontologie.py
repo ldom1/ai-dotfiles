@@ -22,6 +22,7 @@ a whole word (case ignored), or a link to the element. The property `match` (a l
 kept) replaces the title and the aliases. A link to another note is not a mention. Each group shows the ten notes
 with the most matches. The section is derived: the command writes it again on each run; write your own text above it.
 """
+
 import io
 import re
 import sys
@@ -36,16 +37,18 @@ from ruamel.yaml.error import YAMLError
 LEVELS = ("concepts", "sujets", "technologies")
 ASKED_BY = ("moi", "clients", "prospects")
 MASTERY = ("maîtrise", "pratique", "notion")
-FRONTMATTER = re.compile(r"\A---\n(.*?\n)---\n", re.S)
+FRONTMATTER = re.compile(r"\A---\n(.*?\n)---\n", re.DOTALL)
 WIKILINK = re.compile(r"\[\[([^\]|#]+)")
-SECTION = re.compile(r"^## Ontologie[ \t]*\n(.*?)(?=^## |\Z)", re.S | re.M)
+SECTION = re.compile(r"^## Ontologie[ \t]*\n(.*?)(?=^## |\Z)", re.DOTALL | re.MULTILINE)
 LOG_MONTH = re.compile(r"(\d{4}-\d{2})-\d{2}")
 SKIPPED_DIRS = {".git", ".obsidian", ".trash", "archive"}
 ANY_LINK = re.compile(r"\[\[[^\]]*\]\]")
-VAULT_SECTION = re.compile(r"\n*^## Dans le vault[ \t]*\n.*\Z", re.S | re.M)
-GROUPS = (("Notes d'implémentation", ("inbox/daily/implementation",)),
-          ("Specs et plans", ("inbox/daily/specs", "inbox/daily/plans")),
-          ("Ressources", ("resources",)))
+VAULT_SECTION = re.compile(r"\n*^## Dans le vault[ \t]*\n.*\Z", re.DOTALL | re.MULTILINE)
+GROUPS = (
+    ("Notes d'implémentation", ("inbox/daily/implementation",)),
+    ("Specs et plans", ("inbox/daily/specs", "inbox/daily/plans")),
+    ("Ressources", ("resources",)),
+)
 
 
 class Settings(BaseSettings):
@@ -77,12 +80,20 @@ def frontmatter(text: str):
 def links(value) -> list[str]:
     """Wikilink targets in a property value (a string, a list of strings, or nothing)."""
     items = value if isinstance(value, list) else [value]
-    return [target.strip() for item in items if isinstance(item, str) for target in WIKILINK.findall(item)]
+    return [
+        target.strip()
+        for item in items
+        if isinstance(item, str)
+        for target in WIKILINK.findall(item)
+    ]
 
 
 def elements(vault: Path) -> dict[str, dict[str, Path]]:
     """For each level, the note of each element by file name."""
-    return {level: {p.stem: p for p in sorted((vault / "ontologie" / level).glob("*.md"))} for level in LEVELS}
+    return {
+        level: {p.stem: p for p in sorted((vault / "ontologie" / level).glob("*.md"))}
+        for level in LEVELS
+    }
 
 
 def project_links(vault: Path) -> dict[str, list[str]]:
@@ -91,7 +102,9 @@ def project_links(vault: Path) -> dict[str, list[str]]:
     for path in sorted((vault / "projects").glob("*.md")):
         section = SECTION.search(path.read_text(encoding="utf-8"))
         if section:
-            found[path.stem] = list(dict.fromkeys(target.strip() for target in WIKILINK.findall(section.group(1))))
+            found[path.stem] = list(
+                dict.fromkeys(target.strip() for target in WIKILINK.findall(section.group(1)))
+            )
     return found
 
 
@@ -105,7 +118,11 @@ def unique_names(vault: Path) -> dict[str, list[Path]]:
 
 
 def as_list(value) -> list[str]:
-    return [item for item in (value if isinstance(value, list) else [value]) if isinstance(item, str) and item]
+    return [
+        item
+        for item in (value if isinstance(value, list) else [value])
+        if isinstance(item, str) and item
+    ]
 
 
 def matchers(stem: str, data: dict) -> list[re.Pattern]:
@@ -114,13 +131,20 @@ def matchers(stem: str, data: dict) -> list[re.Pattern]:
     if custom:
         return [re.compile(term) for term in custom]
     terms = as_list(data.get("title")) + as_list(data.get("aliases")) or [stem]
-    return [re.compile(r"(?<!\w)(?:" + "|".join(re.escape(term) for term in terms) + r")(?!\w)", re.I)]
+    return [
+        re.compile(
+            r"(?<!\w)(?:" + "|".join(re.escape(term) for term in terms) + r")(?!\w)", re.IGNORECASE
+        )
+    ]
 
 
 def latest_month(vault: Path, project: str) -> str | None:
     """The month of the latest dated session log of a project."""
-    months = [m.group(1) for p in (vault / "inbox/daily/implementation" / project).glob("*.md")
-              if (m := LOG_MONTH.match(p.name))]
+    months = [
+        m.group(1)
+        for p in (vault / "inbox/daily/implementation" / project).glob("*.md")
+        if (m := LOG_MONTH.match(p.name))
+    ]
     return max(months, default=None)
 
 
@@ -129,7 +153,9 @@ def activity(vault: Path) -> int:
     for project, targets in project_links(vault).items():
         for target in targets:
             users.setdefault(target, []).append(project)
-    months = {project: latest_month(vault, project) for projects in users.values() for project in projects}
+    months = {
+        project: latest_month(vault, project) for projects in users.values() for project in projects
+    }
     notes = [p for level in ("technologies", "sujets") for p in elements(vault)[level].values()]
     changed = 0
     for path in notes:
@@ -146,7 +172,10 @@ def activity(vault: Path) -> int:
             data["project_activity"] = month
         header = io.StringIO()
         _yaml().dump(data, header)
-        path.write_text("---\n" + header.getvalue() + "---\n" + FRONTMATTER.sub("", text, count=1), encoding="utf-8")
+        path.write_text(
+            "---\n" + header.getvalue() + "---\n" + FRONTMATTER.sub("", text, count=1),
+            encoding="utf-8",
+        )
         changed += 1
     print(f"OK {len(notes)} notes, {changed} changed")
     return 0
@@ -163,7 +192,10 @@ def mentions(vault: Path, shown: int = 10) -> int:
     for project, targets in project_links(vault).items():
         for target in targets:
             users.setdefault(target, set()).add(project)
-    for level in ("technologies", "sujets"):  # a concept takes the projects of what is attached to it
+    for level in (
+        "technologies",
+        "sujets",
+    ):  # a concept takes the projects of what is attached to it
         for stem in by_level[level]:
             for concept in links(data[stem].get("concepts")):
                 if concept in by_level["concepts"]:
@@ -174,7 +206,10 @@ def mentions(vault: Path, shown: int = 10) -> int:
     for label, folders in GROUPS:
         for folder in folders:
             for path in sorted((vault / folder).rglob("*.md")):
-                if SKIPPED_DIRS & set(path.relative_to(vault).parts) or len(names.get(path.stem, [])) != 1:
+                if (
+                    SKIPPED_DIRS & set(path.relative_to(vault).parts)
+                    or len(names.get(path.stem, [])) != 1
+                ):
                     continue
                 raw = path.read_text(encoding="utf-8", errors="replace")
                 linked = Counter(target.strip() for target in WIKILINK.findall(raw))
@@ -189,13 +224,17 @@ def mentions(vault: Path, shown: int = 10) -> int:
         lines = []
         if users.get(stem):
             projects = sorted(users[stem])
-            lines.append(f"- Projets ({len(projects)}) : " + " · ".join(f"[[{p}]]" for p in projects))
+            lines.append(
+                f"- Projets ({len(projects)}) : " + " · ".join(f"[[{p}]]" for p in projects)
+            )
         for label, _ in GROUPS:
             counts = found[stem].get(label)
             if counts:
                 best = sorted(counts, key=lambda name: (counts[name], name), reverse=True)[:shown]
                 more = " · …" if len(counts) > shown else ""
-                lines.append(f"- {label} ({len(counts)}) : " + " · ".join(f"[[{n}]]" for n in best) + more)
+                lines.append(
+                    f"- {label} ({len(counts)}) : " + " · ".join(f"[[{n}]]" for n in best) + more
+                )
         old = texts[stem]
         if not lines and not VAULT_SECTION.search(old):
             continue
@@ -223,7 +262,10 @@ def check(vault: Path) -> int:
         linked.update(targets)
         for target in targets:
             if target not in known:
-                fail(vault / "projects" / f"{project}.md", f"link [[{target}]] in ## Ontologie has no note in ontologie/")
+                fail(
+                    vault / "projects" / f"{project}.md",
+                    f"link [[{target}]] in ## Ontologie has no note in ontologie/",
+                )
     for level in LEVELS:
         for stem, path in by_level[level].items():
             for other in names.get(stem, []):
@@ -233,11 +275,18 @@ def check(vault: Path) -> int:
             if data is None:
                 fail(path, "no frontmatter block")
                 continue
-            for key, target_level in (("concepts", "concepts"), ("sujets", "sujets"), ("broader", "concepts")):
+            for key, target_level in (
+                ("concepts", "concepts"),
+                ("sujets", "sujets"),
+                ("broader", "concepts"),
+            ):
                 for target in links(data.get(key)):
                     linked.add(target)
                     if target not in by_level[target_level]:
-                        fail(path, f"{key} link [[{target}]] is not a note in ontologie/{target_level}/")
+                        fail(
+                            path,
+                            f"{key} link [[{target}]] is not a note in ontologie/{target_level}/",
+                        )
             for key in ("project", "rules"):
                 for target in links(data.get(key)):
                     if target not in names:
@@ -250,7 +299,10 @@ def check(vault: Path) -> int:
                     fail(path, "asked_by is empty")
                 for value in asked if isinstance(asked, list) else [asked]:
                     if value not in ASKED_BY:
-                        fail(path, f"asked_by value {str(value)!r} is not one of {', '.join(ASKED_BY)}")
+                        fail(
+                            path,
+                            f"asked_by value {str(value)!r} is not one of {', '.join(ASKED_BY)}",
+                        )
             for term in as_list(data.get("match")):
                 try:
                     re.compile(term)
@@ -261,7 +313,9 @@ def check(vault: Path) -> int:
     for level in LEVELS:
         for stem, path in by_level[level].items():
             if stem not in linked:
-                warns.append(f"WARN {path.relative_to(vault).as_posix()}: no project and no ontologie note links it")
+                warns.append(
+                    f"WARN {path.relative_to(vault).as_posix()}: no project and no ontologie note links it"
+                )
     print("\n".join(sorted(fails) + warns + ([] if fails else [f"OK {len(known)} elements"])))
     return 1 if fails else 0
 

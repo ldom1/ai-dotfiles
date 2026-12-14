@@ -47,7 +47,9 @@ def map_text(vault: Path) -> str:
 def test_map_writes_one_line_per_topic_to_map_md(tmp_path):
     vault = vault_with(tmp_path)
     assert domain.write_map(vault, "homelab") == 0
-    assert "- **Host** : Disks and mounts? → [[hp-elite-server]], [[s3-backups]]\n" in map_text(vault)
+    assert "- **Host** : Disks and mounts? → [[hp-elite-server]], [[s3-backups]]\n" in map_text(
+        vault
+    )
     assert "Ne pas éditer" in map_text(vault)
 
 
@@ -75,7 +77,9 @@ def test_check_fails_when_map_md_differs_from_the_header(tmp_path, capsys):
     domain.write_map(vault, "homelab")
     write(tmp_path, "resources/knowledge/homelab/map.md", map_text(vault) + "- hand edit\n")
     assert domain.check(vault, "homelab") == 1
-    assert "map.md differs from the map: header: run domain.py map homelab" in capsys.readouterr().out
+    assert (
+        "map.md differs from the map: header: run domain.py map homelab" in capsys.readouterr().out
+    )
 
 
 def test_check_fails_on_a_map_note_that_is_not_in_the_vault(tmp_path, capsys):
