@@ -229,3 +229,13 @@ def test_capture_and_compile_search_the_pitfall_archive_before_adding_a_rule():
     for text in (skill_text(), compile_text):
         assert "pitfalls-archive.md" in text
         assert "[[pitfalls-archive#^" in text
+
+
+def test_capture_proposes_an_sop_for_a_new_process():
+    """Capture asks the owner before it creates or updates an SOP through sop-builder."""
+    step = skill_text().split("## 3c.")[1].split("## 4.")[0]
+    assert "`sop-builder`" in step
+    assert "resources/knowledge/sops/" in step
+    assert "resources/knowledge/<d>/sops/" in step
+    assert "**SOP:** [[" in step
+    assert "Never write an SOP without the owner's yes" in step
