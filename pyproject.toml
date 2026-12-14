@@ -49,10 +49,16 @@ extra-standard-library = ["tomllib"]
 [tool.mypy]
 exclude = ['^\.claude/hooks/tests/fixtures/']
 
+[[tool.mypy.overrides]]
+# Optional runtime deps of skill scripts, not in the dev env (the scripts install or check them).
+module = ["mcp", "mcp.*", "anthropic", "anthropic.*", "numpy", "sherpa_onnx", "PIL", "PIL.*"]
+ignore_missing_imports = true
+
 [tool.pylint.main]
 py-version = "3.10"
 fail-under = 9.5
 recursive = true
+ignored-modules = ["mcp", "anthropic", "numpy", "sherpa_onnx", "PIL"]
 ignore-paths = ['^\.claude/hooks/tests/fixtures/.*$', '^\.venv/.*$']
 
 [tool.pylint.basic]
