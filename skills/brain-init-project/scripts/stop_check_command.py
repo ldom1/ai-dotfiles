@@ -27,7 +27,10 @@ from pathlib import Path
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
-FILES = "{ git diff -z --name-only --diff-filter=d HEAD -- '*.py'; git ls-files -z -o --exclude-standard -- '*.py'; }"
+FILES = (
+    "{ git diff -z --name-only --diff-filter=d HEAD -- '*.py'; "
+    "git ls-files -z -o --exclude-standard -- '*.py'; }"
+)
 RUFF = "ruff check --force-exclude --extend-select C901"
 PYTEST = " && uv run --frozen pytest -x -q"
 
@@ -50,7 +53,7 @@ def installed(pyproject: dict) -> set[str]:
                 todo.append(entry.get("include-group", ""))
             else:
                 specs.append(entry)
-    names = set()
+    names: set[str] = set()
     for spec in specs:
         try:
             names.add(canonicalize_name(Requirement(spec).name))
@@ -60,6 +63,7 @@ def installed(pyproject: dict) -> set[str]:
 
 
 def stop_check_command(project: Path) -> str | None:
+    """Return the stop-check command for the project, or None when none should be proposed."""
     pyproject = project / "pyproject.toml"
     if not pyproject.is_file() or (project / ".claude/stop-check").exists():
         return None
@@ -76,6 +80,7 @@ def stop_check_command(project: Path) -> str | None:
 
 
 def main(argv: list[str]) -> int:
+    """Print the stop-check command for argv[0] (default: cwd); return 1 when there is none."""
     command = stop_check_command(Path(argv[0]) if argv else Path.cwd())
     if command is None:
         return 1

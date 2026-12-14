@@ -61,6 +61,7 @@ def plan_schema(captures: Props, lab: Props, projects: Props, targets: Props | N
 
 
 def _norm(db_id: str) -> str:
+    """Return the database id without dashes so ids compare equal in either form."""
     return db_id.replace("-", "")
 
 
@@ -75,7 +76,10 @@ def reverse_name(props: Props, target_db: str) -> str | None:
 
 
 class Notion:
+    """Minimal Notion API client for the capture-target schema."""
+
     def __init__(self, token: str) -> None:
+        """Open an HTTP client on the Notion API with the token."""
         self.http = httpx.Client(
             base_url=NOTION,
             headers={"Authorization": f"Bearer {token}", "Notion-Version": VERSION},
@@ -83,14 +87,17 @@ class Notion:
         )
 
     def props(self, db_id: str) -> Props:
+        """Return the property schema of a database."""
         resp = self.http.get(f"/databases/{db_id}")
         resp.raise_for_status()
         return resp.json()["properties"]
 
     def patch(self, db_id: str, properties: Props) -> None:
+        """Update the properties of a database."""
         self.http.patch(f"/databases/{db_id}", json={"properties": properties}).raise_for_status()
 
     def create_targets(self, parent_page: str) -> str:
+        """Create the targets database under parent_page and return its id."""
         body = {
             "parent": {"type": "page_id", "page_id": parent_page},
             "title": [{"type": "text", "text": {"content": TARGETS_TITLE}}],
@@ -143,6 +150,7 @@ def apply_step(n: Notion, step: str, a: argparse.Namespace, targets_id: str | No
 
 
 def current(n: Notion, a: argparse.Namespace) -> tuple[list[str], str | None]:
+    """Read the live schemas and return the steps still to apply and the targets database id."""
     captures = n.props(a.captures_db)
     cible = captures.get("Cible", {})
     targets_id = cible.get("relation", {}).get("database_id") or a.targets_db
@@ -151,6 +159,7 @@ def current(n: Notion, a: argparse.Namespace) -> tuple[list[str], str | None]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Print the schema steps still missing and, with --apply, run them; return the exit code."""
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -181,7 +190,8 @@ def main(argv: list[str] | None = None) -> int:
         done.add(step)
         steps, targets_id = current(n, a)
     print(
-        "reminder: set 'Sources d'origine' and 'Outils d'origine' to 'hide if empty' on Projects (UI only)"
+        "reminder: set 'Sources d'origine' and 'Outils d'origine' to 'hide if empty' "
+        "on Projects (UI only)"
     )
     print(f"NOTION_TARGETS_DATABASE_ID={targets_id}")
     return 0

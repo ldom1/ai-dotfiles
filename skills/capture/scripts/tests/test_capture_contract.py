@@ -1,19 +1,28 @@
+"""Tests that the capture SKILL.md and the memory templates stay consistent."""
+
+import importlib.util
+import os
 import re
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[4]
 
 
 def skill_text() -> str:
+    """Return the text of the capture SKILL.md."""
     return (REPO / "skills/capture/SKILL.md").read_text(encoding="utf-8")
 
 
 def template_headers(name: str) -> list[str]:
+    """Return the `## ` headings of a memory template."""
     text = (REPO / "config/memory-templates" / name).read_text(encoding="utf-8")
     return re.findall(r"^## (.+)$", text, re.MULTILINE)
 
 
 def test_roadmap_template_and_capture_agree():
+    """Roadmap template and capture agree."""
     assert template_headers("ROADMAP.md") == [
         "Now",
         "Next",
@@ -28,6 +37,7 @@ def test_roadmap_template_and_capture_agree():
 
 
 def test_capture_routes_human_items_to_review():
+    """Capture routes human items to review."""
     skill = skill_text()
     assert "inbox/review/" in skill
     assert "why_not_agent" in skill
@@ -39,6 +49,7 @@ def test_capture_routes_human_items_to_review():
 
 
 def test_capture_review_agent_side_rules():
+    """Capture review agent side rules."""
     skill = skill_text()
     assert (
         '"${BRAIN_PATH:?}/inbox/review"' in skill
@@ -51,6 +62,7 @@ def test_capture_review_agent_side_rules():
 
 
 def test_capture_reads_ticked_arbitrages():
+    """Capture reads ticked arbitrages."""
     skill = skill_text()
     assert (
         "the recommended one first" in skill
@@ -60,6 +72,7 @@ def test_capture_reads_ticked_arbitrages():
 
 
 def test_pitfall_rules_have_one_home():
+    """Pitfall rules have one home."""
     rules = REPO / "skills/brain-audit/reference/pitfall-rules.md"
     assert rules.is_file()
     assert "Letters in `pitfalls.md`" in rules.read_text(encoding="utf-8")
@@ -73,10 +86,12 @@ def test_pitfall_rules_have_one_home():
 
 
 def test_capture_does_not_read_brain_env():
+    """Capture does not read brain env."""
     assert "brain.env" not in skill_text()  # SessionStart exports BRAIN_PATH
 
 
 def test_connect_has_no_commit_step():
+    """Connect has no commit step."""
     connect = (REPO / "skills/brain-audit/skills/connect/SKILL.md").read_text(encoding="utf-8")
     assert "git commit" not in connect
     assert "-patterns.md" not in connect
@@ -84,6 +99,7 @@ def test_connect_has_no_commit_step():
 
 
 def test_compile_writes_patterns_in_one_format():
+    """Compile writes patterns in one format."""
     compile_text = (REPO / "skills/brain-audit/skills/compile/SKILL.md").read_text(encoding="utf-8")
     assert "## Rules" in compile_text
     assert "Observed in" in compile_text
@@ -91,12 +107,14 @@ def test_compile_writes_patterns_in_one_format():
 
 
 def test_compile_keeps_paths_and_never_reformats():
+    """Compile keeps paths and never reformats."""
     compile_text = (REPO / "skills/brain-audit/skills/compile/SKILL.md").read_text(encoding="utf-8")
     assert "paths:" in compile_text
     assert "Never reformat" in compile_text
 
 
 def test_capture_and_localbrain_share_destination_rule():
+    """Capture and localbrain share destination rule."""
     root = Path(__file__).parents[4]
     capture = (root / "skills/capture/SKILL.md").read_text(encoding="utf-8")
     localbrain = (root / "LocalBrain.md").read_text(encoding="utf-8")
@@ -107,6 +125,7 @@ def test_capture_and_localbrain_share_destination_rule():
 
 
 def test_domain_project_keeps_only_state_in_repo():
+    """Domain project keeps only state in repo."""
     capture = (REPO / "skills/capture/SKILL.md").read_text(encoding="utf-8")
     localbrain = (REPO / "LocalBrain.md").read_text(encoding="utf-8")
     for text in (capture, localbrain):
@@ -115,6 +134,7 @@ def test_domain_project_keeps_only_state_in_repo():
 
 
 def test_capture_has_supersede_verdict():
+    """Capture has supersede verdict."""
     skill = skill_text()
     for needle in (
         "**Supersede",
@@ -130,12 +150,14 @@ def test_capture_has_supersede_verdict():
 
 
 def test_capture_keeps_drift_markers():
+    """Capture keeps drift markers."""
     step3 = skill_text().split("## 3.")[1].split("## 4.")[0]
     assert "<!-- pattern-drift:" in step3
     assert "never remove" in step3
 
 
 def test_brain_audit_runs_drift():
+    """Brain audit runs drift."""
     text = (REPO / "skills/brain-audit/SKILL.md").read_text(encoding="utf-8")
     assert "`compile` → `drift`" in text
     assert "pattern-drift.py check" in text
@@ -143,6 +165,7 @@ def test_brain_audit_runs_drift():
 
 
 def test_digest_lists_migrations():
+    """Digest lists migrations."""
     text = (REPO / "skills/brain-audit/skills/digest/SKILL.md").read_text(encoding="utf-8")
     for needle in (
         "opened",
@@ -156,10 +179,7 @@ def test_digest_lists_migrations():
 
 
 def _vault() -> Path:
-    import os
-
-    import pytest
-
+    """Return the vault path from BRAIN_PATH or config/brain.env; skip the test without a vault."""
     brain = os.environ.get("BRAIN_PATH")
     if not brain:
         env = REPO / "config/brain.env"
@@ -174,8 +194,7 @@ def _vault() -> Path:
 
 
 def _parse_rules():
-    import importlib.util
-
+    """Load scripts/pattern-drift.py and return its parse_rules function."""
     spec = importlib.util.spec_from_file_location(
         "pattern_drift", REPO / "scripts/pattern-drift.py"
     )
@@ -185,6 +204,7 @@ def _parse_rules():
 
 
 def test_agents_python_ids_are_active():
+    """Agents python ids are active."""
     patterns = _vault() / "resources/knowledge/patterns"
     parse_rules = _parse_rules()
     active = {r.id for r in parse_rules(patterns / "python-patterns.md")[0]}
@@ -202,6 +222,7 @@ def test_agents_python_ids_are_active():
 
 
 def test_capture_and_compile_search_the_pitfall_archive_before_adding_a_rule():
+    """Capture and compile search the pitfall archive before adding a rule."""
     # An archived rule that recurs must be cited from the archive (so promote step 1d restores it),
     # not re-added as a duplicate with a new id.
     compile_text = (REPO / "skills/brain-audit/skills/compile/SKILL.md").read_text(encoding="utf-8")

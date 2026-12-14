@@ -13,6 +13,7 @@ _FOOTER_RE = re.compile(r"^Emergency-Reconciliation: .+", re.MULTILINE)
 
 
 def carries_reconciliation_footer(commit_message: str) -> bool:
+    """Return True when the commit message has an Emergency-Reconciliation footer."""
     return bool(_FOOTER_RE.search(commit_message))
 
 

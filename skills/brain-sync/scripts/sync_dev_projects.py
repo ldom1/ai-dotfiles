@@ -32,6 +32,8 @@ SUMMARY_CHARS = 200
 
 
 class Settings(BaseSettings):
+    """Environment settings: vault path, Notion token and targets database id."""
+
     brain_path: Path | None = None
     notion_token: SecretStr | None = None
     notion_targets_database_id: str | None = None
@@ -39,6 +41,8 @@ class Settings(BaseSettings):
 
 @dataclass(frozen=True)
 class VaultProject:
+    """A vault project note reduced to the fields the Notion row holds."""
+
     slug: str
     name: str
     summary: str
@@ -47,6 +51,8 @@ class VaultProject:
 
 @dataclass(frozen=True)
 class Row:
+    """A row of the Notion targets database."""
+
     page_id: str
     slug: str
     name: str
@@ -56,6 +62,8 @@ class Row:
 
 @dataclass(frozen=True)
 class Scan:
+    """Result of reading the vault projects directory."""
+
     projects: dict[str, VaultProject]
     malformed: list[str]
     complete: bool
@@ -65,6 +73,7 @@ Op = tuple[Any, ...]
 
 
 def _summary(body: str) -> str:
+    """Return the first quote block of the note, else its first paragraph, cut to SUMMARY_CHARS."""
     lines = body.splitlines()
     after_h1 = next((i + 1 for i, line in enumerate(lines) if line.startswith("# ")), 0)
     rest = lines[after_h1:]
@@ -103,6 +112,7 @@ def _parse(text: str) -> tuple[dict[str, Any], str] | None:
 
 
 def scan_vault(projects_dir: Path) -> Scan:
+    """Read every project note in projects_dir; an unreadable note makes the scan incomplete."""
     projects: dict[str, VaultProject] = {}
     malformed: list[str] = []
     paths = sorted(projects_dir.glob("*.md")) if projects_dir.is_dir() else []
@@ -129,6 +139,7 @@ def scan_vault(projects_dir: Path) -> Scan:
 
 
 def plan_sync(rows: dict[str, Row], scan: Scan) -> list[Op]:
+    """Return the create, update and deactivate operations that bring rows in line with the scan."""
     ops: list[Op] = []
     for slug, project in scan.projects.items():
         current = rows.get(slug)
@@ -149,16 +160,19 @@ def plan_sync(rows: dict[str, Row], scan: Scan) -> list[Op]:
 
 
 def _text(value: str) -> list[dict[str, Any]]:
+    """Return a Notion rich-text list for value, empty when value is empty."""
     return [{"type": "text", "text": {"content": value}}] if value else []
 
 
 def _plain(prop: dict[str, Any]) -> str:
+    """Return the plain text of a Notion title or rich-text property."""
     return "".join(
         p.get("plain_text", "") for p in prop.get("title") or prop.get("rich_text") or []
     )
 
 
 def _props(p: VaultProject) -> dict[str, Any]:
+    """Return the Notion properties for a vault project."""
     return {
         "Nom": {"title": _text(p.name)},
         "Slug": {"rich_text": _text(p.slug)},
@@ -168,6 +182,7 @@ def _props(p: VaultProject) -> dict[str, Any]:
 
 
 def fetch_rows(http: httpx.Client, db_id: str) -> dict[str, Row]:
+    """Return every row of the Notion database keyed by Slug."""
     rows: dict[str, Row] = {}
     body: dict[str, Any] = {"page_size": 100}
     while True:
@@ -191,6 +206,7 @@ def fetch_rows(http: httpx.Client, db_id: str) -> dict[str, Row]:
 
 
 def apply(http: httpx.Client, db_id: str, ops: list[Op]) -> None:
+    """Run the planned create, update and deactivate operations against Notion."""
     for op in ops:
         if op[0] == "create":
             body = {"parent": {"database_id": db_id}, "properties": _props(op[1])}
@@ -204,6 +220,7 @@ def apply(http: httpx.Client, db_id: str, ops: list[Op]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Sync the vault projects to Notion (log only with --dry-run) and return the exit code."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

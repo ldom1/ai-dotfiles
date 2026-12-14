@@ -36,6 +36,7 @@ def retired_map(pitfalls: Path) -> dict:
         m = dict(re.findall(ID + "→" + ID, "".join(tail)))
 
     def current(i):
+        """Follow the retired-id chain from i to the id that replaced it."""
         for _ in range(len(m) + 1):
             if i not in m:
                 break
@@ -46,10 +47,12 @@ def retired_map(pitfalls: Path) -> dict:
 
 
 def has_sensor(i: str, rules: list) -> bool:
+    """Return True when a rule line ends with a '(sensor: ...)' suffix before ^i."""
     return any(re.search(rf"\(sensor:[^)]*\)\s*\^{i}\s*$", l) for l in rules)
 
 
 def load_rules(vault: Path) -> list:
+    """Return every line of pitfalls.md and the *-patterns.md files in the vault."""
     rule_files = [
         vault / "resources/operational/ai-agents/pitfalls.md",
         *(vault / "resources/knowledge/patterns").glob("*-patterns.md"),
@@ -58,6 +61,7 @@ def load_rules(vault: Path) -> list:
 
 
 def open_drafts(vault: Path) -> int:
+    """Print the sensor drafts that still need an owner decision, then their count."""
     rules = load_rules(vault)
     n = 0
     for f in sorted((vault / "inbox/sensors").glob("*.md")):
@@ -141,6 +145,7 @@ def rule_added(vault: Path, rid: str) -> str | None:
 
 
 def unused(vault: Path, days: int) -> int:
+    """Print active pitfall ids with no session in the window and archived ids that were hit."""
     if not (vault / OPS / "pitfalls.md").exists():
         print(f"no such file: {vault / OPS / 'pitfalls.md'} (is BRAIN_PATH set?)", file=sys.stderr)
         return 2
@@ -173,6 +178,7 @@ def unused(vault: Path, days: int) -> int:
 
 
 def main() -> int:
+    """Parse the command line and print the pitfall hit counts or the requested list."""
     ap = argparse.ArgumentParser()
     ap.add_argument("brain_path", type=Path)
     ap.add_argument("--days", type=int, default=30)
