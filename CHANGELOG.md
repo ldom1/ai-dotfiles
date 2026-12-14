@@ -2,8 +2,10 @@
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-14
+
 ### Changed
-- `skills/git-commit/scopes.json`: `harness` comes before `python`, so a harness repo with a `pyproject.toml` (ai-dotfiles now) keeps the harness scopes. `coe-kpis` also moves to `harness`.
+- `skills/git-commit/scopes.json`: new `pascal` scope for `homelab-content`. `harness` comes before `python`, so a harness repo with a `pyproject.toml` (ai-dotfiles now) keeps the harness scopes. `coe-kpis` also moves to `harness`.
 - `AGENTS.md` holds the "Claude Code only" rules (hooks, session habits), moved from `.claude/CLAUDE.md`, which is now the single line `@~/ai-dotfiles/AGENTS.md`. Cursor and Vibe get the section too, marked for them to skip.
 - `/doctor` harness audit: `permissions.defaultMode` is `auto` in `.claude/settings.json`. `syncClaudeAiSkills` and `syncClaudeAiPlugins` are `false`: claude.ai skills and plugins (14, about 3.6k tokens of skill listing) no longer sync into Claude Code; claude.ai keeps them.
 - `skillOverrides` turns off 4 skills that Claude Code never used: `mcp-builder`, `web-artifacts-builder`, `photo-archive-triage`, `why`. They stay in `skills/` for Cursor, Vibe and claude.ai.
