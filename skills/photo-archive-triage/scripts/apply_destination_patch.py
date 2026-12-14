@@ -41,13 +41,15 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 BATCH_SIZE = 500
 
 
 def load_immich_auth(auth_file: Path) -> tuple[str, str]:
+    """Read the server URL and API key from an immich-cli auth file."""
     url = key = None
-    with open(auth_file) as f:
+    with open(auth_file, encoding="utf-8") as f:
         for line in f:
             k, _, v = line.strip().partition(":")
             v = v.strip()
@@ -65,24 +67,30 @@ def load_immich_auth(auth_file: Path) -> tuple[str, str]:
     return url.rstrip("/"), key
 
 
+def _immich_call(base_url: str, key: str, method: str, path: str, body: Any = None) -> Any:
+    """Send one JSON request to the Immich API, retrying twice on a network or HTTP error."""
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(f"{base_url}{path}", data=data, method=method)
+    req.add_header("x-api-key", key)
+    req.add_header("Content-Type", "application/json")
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                raw = resp.read()
+                return json.loads(raw) if raw else None
+        except (urllib.error.HTTPError, urllib.error.URLError):
+            if attempt == 2:
+                raise
+            time.sleep(2)
+    raise RuntimeError("unreachable: the last attempt re-raises")
+
+
 def build_immich_api(auth_file: Path):
     """Returns (find_asset_id_by_name, bulk_set_date, ensure_album, bulk_add_to_album)."""
     base_url, key = load_immich_auth(auth_file)
 
     def call(method, path, body=None):
-        data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(f"{base_url}{path}", data=data, method=method)
-        req.add_header("x-api-key", key)
-        req.add_header("Content-Type", "application/json")
-        for attempt in range(3):
-            try:
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    raw = resp.read()
-                    return json.loads(raw) if raw else None
-            except (urllib.error.HTTPError, urllib.error.URLError):
-                if attempt == 2:
-                    raise
-                time.sleep(2)
+        return _immich_call(base_url, key, method, path, body)
 
     def find_asset_id_by_name(original_name: str) -> str | None:
         result = call("POST", "/search/metadata", {"originalFileName": original_name})
@@ -106,14 +114,67 @@ def build_immich_api(auth_file: Path):
     return find_asset_id_by_name, bulk_set_date, ensure_album, bulk_add_to_album
 
 
+BACKENDS = {"immich": build_immich_api}
+
+
+def _match_all(rows: list[dict[str, str]], find_asset_id_by_name):
+    """Split rows into (row, asset_id) pairs found on the destination and pairs not found."""
+    matched: list[tuple[dict[str, str], str]] = []
+    not_found: list[tuple[dict[str, str], None]] = []
+    for i, row in enumerate(rows, 1):
+        asset_id = find_asset_id_by_name(row["original_name"])
+        (matched if asset_id else not_found).append((row, asset_id))
+        if i % 200 == 0:
+            print(f"  matched {i}/{len(rows)}...", flush=True)
+    return matched, not_found
+
+
+def _patch_dated(dated_rows: list[dict[str, str]], find_asset_id_by_name, bulk_set_date) -> None:
+    """Set the recovered date on each matched asset, one bulk call per distinct date."""
+    print("Matching dated rows to uploaded assets...")
+    matched, not_found = _match_all(dated_rows, find_asset_id_by_name)
+    by_date: dict[str, list[str]] = {}
+    for row, asset_id in matched:
+        by_date.setdefault(row["recovered_date"], []).append(asset_id)
+    for iso_date, asset_ids in by_date.items():
+        bulk_set_date(asset_ids, iso_date)
+    print(
+        f"  patched {len(matched)} asset(s) across {len(by_date)} distinct date(s); "
+        f"{len(not_found)} not found on the destination (not uploaded yet?)"
+    )
+
+
+def _quarantine_undated(undated_rows: list[dict[str, str]], api: tuple, args) -> None:
+    """Date the matched undated assets with the placeholder and file them in the album."""
+    find_asset_id_by_name, bulk_set_date, ensure_album, bulk_add_to_album = api
+    print(
+        f"Matching undated rows, quarantining into '{args.quarantine_album}' "
+        f"@ {args.placeholder_date}..."
+    )
+    matched, not_found = _match_all(undated_rows, find_asset_id_by_name)
+    asset_ids = [asset_id for _, asset_id in matched]
+    if asset_ids:
+        placeholder_iso = f"{args.placeholder_date}T00:00:00.000Z"
+        album_id = ensure_album(args.quarantine_album)
+        bulk_set_date(asset_ids, placeholder_iso)
+        bulk_add_to_album(album_id, asset_ids)
+        print(
+            f"  quarantined {len(asset_ids)} asset(s) into album {album_id}; "
+            f"{len(not_found)} not found on the destination"
+        )
+    else:
+        print("  nothing matched — nothing to quarantine")
+
+
 def main():
+    """Parse the command line, patch the dated rows and quarantine the undated ones."""
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     p.add_argument(
         "--csv", type=Path, required=True, help="output of recover_dates.py --emit-patch-csv"
     )
-    p.add_argument("--backend", choices=["immich"], required=True)
+    p.add_argument("--backend", choices=list(BACKENDS), required=True)
     p.add_argument("--immich-auth-file", type=Path, default=Path.home() / ".config/immich/auth.yml")
     p.add_argument(
         "--quarantine-album",
@@ -128,58 +189,19 @@ def main():
     )
     args = p.parse_args()
 
-    if args.backend == "immich":
-        find_asset_id_by_name, bulk_set_date, ensure_album, bulk_add_to_album = build_immich_api(
-            args.immich_auth_file
-        )
+    api = BACKENDS[args.backend](args.immich_auth_file)
 
-    with open(args.csv, newline="") as f:
+    with open(args.csv, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
     dated_rows = [r for r in rows if r["recovered_date"]]
     undated_rows = [r for r in rows if not r["recovered_date"]]
     print(f"{len(dated_rows)} row(s) have a recovered date, {len(undated_rows)} have none")
 
-    def match_all(rows):
-        matched, not_found = [], []
-        for i, row in enumerate(rows, 1):
-            asset_id = find_asset_id_by_name(row["original_name"])
-            (matched if asset_id else not_found).append((row, asset_id))
-            if i % 200 == 0:
-                print(f"  matched {i}/{len(rows)}...", flush=True)
-        return matched, not_found
-
     if dated_rows:
-        print("Matching dated rows to uploaded assets...")
-        matched, not_found = match_all(dated_rows)
-        by_date: dict[str, list[str]] = {}
-        for row, asset_id in matched:
-            by_date.setdefault(row["recovered_date"], []).append(asset_id)
-        for iso_date, asset_ids in by_date.items():
-            bulk_set_date(asset_ids, iso_date)
-        print(
-            f"  patched {len(matched)} asset(s) across {len(by_date)} distinct date(s); "
-            f"{len(not_found)} not found on the destination (not uploaded yet?)"
-        )
-
+        _patch_dated(dated_rows, api[0], api[1])
     if undated_rows:
-        print(
-            f"Matching undated rows, quarantining into '{args.quarantine_album}' "
-            f"@ {args.placeholder_date}..."
-        )
-        matched, not_found = match_all(undated_rows)
-        asset_ids = [asset_id for _, asset_id in matched]
-        if asset_ids:
-            placeholder_iso = f"{args.placeholder_date}T00:00:00.000Z"
-            album_id = ensure_album(args.quarantine_album)
-            bulk_set_date(asset_ids, placeholder_iso)
-            bulk_add_to_album(album_id, asset_ids)
-            print(
-                f"  quarantined {len(asset_ids)} asset(s) into album {album_id}; "
-                f"{len(not_found)} not found on the destination"
-            )
-        else:
-            print("  nothing matched — nothing to quarantine")
+        _quarantine_undated(undated_rows, api, args)
 
     print("Done. Files never touched — this script only calls the destination's API.")
 
