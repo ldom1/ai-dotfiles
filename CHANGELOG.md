@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Changed
+- `skills/git-commit/scopes.json`: `harness` comes before `python`, so a harness repo with a `pyproject.toml` (ai-dotfiles now) keeps the harness scopes. `coe-kpis` also moves to `harness`.
+- `AGENTS.md` holds the "Claude Code only" rules (hooks, session habits), moved from `.claude/CLAUDE.md`, which is now the single line `@~/ai-dotfiles/AGENTS.md`. Cursor and Vibe get the section too, marked for them to skip.
+- `/doctor` harness audit: `permissions.defaultMode` is `auto` in `.claude/settings.json`. `medium-writer@synced` is off: the local `medium-writer` skill stays the one copy.
+- `skillOverrides` turns off 4 skills that Claude Code never used: `mcp-builder`, `web-artifacts-builder`, `photo-archive-triage`, `why`. They stay in `skills/` for Cursor, Vibe and claude.ai.
+
+### Added
+- `pyproject.toml` + `uv.lock`: a dev environment for the tests (`uv sync`, then `uv run pytest`), in `.venv/` (gitignored). The version comes from the git release tag (`hatch-vcs`); the wheel ships no code (`bypass-selection`). The `.git-promotion.json` gate now runs `uv run pytest` on it: the pins live only in `pyproject.toml` and `uv.lock`. Before, plain `uvx pytest` lacked `loguru` and `pyyaml` and skipped 4 test files.
+
+### Removed
+- `README-BRAIN-SYSTEM.md`: it described a `raw/` → `inbox/drafts/` → `published/` pipeline, `inbox/connections/`, a 50-file trigger and `BRAIN_MAINTENANCE_DAYS`, none of which exist. No file linked to it. `docs/brain.md` gets a short "Vault maintenance" section (run order, outputs to review); `LocalBrain.md` stays the vault map.
+- Plugins `code-simplifier`, `skill-creator` and `kpi-dashboard`: no longer in `enabledPlugins` (no use in 50 sessions). Run `claude plugin uninstall <name>@<marketplace>` once to drop the install.
+- MCP server `code-index`: out of both `mcp-central-*.json.tpl` templates and in `_RETIRED_MCP_SERVERS`, so `mcp-sync` deletes it from `~/.claude.json` and `~/.cursor/mcp.json`. No call in 50 sessions.
+
+### Fixed
+- `domain-brief`, `git-commit`, `implement-with-cursor-agent`: the frontmatter `description` is quoted. An unquoted `: ` made strict YAML parsers reject the frontmatter.
+
 ## [0.28.0] - 2026-12-11
 
 ### Added

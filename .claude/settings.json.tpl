@@ -293,11 +293,10 @@
   },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
-    "code-simplifier@claude-plugins-official": true,
-    "skill-creator@claude-plugins-official": true,
     "impeccable@impeccable": false,
     "taste-skill@taste-skill": false,
-    "diagram-design@diagram-design": true
+    "diagram-design@diagram-design": true,
+    "medium-writer@synced": false
   },
   "extraKnownMarketplaces": {
     "impeccable": {

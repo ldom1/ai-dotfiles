@@ -64,6 +64,27 @@
         "ood_passenger_app"
       ]
     },
+    "harness": {
+      "detect": [
+        "skills/brain-sync",
+        ".claude-plugin/marketplace.json",
+        ".ai-dotfiles-private",
+        "tools/coe_harness.py",
+        "tools/harness.py",
+        "template/tools/harness.py"
+      ],
+      "scopes": [
+        "skill",
+        "claude",
+        "config",
+        "scripts",
+        "core",
+        "ci",
+        "design",
+        "docs",
+        "mcp"
+      ]
+    },
     "python": {
       "detect": [
         "pyproject.toml",
@@ -89,27 +110,6 @@
         "llm",
         "notion",
         "inbox"
-      ]
-    },
-    "harness": {
-      "detect": [
-        "skills/brain-sync",
-        ".claude-plugin/marketplace.json",
-        ".ai-dotfiles-private",
-        "tools/coe_harness.py",
-        "tools/harness.py",
-        "template/tools/harness.py"
-      ],
-      "scopes": [
-        "skill",
-        "claude",
-        "config",
-        "scripts",
-        "core",
-        "ci",
-        "design",
-        "docs",
-        "mcp"
       ]
     },
     "validation": {

@@ -1,6 +1,6 @@
 ---
 name: domain-brief
-description: Brief court sur un sujet d'un domaine du vault (homelab d'abord) avant une tâche — faits sourcés, notes périmées contre git, écarts entre état observé (live) et état attendu, trous. Lecture seule. Use for "brief me on X", "que dit le vault sur X", "avant de toucher X", "domain-brief", ou quand SessionStart affiche un bloc `--- DOMAIN MAP: <d> ---`.
+description: "Brief court sur un sujet d'un domaine du vault (homelab d'abord) avant une tâche — faits sourcés, notes périmées contre git, écarts entre état observé (live) et état attendu, trous. Lecture seule. Use for \"brief me on X\", \"que dit le vault sur X\", \"avant de toucher X\", \"domain-brief\", ou quand SessionStart affiche un bloc `--- DOMAIN MAP: <d> ---`."
 argument-hint: "<sujet> [--domain <domaine>]"
 user-invocable: true
 ---

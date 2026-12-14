@@ -17,7 +17,7 @@ _find_jq() {
 }
 
 # Servers ai-dotfiles once managed and no longer does: removed from the targets on sync.
-_RETIRED_MCP_SERVERS='["graphify"]'
+_RETIRED_MCP_SERVERS='["graphify", "code-index"]'
 
 # Merge a template's .mcpServers block into $target, fully replacing only the keys
 # the template defines and deleting the retired ones; other mcpServers entries and
@@ -42,7 +42,7 @@ _merge_central_mcp_file() {
   echo "[mcp-sync] Synced central MCP servers into $target (backup: $target.bak)"
 }
 
-# Idempotently sync the centrally-managed MCP servers (qmd, code-index —
+# Idempotently sync the centrally-managed MCP servers (qmd —
 # for both Claude Code and Cursor) into the user's global config files. Safe to call
 # repeatedly — each run fully replaces its managed keys with the template's current
 # values, leaving any other mcpServers entries untouched.

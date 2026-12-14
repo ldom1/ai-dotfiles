@@ -44,14 +44,14 @@ def test_lib_mcp_default_is_brain_db(tmp_path):
     assert "unconfirmed" not in r.stdout
 
 
-def test_lib_mcp_drops_retired_graphify(tmp_path):
+def test_lib_mcp_drops_retired_servers(tmp_path):
     dot = tmp_path / "dot"
     (dot / "scripts").mkdir(parents=True)
     shutil.copy(ROOT / "scripts/lib-mcp.sh", dot / "scripts/lib-mcp.sh")
     shutil.copytree(ROOT / "config/memory-templates", dot / "config/memory-templates")
     home = tmp_path / "home"
     (home / ".cursor").mkdir(parents=True)
-    old = {"mcpServers": {"graphify": {"command": "uvx"}, "mine": {"command": "x"}}}
+    old = {"mcpServers": {"graphify": {"command": "uvx"}, "code-index": {"command": "uvx"}, "mine": {"command": "x"}}}
     for target in (home / ".claude.json", home / ".cursor/mcp.json"):
         target.write_text(json.dumps(old))
     r = subprocess.run(
@@ -62,6 +62,7 @@ def test_lib_mcp_drops_retired_graphify(tmp_path):
     for target in (home / ".claude.json", home / ".cursor/mcp.json"):
         servers = json.loads(target.read_text())["mcpServers"]
         assert "graphify" not in servers
+        assert "code-index" not in servers
         assert servers["mine"] == {"command": "x"}
         assert "qmd" in servers
 

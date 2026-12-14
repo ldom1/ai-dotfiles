@@ -109,3 +109,6 @@ articles/
 
 # Claude Code agent-team runtime state (per session, per machine)
 .claude/teams/
+
+# uv dev environment (pyproject.toml)
+.venv/

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mcp-sync.sh — (re)apply the centrally-managed MCP servers (qmd, code-index)
+# mcp-sync.sh — (re)apply the centrally-managed MCP servers (qmd)
 # to the user's global Claude Code (~/.claude.json) and Cursor
 # (~/.cursor/mcp.json) configs, and remove retired ones. Safe to re-run any time.
 # Usage: mcp-sync.sh

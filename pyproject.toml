@@ -1,0 +1,29 @@
+# Dev environment for the repo's tests. The version comes from the git release tag (hatch-vcs).
+# The wheel ships no code: scripts keep their own PEP 723 dependencies (`uv run --script`).
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-dotfiles"
+dynamic = ["version"]
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "ast-grep-cli==0.51.3",
+    "httpx==0.28.1",
+    "loguru==0.7.3",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.7.1",
+    "pytest>=9.2.0",
+    "pyyaml==6.0.2",
+    "ruamel-yaml==0.19.1",
+]
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
