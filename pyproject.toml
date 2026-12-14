@@ -54,3 +54,7 @@ py-version = "3.10"
 fail-under = 9.5
 recursive = true
 ignore-paths = ['^\.claude/hooks/tests/fixtures/.*$', '^\.venv/.*$']
+
+[tool.pylint.basic]
+# Hooks and scripts are called by path with hyphenated names (hardline-check.py): allow hyphens.
+module-rgx = "^[a-z_][a-z0-9_-]*$"
