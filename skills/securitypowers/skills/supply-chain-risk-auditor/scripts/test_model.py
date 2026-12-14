@@ -64,21 +64,25 @@ def artifact(deps: list[Dependency] | None = None, transitive: dict | None = Non
 
 
 def test_clean_signal_demands_a_datum():
+    """Clean signal demands a datum."""
     with pytest.raises(ValueError):
         Signal.clean("no advisories recorded", None)
 
 
 def test_clean_signal_demands_a_detail():
+    """Clean signal demands a detail."""
     with pytest.raises(ValueError):
         Signal.clean("", value=3)
 
 
 def test_clean_signal_accepts_falsy_data():
+    """Clean signal accepts falsy data."""
     assert Signal.clean("zero downloads", 0).value == 0
     assert Signal.clean("not archived", False).value is False
 
 
 def test_flagged_and_unassessable_demand_text():
+    """Flagged and unassessable demand text."""
     with pytest.raises(ValueError):
         Signal.flagged("", value=True)
     with pytest.raises(ValueError):
@@ -89,11 +93,13 @@ def test_flagged_and_unassessable_demand_text():
 
 
 def test_duplicate_dependencies_refused():
+    """Duplicate dependencies refused."""
     with pytest.raises(ReconciliationError, match="duplicate"):
         coverage([clean_dep("a"), clean_dep("a")])
 
 
 def test_missing_criterion_refused():
+    """Missing criterion refused."""
     dep = clean_dep()
     del dep.signals[CRITERIA[0]]
     with pytest.raises(ReconciliationError, match="wrong criteria"):
@@ -101,6 +107,7 @@ def test_missing_criterion_refused():
 
 
 def test_unexpected_criterion_refused():
+    """Unexpected criterion refused."""
     dep = clean_dep()
     dep.signals["novel"] = Signal.clean("measured", value=1)
     with pytest.raises(ReconciliationError, match="wrong criteria"):
@@ -108,11 +115,13 @@ def test_unexpected_criterion_refused():
 
 
 def test_zero_dependencies_refused():
+    """Zero dependencies refused."""
     with pytest.raises(ReconciliationError, match="zero dependencies"):
         artifact(deps=[])
 
 
 def test_coverage_row_that_does_not_add_up_refused():
+    """Coverage row that does not add up refused."""
     art = artifact()
     art["coverage"]["criteria"]["advisories"][State.CLEAN.value] += 1
     from model import validate_artifact
@@ -122,6 +131,7 @@ def test_coverage_row_that_does_not_add_up_refused():
 
 
 def test_dependency_list_shorter_than_coverage_refused():
+    """Dependency list shorter than coverage refused."""
     art = artifact(deps=[clean_dep("a"), clean_dep("b")])
     art["dependencies"].pop()
     from model import validate_artifact
@@ -131,6 +141,7 @@ def test_dependency_list_shorter_than_coverage_refused():
 
 
 def test_run_that_measured_nothing_refused():
+    """Run that measured nothing refused."""
     dep = clean_dep()
     for criterion in CRITERIA:
         dep.signals[criterion] = Signal.unassessable("every source was down")
@@ -139,6 +150,7 @@ def test_run_that_measured_nothing_refused():
 
 
 def test_count_flags_matches_flagged_lists():
+    """Count flags matches flagged lists."""
     dep = clean_dep()
     dep.signals["archived"] = Signal.flagged("repository is archived", True)
     art = artifact(deps=[dep])
@@ -149,6 +161,7 @@ def test_count_flags_matches_flagged_lists():
 
 
 def test_artifact_without_transitive_accounting_refused():
+    """Artifact without transitive accounting refused."""
     art = artifact()
     del art["transitive"]
     from model import validate_artifact
@@ -158,11 +171,13 @@ def test_artifact_without_transitive_accounting_refused():
 
 
 def test_unexamined_transitive_must_say_why():
+    """Unexamined transitive must say why."""
     with pytest.raises(ReconciliationError, match="say why"):
         artifact(transitive={**TRANSITIVE_NONE, "reason": None})
 
 
 def test_transitive_checked_beyond_total_refused():
+    """Transitive checked beyond total refused."""
     bad = {
         "examined": True,
         "reason": None,
@@ -179,6 +194,7 @@ def test_transitive_checked_beyond_total_refused():
 
 
 def test_transitive_flags_beyond_checked_refused():
+    """Transitive flags beyond checked refused."""
     bad = {
         "examined": True,
         "reason": "OSV was unreachable",
@@ -195,6 +211,7 @@ def test_transitive_flags_beyond_checked_refused():
 
 
 def test_transitive_flag_without_advisory_ids_refused():
+    """Transitive flag without advisory ids refused."""
     bad = {
         "examined": True,
         "reason": None,
@@ -211,6 +228,7 @@ def test_transitive_flag_without_advisory_ids_refused():
 
 
 def test_transitive_without_unverifiable_accounting_refused():
+    """Transitive without unverifiable accounting refused."""
     bad = {
         "examined": True,
         "reason": None,
@@ -244,6 +262,7 @@ def test_transitive_ledger_detects_a_dropped_entry():
 
 
 def test_transitive_checked_zero_without_reason_refused():
+    """Transitive checked zero without reason refused."""
     bad = {
         "examined": True,
         "reason": None,
@@ -260,6 +279,7 @@ def test_transitive_checked_zero_without_reason_refused():
 
 
 def test_transitive_unverifiable_must_reconcile():
+    """Transitive unverifiable must reconcile."""
     bad = {
         "examined": True,
         "reason": None,

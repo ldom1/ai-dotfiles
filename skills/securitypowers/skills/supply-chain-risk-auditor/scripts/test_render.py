@@ -94,6 +94,7 @@ def artifact(deps: list[Dependency], transitive: dict | None = None) -> dict:
 
 
 def test_render_carries_every_section():
+    """Render carries every section."""
     text = render(artifact([make_dep()], TRANSITIVE_CLEAN))
     for heading in (
         "## Summary",
@@ -112,6 +113,7 @@ def test_render_carries_every_section():
 
 
 def test_flagged_production_dependency_reaches_the_findings_table():
+    """Flagged production dependency reaches the findings table."""
     dep = make_dep("risky")
     dep.signals["archived"] = Signal.flagged("repository is archived", True)
     text = render(artifact([dep]))
@@ -120,6 +122,7 @@ def test_flagged_production_dependency_reaches_the_findings_table():
 
 
 def test_dev_none_never_renders_as_production():
+    """Dev none never renders as production."""
     dep = make_dep("gomod", eco="Go", dev=None)
     dep.signals["staleness"] = Signal.flagged("no push in 3 years", "2023-01-01")
     text = render(artifact([dep]))
@@ -129,6 +132,7 @@ def test_dev_none_never_renders_as_production():
 
 
 def test_summary_says_latest_release_when_no_lockfile_resolves():
+    """Summary says latest release when no lockfile resolves."""
     text = render(artifact([make_dep(version_source="latest-release")]))
     assert "not checked at a project-resolved version" in text
     assert "versions this project resolves" not in text
@@ -138,11 +142,13 @@ def test_summary_says_latest_release_when_no_lockfile_resolves():
 
 
 def test_summary_claims_resolution_only_when_true():
+    """Summary claims resolution only when true."""
     text = render(artifact([make_dep(version_source="lockfile")]))
     assert "checked at the versions this project resolves" in text
 
 
 def test_unknown_criterion_in_coverage_is_refused():
+    """Unknown criterion in coverage is refused."""
     art = artifact([make_dep()])
     art["coverage"]["criteria"]["novel"] = {
         "assessed_clean": 1,
@@ -154,6 +160,7 @@ def test_unknown_criterion_in_coverage_is_refused():
 
 
 def test_coverage_and_dependency_flags_must_agree():
+    """Coverage and dependency flags must agree."""
     dep = make_dep()
     dep.signals["archived"] = Signal.flagged("repository is archived", True)
     art = artifact([dep])
@@ -164,6 +171,7 @@ def test_coverage_and_dependency_flags_must_agree():
 
 
 def test_transitive_flags_require_a_rendered_section():
+    """Transitive flags require a rendered section."""
     art = artifact(
         [make_dep()],
         {
@@ -193,6 +201,7 @@ def test_transitive_flags_require_a_rendered_section():
 
 
 def test_transitive_section_states_every_outcome():
+    """Transitive section states every outcome."""
     not_examined = transitive_section({"transitive": TRANSITIVE_NONE})
     assert any("Not examined" in line for line in not_examined)
     unchecked = transitive_section(
@@ -216,6 +225,7 @@ def test_transitive_section_states_every_outcome():
 
 
 def test_download_line_is_a_distribution_not_a_boolean():
+    """Download line is a distribution not a boolean."""
     art = artifact([make_dep("a", downloads=100), make_dep("b", downloads=9000)])
     line = _download_line(art)
     assert "established for 2 of 2" in line and "`a` (100/wk)" in line
@@ -224,6 +234,7 @@ def test_download_line_is_a_distribution_not_a_boolean():
 
 
 def test_render_refuses_an_artifact_it_cannot_support():
+    """Render refuses an artifact it cannot support."""
     art = artifact([make_dep()])
     art["dependencies"] = []
     art["coverage"]["total_dependencies"] = 0
@@ -349,6 +360,7 @@ def test_code_spans_stay_copyable_while_prose_is_escaped():
 
 
 def test_third_party_text_cannot_break_the_table():
+    """Third party text cannot break the table."""
     dep = make_dep("hostile")
     dep.signals["deprecated"] = Signal.flagged(
         "deprecated by its maintainers: line one\ntry `npm i other` instead | trailing",
@@ -361,6 +373,7 @@ def test_third_party_text_cannot_break_the_table():
 
 
 def test_unverifiable_entries_are_named_never_clean():
+    """Unverifiable entries are named never clean."""
     art = artifact(
         [make_dep()],
         {

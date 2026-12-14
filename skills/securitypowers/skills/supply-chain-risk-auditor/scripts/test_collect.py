@@ -46,12 +46,14 @@ from model import Dependency, ReconciliationError, State, _validate_transitive
 
 
 def test_ranges_are_not_pins():
+    """Ranges are not pins."""
     assert _exact_npm_pin("1.2.3") == "1.2.3"
     for spec in ("^1.2.3", "~1.2", "1.x", "1.2.x", "2", "*", ">=1.0.0"):
         assert _exact_npm_pin(spec) is None, spec
 
 
 def test_non_registry_specs_classified():
+    """Non registry specs classified."""
     for spec in ("file:../local", "workspace:*", "git+https://x/y.git", "owner/repo"):
         assert _npm_spec_kind(spec) == "non-registry", spec
     assert _npm_spec_kind("npm:real@^2") == "alias"
@@ -59,6 +61,7 @@ def test_non_registry_specs_classified():
 
 
 def test_npm_alias_audits_the_target(tmp_path: Path):
+    """Npm alias audits the target."""
     (tmp_path / "package.json").write_text(
         json.dumps({"dependencies": {"my-alias": "npm:real-pkg@^2.0.0"}})
     )
@@ -68,6 +71,7 @@ def test_npm_alias_audits_the_target(tmp_path: Path):
 
 
 def test_peer_dependencies_noted_not_audited(tmp_path: Path):
+    """Peer dependencies noted not audited."""
     (tmp_path / "package.json").write_text(
         json.dumps({"dependencies": {"a": "^1"}, "peerDependencies": {"react": "^18"}})
     )
@@ -77,6 +81,7 @@ def test_peer_dependencies_noted_not_audited(tmp_path: Path):
 
 
 def test_duplicate_declaration_keeps_the_runtime_one(tmp_path: Path):
+    """Duplicate declaration keeps the runtime one."""
     (tmp_path / "package.json").write_text(
         json.dumps({"dependencies": {"a": "^1"}, "devDependencies": {"a": "^1"}})
     )
@@ -97,6 +102,7 @@ def registry_entry(name: str, version: str, **extra: object) -> dict:
 
 
 def test_npm_lockfile_closure_reads_nested_paths_and_dev(tmp_path: Path):
+    """Npm lockfile closure reads nested paths and dev."""
     (tmp_path / "package-lock.json").write_text(
         json.dumps(
             {
@@ -116,10 +122,11 @@ def test_npm_lockfile_closure_reads_nested_paths_and_dev(tmp_path: Path):
     assert source == "package-lock.json" and note is None
     assert ("npm", "inner", "3.0.0", True) in packages
     assert all(name != "linked" for _, name, _, _ in packages)
-    assert unverifiable == []
+    assert not unverifiable
 
 
 def test_npm_lockfile_git_and_hashless_entries_are_unverifiable(tmp_path: Path):
+    """Npm lockfile git and hashless entries are unverifiable."""
     (tmp_path / "package-lock.json").write_text(
         json.dumps(
             {
@@ -146,11 +153,12 @@ def test_npm_lockfile_git_and_hashless_entries_are_unverifiable(tmp_path: Path):
 
 
 def test_v1_lockfile_yields_a_note_not_a_silent_zero(tmp_path: Path):
+    """V1 lockfile yields a note not a silent zero."""
     (tmp_path / "package-lock.json").write_text(
         json.dumps({"dependencies": {"a": {"version": "1.0.0"}}})
     )
     packages, unverifiable, source, note = _npm_all_locked(tmp_path)
-    assert packages == [] and unverifiable == [] and source is None
+    assert not packages and not unverifiable and source is None
     assert note and "transitive tree was not read" in note
 
 
@@ -158,11 +166,13 @@ def test_v1_lockfile_yields_a_note_not_a_silent_zero(tmp_path: Path):
 
 
 def test_pep508_marker_does_not_fabricate_a_version():
+    """Pep508 marker does not fabricate a version."""
     version, source = _pypi_version("psutil; sys_platform == 'win32'", {}, "psutil")
     assert version is None and source == "unresolved"
 
 
 def test_pinned_version_extraction():
+    """Pinned version extraction."""
     assert _pypi_version("requests==2.19.0", {}, "requests") == ("2.19.0", "manifest-pin")
     assert _pypi_version("foo==1.0.*", {}, "foo") == (None, "unresolved")
     # pip-compile continuation and inline options end the version without corrupting it
@@ -182,6 +192,7 @@ def test_pinned_version_extraction():
 
 
 def test_requirements_filename_hints_dev(tmp_path: Path):
+    """Requirements filename hints dev."""
     (tmp_path / "requirements.txt").write_text("flask==2.0.0\n")
     # sorts before requirements.txt; a package in both must stay runtime at the
     # runtime pin, not collapse to the first-seen dev entry
@@ -199,6 +210,7 @@ def test_requirements_filename_hints_dev(tmp_path: Path):
 
 
 def test_uv_lock_closure_skips_the_project_itself(tmp_path: Path):
+    """Uv lock closure skips the project itself."""
     (tmp_path / "uv.lock").write_text(
         "\n".join(
             [
@@ -217,10 +229,11 @@ def test_uv_lock_closure_skips_the_project_itself(tmp_path: Path):
     packages, unverifiable, source, note = _uv_all_locked(tmp_path)
     assert source == "uv.lock" and note is None
     assert packages == [("PyPI", "left-pad", "1.0.0", None)]
-    assert unverifiable == []
+    assert not unverifiable
 
 
 def test_uv_lock_non_registry_sources_are_unverifiable(tmp_path: Path):
+    """Uv lock non registry sources are unverifiable."""
     (tmp_path / "uv.lock").write_text(
         "\n".join(
             [
@@ -279,6 +292,7 @@ exclude github.com/bad/mod v0.0.1
 
 
 def test_gomod_blocks_and_dev_tristate(tmp_path: Path):
+    """Gomod blocks and dev tristate."""
     (tmp_path / "go.mod").write_text(GOMOD)
     deps, notes = parse_go(tmp_path)
     assert [(d.name, d.version) for d in deps] == [("github.com/direct/one", "1.2.3")]
@@ -288,17 +302,19 @@ def test_gomod_blocks_and_dev_tristate(tmp_path: Path):
 
 
 def test_go_indirect_modules_are_the_transitive_set(tmp_path: Path):
+    """Go indirect modules are the transitive set."""
     (tmp_path / "go.mod").write_text(GOMOD)
     packages, unverifiable, source, note = _go_indirect(tmp_path)
     assert source == "go.mod" and note is None
     assert packages == [("Go", "golang.org/x/text", "0.9.0", None)]
-    assert unverifiable == []
+    assert not unverifiable
 
 
 def test_pre_117_gomod_is_not_a_closure(tmp_path: Path):
+    """Pre 117 gomod is not a closure."""
     (tmp_path / "go.mod").write_text(GOMOD.replace("go 1.21", "go 1.16"))
     packages, unverifiable, source, note = _go_indirect(tmp_path)
-    assert packages == [] and unverifiable == [] and source is None
+    assert not packages and not unverifiable and source is None
     assert note and "1.17" in note
 
 
@@ -306,6 +322,7 @@ def test_pre_117_gomod_is_not_a_closure(tmp_path: Path):
 
 
 def test_empty_advisory_answer_needs_proof_of_existence():
+    """Empty advisory answer needs proof of existence."""
     dep = Dependency(ecosystem="npm", name="ghost", version="1.0.0", exists=None)
     signal = _advisory_signal(dep, {dep.key: []})
     assert signal.state is State.UNASSESSABLE
@@ -314,6 +331,7 @@ def test_empty_advisory_answer_needs_proof_of_existence():
 
 
 def test_advisory_wording_matches_version_source():
+    """Advisory wording matches version source."""
     dep = Dependency(
         ecosystem="Go",
         name="example.com/m",
@@ -326,6 +344,7 @@ def test_advisory_wording_matches_version_source():
 
 
 def test_staleness_threshold():
+    """Staleness threshold."""
     old = (datetime.now(UTC) - timedelta(days=STALE_DAYS + 30)).isoformat()
     fresh = (datetime.now(UTC) - timedelta(days=400)).isoformat()
     assert _staleness_signal(old).state is State.FLAGGED
@@ -337,6 +356,7 @@ def test_staleness_threshold():
 
 
 def test_concentration_judgement():
+    """Concentration judgement."""
     base = {
         "provenance": False,
         "maintainers": [],
@@ -389,12 +409,14 @@ OSV = "https://api.osv.dev/v1/querybatch"
 
 
 def test_sweep_without_lockfile_is_not_examined(tmp_path: Path):
+    """Sweep without lockfile is not examined."""
     http = seeded_http(tmp_path / "cache", {})
     transitive, _ = sweep_transitive(http, tmp_path, [])
     assert transitive["examined"] is False and "lockfile" in transitive["reason"]
 
 
 def test_sweep_excludes_direct_merges_dev_and_flags(tmp_path: Path):
+    """Sweep excludes direct merges dev and flags."""
     (tmp_path / "package-lock.json").write_text(
         json.dumps(
             {
@@ -442,6 +464,7 @@ def test_sweep_excludes_direct_merges_dev_and_flags(tmp_path: Path):
 
 
 def test_sweep_osv_unreachable_reports_zero_coverage(tmp_path: Path):
+    """Sweep osv unreachable reports zero coverage."""
     (tmp_path / "package-lock.json").write_text(
         json.dumps({"packages": {"node_modules/a": registry_entry("a", "1.0.0")}})
     )
@@ -514,6 +537,7 @@ def test_go_existence_is_measured_not_asserted(tmp_path: Path):
 
 
 def test_sweep_go_modules_need_proxy_attestation(tmp_path: Path):
+    """Sweep go modules need proxy attestation."""
     (tmp_path / "go.mod").write_text(
         "module example.com/demo\n\ngo 1.21\n\nrequire (\n"
         "\tgithub.com/real/mod v1.2.3 // indirect\n"
@@ -584,6 +608,7 @@ def seed_full_project(tmp_path: Path) -> Path:
 
 
 def test_offline_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Offline end to end."""
     monkeypatch.setattr(sources, "gh_token", lambda: None)
     project = seed_full_project(tmp_path)
     artifact = collect(project, tmp_path / "cache", offline=True)
@@ -609,6 +634,7 @@ def test_offline_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 def test_every_source_unavailable_refuses_to_report(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
+    """Every source unavailable refuses to report."""
     monkeypatch.setattr(sources, "gh_token", lambda: None)
     project = tmp_path / "proj"
     project.mkdir()
@@ -618,6 +644,7 @@ def test_every_source_unavailable_refuses_to_report(
 
 
 def test_zero_dependencies_exits_nonzero(tmp_path: Path):
+    """Zero dependencies exits nonzero."""
     project = tmp_path / "empty"
     project.mkdir()
     with pytest.raises(SystemExit, match="no direct dependencies"):
