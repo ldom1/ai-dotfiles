@@ -28,15 +28,26 @@ import re
 import sys
 import tempfile
 import unicodedata
+from collections import namedtuple
+from itertools import pairwise
 
 # ponytail: regex heuristics, not a parser. No noun-cluster rule — needs POS
 # tagging to avoid constant false positives; add spaCy-backed rule if ever needed.
 # No ellipsis rule by owner's choice: technical writing sometimes earns one.
 # Irregular past participles used by the present-perfect heuristic.
-IRREGULAR_PARTICIPLES = "given|taken|made|done|found|seen|known|shown|written|built|sent|set|run|read|kept|held|left|put|cut|hit|let|shut|split|spread|begun|become|come|gone|got|gotten|lost|met|paid|said|sold|told|thought|brought|bought|caught|taught|won|worn|torn|born|drawn|grown|thrown|flown|driven|risen|chosen|broken|spoken|frozen|hidden|ridden|forgotten|fallen|eaten|beaten|understood|stood|struck|stuck|swung|hung|led|fed|bled|fled|sped|bound|wound|dug|spun|slid|bit|lit|quit"
+IRREGULAR_PARTICIPLES = (
+    "given|taken|made|done|found|seen|known|shown|written|built|sent|set|run|read|kept|held|left|pu"
+    "t|cut|hit|let|shut|split|spread|begun|become|come|gone|got|gotten|lost|met|paid|said|sold|told"
+    "|thought|brought|bought|caught|taught|won|worn|torn|born|drawn|grown|thrown|flown|driven|risen"
+    "|chosen|broken|spoken|frozen|hidden|ridden|forgotten|fallen|eaten|beaten|understood|stood|stru"
+    "ck|stuck|swung|hung|led|fed|bled|fled|sped|bound|wound|dug|spun|slid|bit|lit|quit"
+)
 
 # Preserve the original passive heuristic; perfects also include intransitive verbs.
-PASSIVE_PARTICIPLES = "given|taken|made|done|found|seen|known|shown|written|built|sent|set|run|read|kept|held|left|put"
+PASSIVE_PARTICIPLES = (
+    "given|taken|made|done|found|seen|known|shown|written|built|sent|set|run|read|kept|held|left|pu"
+    "t"
+)
 # Up to two words may stand between the modal and "have": "may not",
 # "might already", "could not possibly", "may very well".
 MODAL_PERFECT_PREFIX = re.compile(
@@ -57,7 +68,11 @@ RULES = [
         "phrasal-verb",
         "advisory-free",
         re.compile(
-            r"\b(spin(?:ning|s)? up|spun up|reach(?:ing|es|ed)? out|div(?:e|es|ing|ed) into|dove into|kick(?:ing|s|ed)? off|circl(?:e|es|ing|ed) back|touch(?:ing|es|ed)? base)\b",
+            (
+                r"\b(spin(?:ning|s)? up|spun up|reach(?:ing|es|ed)? out|div(?:e|es|ing|ed) into|dov"
+                r"e into|kick(?:ing|s|ed)? off|circl(?:e|es|ing|ed) back|touch(?:ing|es|ed)? base)"
+                r"\b"
+            ),
             re.IGNORECASE,
         ),
         "Soft phrasal verb. Use the single plain verb (start, contact, read, begin).",
@@ -66,7 +81,10 @@ RULES = [
         "marketing-adjective",
         "advisory-free",
         re.compile(
-            r"\b(seamless(?:ly)?|robust(?:ly)?|cutting-edge|effortless(?:ly)?|blazing[- ]fast|world-class|state-of-the-art|game-chang(?:ing|er))\b",
+            (
+                r"\b(seamless(?:ly)?|robust(?:ly)?|cutting-edge|effortless(?:ly)?|blazing[- ]fast|w"
+                r"orld-class|state-of-the-art|game-chang(?:ing|er))\b"
+            ),
             re.IGNORECASE,
         ),
         "Marketing adjective. Delete, or replace with the measurement that earns the claim.",
@@ -75,7 +93,10 @@ RULES = [
         "nominalization",
         "advisory-free",
         re.compile(
-            r"\b(perform|performs|performed|conduct|conducts|conducted|carry out|carries out|carried out)\s+(?:a|an|the)\s+\w+(?:tion|sion|ment|ance|ence|ysis)\b",
+            (
+                r"\b(perform|performs|performed|conduct|conducts|conducted|carry out|carries out|ca"
+                r"rried out)\s+(?:a|an|the)\s+\w+(?:tion|sion|ment|ance|ence|ysis)\b"
+            ),
             re.IGNORECASE,
         ),
         "Action frozen into a noun. Use the verb (analyze, not perform an analysis of).",
@@ -89,19 +110,24 @@ RULES = [
             + r")\b(?!\s+(?:to|for|by)\s+\w+ing)",
             re.IGNORECASE,
         ),
-        "Possible passive voice. Name the actor and use an active verb, unless the actor is unknown or irrelevant.",
+        (
+            "Possible passive voice. Name the actor and use an active verb, unless the actor is unk"
+            "nown or irrelevant."
+        ),
     ),
     (
         "present-perfect",
         "advisory",
         # modal + perfect infinitive ("may have failed") is a protected hedge, not present perfect
         re.compile(
-            r"(?<!\bmay )(?<!\bmight )(?<!\bcould )(?<!\bshould )(?<!\bwould )(?<!\bmust )\b(has|have|had)\s+(?:been\s+)?(?:\w+(?:ed|en)|"
-            + IRREGULAR_PARTICIPLES
-            + r")\b",
+            r"(?<!\bmay )(?<!\bmight )(?<!\bcould )(?<!\bshould )(?<!\bwould )(?<!\bmust )\b(has|ha"
+            r"ve|had)\s+(?:been\s+)?(?:\w+(?:ed|en)|" + IRREGULAR_PARTICIPLES + r")\b",
             re.IGNORECASE,
         ),
-        "Compound tense. Use simple past/present unless current relevance is the point (then keep and flag).",
+        (
+            "Compound tense. Use simple past/present unless current relevance is the point (then ke"
+            "ep and flag)."
+        ),
     ),
 ]
 
@@ -128,7 +154,8 @@ INLINE_CODE = re.compile(r"`[^`]*`")
 # A bare file name is code, not a verb: "verify-geometry.py" names no action.
 # The lookbehind starts a match only at the start of a token.
 FILE_NAME = re.compile(
-    r"(?<![\w./\\:-])[\w./\\:-]*[\w-]\.(?i:py|md|ps1|sh|json|ya?ml|txt|html?|js|css|R|qmd|docx|pptx|xlsx|pdf|png|svg|csv)\b"
+    r"(?<![\w./\\:-])[\w./\\:-]*[\w-]\.(?i:py|md|ps1|sh|json|ya?ml|txt|html?|js|css|R|qmd|docx|pptx"
+    r"|xlsx|pdf|png|svg|csv)\b"
 )
 BACKTICK_RUN = re.compile(r"`+")
 # A list item start at any indent, to find the content indent of its item.
@@ -169,7 +196,8 @@ INLINE_HTML_OTHER = (
 WRAPPED_TAG = re.compile(
     r"<[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*"
     r"(?:[ \t]*=[ \t]*(?:[^\s\"'=<>`]+|'[^']*'|\"[^\"]*\"))?)*"
-    r"(?:[ \t]+(?:[A-Za-z_:][A-Za-z0-9_.:-]*[ \t]*(?:=[ \t]*(?:[^\s\"'=<>`]+|'[^']*|\"[^\"]*)?)?)?)?$"
+    r"(?:[ \t]+(?:[A-Za-z_:][A-Za-z0-9_.:-]*[ \t]*(?:=[ \t]*(?:[^\s\"'=<>`]+|'[^']*|\"[^\"]*)?)?)?)"
+    r"?$"
 )
 HTML_ITEM_START = re.compile(r"<[A-Za-z!?]")
 # GitHub shows these tags as text (GFM 6.11, the tagfilter extension).
@@ -447,7 +475,8 @@ def _mask_code_spans(
             later = (lines[index] for index in range(next_index, len(lines)))
             link = _link_destination_end(line, pos, later, depth)
             if link is None or (link[0] == pos and line[pos : link[1]].strip() != ")"):
-                continue  # with no destination, a "title" is the destination: a gap this reads as no link
+                # with no destination, a "title" is the destination: a gap this reads as no link
+                continue
             if not image:
                 brackets[1] = len(stack)  # a link holds no link
             masked[pos : link[0]] = "_" * (link[0] - pos)
@@ -828,7 +857,7 @@ def _gfm_extended_autolink(text, pos, start):
 
 
 def _gfm_domain(text, start):
-    """True when GitHub reads the domain at TEXT[START:] as the domain of a link (cmark-gfm check_domain).
+    """True when GitHub reads the domain at TEXT[START:] as a link domain (cmark-gfm check_domain).
 
     The domain ends at the first character that is not a letter, a digit,
     "-", "_", "." or one after a backslash. An underscore in one of its last
@@ -857,7 +886,9 @@ def _gfm_domain(text, start):
 
 
 def _gfm_link_end(text, start, end):
-    """Return END without the trailing punctuation that GitHub leaves out of a link (cmark-gfm autolink_delim).
+    """Return END without the trailing punctuation GitHub leaves out of a link.
+
+    This follows cmark-gfm autolink_delim.
 
     TEXT[START:END] is the link from its "w" or ":". The punctuation is
     ? ! . , : * _ ~ ' ", a character reference such as "&amp;", and a ")" that
@@ -944,8 +975,8 @@ def _emphasis_runs(text):
 
     def cut(size):
         del stack[size:]
-        for key in bottoms:
-            bottoms[key] = min(bottoms[key], size)
+        for key, bottom in bottoms.items():
+            bottoms[key] = min(bottom, size)
 
     for run in EMPHASIS_RUN.finditer(text):
         start = run.start() + _escaped(text, run.start())  # a backslash makes the first marker text
@@ -1018,7 +1049,7 @@ def _sentence_starts(text, view=None, emphasis=None):
     if emphasis is None:
         emphasis = _emphasis_runs(view)
     starts = [words[0].start()]
-    for word, next_word in zip(words, words[1:]):
+    for word, next_word in pairwise(words):
         end = SENTENCE_END.search(word.group())
         if not end:
             continue
@@ -1079,7 +1110,7 @@ def _long_sentence_findings(pieces, filename, emphasis=None):
 
 
 def _wrapped_findings(prose, filename):
-    """Return the RULES findings that a line break splits: "spin" at the end of a line, "up" on the next.
+    """Return the RULES findings that a line break splits ("spin" at line end, "up" next).
 
     PROSE is one block as lint() collects it. check() reads each line on its own,
     so it finds a match that stays on one line. This joins the lines of each
@@ -1455,557 +1486,639 @@ def _markdown_table_cells(lines):
     return table_cells
 
 
-def _dangling_conjunction_findings(text, filename):
-    lines = text.splitlines()
-    findings = []
-    fence = None
-    # The content indent of the list item whose marker line opened FENCE (0: none). On
-    # GitHub such a fence ends with its item at the latest.
-    fence_container = 0
-    # True after a fence on the line of a list marker (see below). From there on, a
-    # fence that opens in a list item ends with its item, as on GitHub. Before it, such
-    # a fence can go on after the item, as in the earlier versions of this pass, so a
-    # document with no fence on a marker line keeps its findings.
-    marker_fences = False
-    # The HTML block open outside the item loop below, as _html_block_step returns it,
-    # the content indent of the list item that holds it (0: no item), and whether
-    # GitHub shows its text.
-    html_block, html_container, html_shows = None, 0, False
-    # The content indents of the list items that can still hold a line, outermost first.
-    open_items = []
-    # A paragraph is open before the line: a text line with less indent continues it
-    # (a lazy line). PARAGRAPH_INDENT is the content indent of the list item that holds
-    # the paragraph (0: no item), or None in a quote. As in cmark-gfm, type 7 cannot
-    # interrupt the paragraph on a line that is in that item too.
-    in_paragraph, paragraph_indent = False, None
+def _cannot_interrupt(item):
+    """True when the list item match cannot interrupt a paragraph: bare number or empty."""
+    return _is_bare_number(item.group("marker")) or not item.group("body").strip(" \t")
 
-    def close_items(indent):
-        """A line with INDENT ends the list items with more content indent."""
-        while open_items and open_items[-1] > indent:
-            open_items.pop()
 
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        if (
-            fence is not None
-            and fence_container
-            and line.strip(" \t")
-            and _indent_width(line) < fence_container
-        ):
-            fence = None
-        if _fence_ends_with_quote(fence, line):
-            # The quote of the fence ended: judge this line as any other line.
-            fence = None
-        if fence is None:
-            fence_container = 0
-            # A line with less indent than the item that holds the block ends the item,
-            # and the block in it. GitHub still hides the text after an open comment up to
-            # "-->", as in the item loop below.
-            if (
-                html_block is not None
-                and html_block is not HTML_COMMENT_END
-                and line.strip(" \t")
-                and _indent_width(line) < html_container
-            ):
-                html_block = None
-            open_block = html_block
-            continues = (
-                in_paragraph
-                and paragraph_indent is not None
-                and _indent_width(line) >= paragraph_indent
-            )
-            # A block starts at the indent of the list item that holds the line, not at
-            # the start of the line.
-            line_indent = _indent_width(line)
-            block_indent = next(
-                (indent for indent in reversed(open_items) if indent <= line_indent), 0
-            )
-            block_line = line.expandtabs(4)[block_indent:]
-            in_html, html_block = _html_block_step(html_block, block_line, continues)
-            if in_html and open_block is None:
-                close_items(line_indent)
-                html_container = open_items[-1] if open_items else 0
-                html_shows = _block_shows_text(html_block, block_line)
-            # An HTML block holds literal text: no fence opens in it, and outside list items
-            # no list item starts in it. In a list item, the text that GitHub shows in the
-            # block is item text, so a list marker there starts an item, as before. The
-            # block stays open after that item, so a fence line in it is still text. The
-            # line that ends the block is in the block, so no item starts on it.
-            if (
-                in_html
-                and open_block is not None
-                and html_block is not None
-                and html_shows
-                and html_container
-                and LIST_ITEM_START.match(line)
-            ):
-                in_html = False
-            if in_html:
-                in_paragraph = False
-                index += 1
+def _is_bare_number(marker):
+    """True when a list marker is a number other than 1: it cannot interrupt a paragraph."""
+    digits = marker[:-1]
+    return digits.isdigit() and digits.lstrip("0") != "1"
+
+
+class _Item:  # pylint: disable=too-many-instance-attributes  # state of one list item
+    """The lines that one list item holds, and the state used to read them."""
+
+    def __init__(self):
+        self.lines = []  # (line index, text) of the item lines that carry item text
+        self.paragraph = False  # the last line of the item is a paragraph line
+        self.html = None  # the open HTML block of the item, as _html_block_step returns it
+        self.shows = False  # GitHub shows the text of that HTML block
+        # The fence of the item, and the content indent of the item (or of the nested item)
+        # when the fence opened on the line of its marker (else 0).
+        self.fence = None
+        self.fence_indent = 0
+        # The content indent of the nested item that holds the open HTML block of the
+        # item (a list marker with a tab after it), or None.
+        self.nested_indent = None
+        # The content column of a nested empty item, or of a nested item with indented
+        # code after its marker, for a fence in it, or None.
+        self.nested_fence = None
+        # A nested list that GitHub starts in this item is the last block of the item: the
+        # item holds no paragraph of its own. nested_code: the nested item holds no
+        # paragraph, so no lazy line continues it.
+        self.nested_list = False
+        self.nested_code = False
+        self.content_indent = 0
+        self.html_column = None
+        self.fence_column = None
+        self.outer_paragraph = False
+        self.outer_indent = None
+        self.next_index = 0
+
+
+class _ConjunctionScan:  # pylint: disable=too-many-instance-attributes  # line state machine
+    """Read a document line by line and find the list items that end with "and" or "or"."""
+
+    def __init__(self, text, filename):
+        self.lines = text.splitlines()
+        self.filename = filename
+        self.findings = []
+        self.fence = None
+        # The content indent of the list item whose marker line opened FENCE (0: none). On
+        # GitHub such a fence ends with its item at the latest.
+        self.fence_container = 0
+        # True after a fence on the line of a list marker (see _start_tab_item). From there
+        # on, a fence that opens in a list item ends with its item, as on GitHub. Before it,
+        # such a fence can go on after the item, as in the earlier versions of this pass, so
+        # a document with no fence on a marker line keeps its findings.
+        self.marker_fences = False
+        # The HTML block open outside the item loop, as _html_block_step returns it, the
+        # content indent of the list item that holds it (0: no item), and whether GitHub
+        # shows its text.
+        self.html_block, self.html_container, self.html_shows = None, 0, False
+        # The content indents of the list items that can still hold a line, outermost first.
+        self.open_items = []
+        # A paragraph is open before the line: a text line with less indent continues it
+        # (a lazy line). PARAGRAPH_INDENT is the content indent of the list item that holds
+        # the paragraph (0: no item), or None in a quote. As in cmark-gfm, type 7 cannot
+        # interrupt the paragraph on a line that is in that item too.
+        self.in_paragraph, self.paragraph_indent = False, None
+        self.index = 0
+
+    def run(self):
+        """Return the findings for the whole document."""
+        while self.index < len(self.lines):
+            line = self.lines[self.index]
+            if self._block_line(line):
+                self.index += 1
                 continue
-        is_fence, fence = _fence_step(fence, line)
-        if is_fence or fence:
-            if is_fence and fence is not None:
-                close_items(_indent_width(line))
-                if marker_fences and open_items:
-                    fence_container = open_items[-1]
-            in_paragraph = False
-            index += 1
-            continue
-        start = LIST_ITEM_START.match(line)
-        if not start:
-            # A blank line has only spaces and tabs: a no-break space is text. A line
-            # with only quote markers is blank in its quote.
-            depth, content = _strip_quotes(line.expandtabs(4))
-            # A setext underline in the container of the paragraph makes it a heading,
-            # so the paragraph ends. As a lazy line it is text (CommonMark 4.3).
-            underline = (
-                in_paragraph
-                and paragraph_indent is not None
-                and not depth
-                and _indent_width(line) >= paragraph_indent
-                and SETEXT_UNDERLINE.match(content)
-            )
-            text_line = (
-                bool(content.strip(" \t")) and not NO_PARAGRAPH.match(content) and not underline
-            )
-            # A list marker with a tab after it starts an item on GitHub. The pass reads no
-            # item there, as before, but an HTML block after the marker line can be in that
-            # item, so its content indent goes on the stack, and the text of the line is a
-            # paragraph in the item. As a paragraph line, it starts an item only where a
-            # list item can interrupt the paragraph. After a fence on a marker line, a
-            # marker with nothing after it is such an item too (an empty item).
-            tab_item = (
-                None
-                if depth or underline or NO_PARAGRAPH.match(content)
-                else _tab_item(line)
-                if marker_fences
-                else LIST_ITEM_START.match(line.expandtabs(4))
-            )
-            if (
-                tab_item
-                and in_paragraph
-                and paragraph_indent is not None
-                and _indent_width(line) >= paragraph_indent
-            ):
-                tab_marker = tab_item.group("marker")
-                if (
-                    tab_marker[:-1].isdigit() and tab_marker[:-1].lstrip("0") != "1"
-                ) or not tab_item.group("body").strip(" \t"):
-                    tab_item = None
-            if line.strip(" \t") and not (in_paragraph and text_line and not depth):
-                close_items(_indent_width(line))
-                paragraph_indent = None if depth else (open_items[-1] if open_items else 0)
-            if tab_item:
-                close_items(len(tab_item.group("indent")))
-                # An empty item, or indented code after five or more columns, holds no
-                # paragraph, and the content starts one column after the marker.
-                no_paragraph = len(tab_item.group("gap")) > 4 or not tab_item.group("body").strip(
-                    " \t"
-                )
-                paragraph_indent = (
-                    tab_item.end("marker") + 1 if no_paragraph else tab_item.start("body")
-                )
-                # An empty item ends at a blank line after its marker (see below).
-                if tab_item.group("body").strip(" \t") or (
-                    index + 1 < len(lines) and lines[index + 1].strip(" \t")
-                ):
-                    open_items.append(paragraph_indent)
-                text_line = (
-                    text_line
-                    and not no_paragraph
-                    and not NO_PARAGRAPH.match(tab_item.group("body"))
-                )
-                # An HTML block or a fence can start on the line of the marker, in the item.
-                if not no_paragraph and html_block is None:
-                    tab_body = tab_item.group("body")
-                    tab_fence = _fence_step(None, " " * paragraph_indent + tab_body)[1]
-                    tab_html, html_block = _html_block_step(None, tab_body, False)
-                    if tab_fence is not None:
-                        fence, fence_container = tab_fence, paragraph_indent
-                        marker_fences = True
-                        html_block, text_line = None, False
-                    elif tab_html:
-                        html_container = paragraph_indent
-                        html_shows = _block_shows_text(html_block, tab_body)
-                        text_line = False
-            in_paragraph = text_line
-            index += 1
-            continue
+            start = LIST_ITEM_START.match(line)
+            if start:
+                self._item(line, start)
+            else:
+                self._text_line(line)
+                self.index += 1
+        return self.findings
 
+    def _close_items(self, indent):
+        """A line with INDENT ends the list items with more content indent."""
+        while self.open_items and self.open_items[-1] > indent:
+            self.open_items.pop()
+
+    def _paragraph_holds(self, line):
+        """True when LINE is in the container of the open paragraph."""
+        return (
+            self.in_paragraph
+            and self.paragraph_indent is not None
+            and _indent_width(line) >= self.paragraph_indent
+        )
+
+    def _text_follows(self, index):
+        """True when the line after INDEX has text."""
+        return index + 1 < len(self.lines) and bool(self.lines[index + 1].strip(" \t"))
+
+    def _block_line(self, line):
+        """True when LINE is in a fence or an HTML block, so it starts no item."""
+        if (
+            self.fence is not None
+            and self.fence_container
+            and line.strip(" \t")
+            and _indent_width(line) < self.fence_container
+        ):
+            self.fence = None
+        if _fence_ends_with_quote(self.fence, line):
+            # The quote of the fence ended: judge this line as any other line.
+            self.fence = None
+        if self.fence is None:
+            self.fence_container = 0
+            if self._html_block_line(line):
+                self.in_paragraph = False
+                return True
+        is_fence, self.fence = _fence_step(self.fence, line)
+        if not (is_fence or self.fence):
+            return False
+        if is_fence and self.fence is not None:
+            self._close_items(_indent_width(line))
+            if self.marker_fences and self.open_items:
+                self.fence_container = self.open_items[-1]
+        self.in_paragraph = False
+        return True
+
+    def _html_block_ended_by_indent(self, line):
+        """True when LINE has less indent than the item that holds the open HTML block.
+
+        The line ends the item, and the block in it. GitHub still hides the text after
+        an open comment up to "-->".
+        """
+        return (
+            self.html_block is not None
+            and self.html_block is not HTML_COMMENT_END
+            and bool(line.strip(" \t"))
+            and _indent_width(line) < self.html_container
+        )
+
+    def _html_block_line(self, line):
+        """Advance the open HTML block over LINE; True when LINE is text of an HTML block.
+
+        An HTML block holds literal text: no fence opens in it, and outside list items
+        no list item starts in it. In a list item, the text that GitHub shows in the
+        block is item text, so a list marker there starts an item. The block stays open
+        after that item, so a fence line in it is still text. The line that ends the
+        block is in the block, so no item starts on it.
+        """
+        if self._html_block_ended_by_indent(line):
+            self.html_block = None
+        open_block = self.html_block
+        line_indent = _indent_width(line)
+        # A block starts at the indent of the list item that holds the line, not at the
+        # start of the line.
+        block_indent = next((i for i in reversed(self.open_items) if i <= line_indent), 0)
+        block_line = line.expandtabs(4)[block_indent:]
+        in_html, self.html_block = _html_block_step(
+            self.html_block, block_line, self._paragraph_holds(line)
+        )
+        if in_html and open_block is None:
+            self._close_items(line_indent)
+            self.html_container = self.open_items[-1] if self.open_items else 0
+            self.html_shows = _block_shows_text(self.html_block, block_line)
+        item_text = (
+            open_block is not None
+            and self.html_block is not None
+            and self.html_shows
+            and self.html_container
+            and LIST_ITEM_START.match(line)
+        )
+        return in_html and not item_text
+
+    def _text_line(self, line):
+        """Update the paragraph and list state for a line that starts no list item."""
+        # A blank line has only spaces and tabs: a no-break space is text. A line with only
+        # quote markers is blank in its quote.
+        depth, content = _strip_quotes(line.expandtabs(4))
+        # A setext underline in the container of the paragraph makes it a heading, so the
+        # paragraph ends. As a lazy line it is text (CommonMark 4.3).
+        underline = self._paragraph_holds(line) and not depth and SETEXT_UNDERLINE.match(content)
+        text_line = bool(content.strip(" \t")) and not NO_PARAGRAPH.match(content) and not underline
+        # A list marker with a tab after it starts an item on GitHub. The pass reads no item
+        # there, as before, but an HTML block after the marker line can be in that item, so
+        # its content indent goes on the stack, and the text of the line is a paragraph in
+        # the item. As a paragraph line, it starts an item only where a list item can
+        # interrupt the paragraph. After a fence on a marker line, a marker with nothing
+        # after it is such an item too (an empty item).
+        tab_item = None
+        if not (depth or underline or NO_PARAGRAPH.match(content)):
+            tab_item = (
+                _tab_item(line) if self.marker_fences else LIST_ITEM_START.match(line.expandtabs(4))
+            )
+        if tab_item and self._paragraph_holds(line) and _cannot_interrupt(tab_item):
+            tab_item = None
+        if line.strip(" \t") and not (self.in_paragraph and text_line and not depth):
+            self._close_items(_indent_width(line))
+            self.paragraph_indent = (
+                None if depth else (self.open_items[-1] if self.open_items else 0)
+            )
+        if tab_item:
+            text_line = self._start_tab_item(tab_item, text_line)
+        self.in_paragraph = text_line
+
+    def _start_tab_item(self, tab_item, text_line):
+        """Open the item of a marker with a tab after it; return the new TEXT_LINE."""
+        self._close_items(len(tab_item.group("indent")))
+        body = tab_item.group("body")
+        # An empty item, or indented code after five or more columns, holds no paragraph,
+        # and the content starts one column after the marker.
+        no_paragraph = len(tab_item.group("gap")) > 4 or not body.strip(" \t")
+        self.paragraph_indent = (
+            tab_item.end("marker") + 1 if no_paragraph else tab_item.start("body")
+        )
+        # An empty item ends at a blank line after its marker.
+        if body.strip(" \t") or self._text_follows(self.index):
+            self.open_items.append(self.paragraph_indent)
+        text_line = text_line and not no_paragraph and not NO_PARAGRAPH.match(body)
+        # An HTML block or a fence can start on the line of the marker, in the item.
+        if not no_paragraph and self.html_block is None and self._marker_line_block(body):
+            return False
+        return text_line
+
+    def _marker_line_block(self, body):
+        """Start a fence or an HTML block on the marker line; True when one starts."""
+        fence = _fence_step(None, " " * self.paragraph_indent + body)[1]
+        started, self.html_block = _html_block_step(None, body, False)
+        if fence is not None:
+            self.fence, self.fence_container = fence, self.paragraph_indent
+            self.marker_fences = True
+            self.html_block = None
+            return True
+        if started:
+            self.html_container = self.paragraph_indent
+            self.html_shows = _block_shows_text(self.html_block, body)
+            return True
+        return False
+
+    def _item(self, line, start):
+        """Read the list item that starts on LINE; report it when it ends with a conjunction."""
+        item = self._open_item(line, start)
+        while item.next_index < len(self.lines):
+            if not self._item_line(item, self.lines[item.next_index]):
+                break
+        # A list marker in a block of the item whose text GitHub shows ends the item, as
+        # before, but on GitHub the block goes on. Hand it on, so that the lines after the
+        # next item are still in it.
+        after = self.lines[item.next_index] if item.next_index < len(self.lines) else None
+        if (
+            item.html is not None
+            and after is not None
+            and LIST_ITEM_START.match(after)
+            and _indent_width(after) >= item.content_indent
+        ):
+            self.html_block, self.html_container = item.html, item.content_indent
+            self.html_shows = item.shows
+        # The line after the item can continue the last paragraph of the item.
+        self.in_paragraph = item.paragraph
+        self.paragraph_indent = item.outer_indent if item.outer_paragraph else item.content_indent
+        self._report(item, start)
+        self.index = item.next_index
+
+    def _open_item(self, line, start):
+        """Return the _Item for the list item that starts on LINE."""
+        marker, body = start.group("marker"), start.group("body")
         # A list item that starts with a number other than 1, and an empty list item,
         # cannot interrupt a paragraph (CommonMark 5.2): GitHub reads the line as text of
         # the paragraph. An empty "-" item there is a setext underline, so the paragraph
         # ends. The pass still reads the lines of the item, but with no HTML block in them
         # (they are paragraph text), and after the item the paragraph stays open in its
         # container. The item is not open for later lines.
-        marker, body = start.group("marker"), start.group("body")
-        outer_paragraph = (
-            in_paragraph
-            and paragraph_indent is not None
-            and _indent_width(line) >= paragraph_indent
-            and (
-                (marker[:-1].isdigit() and marker[:-1].lstrip("0") != "1")
-                or (not body.strip(" \t") and marker != "-")
-            )
+        holds = self._paragraph_holds(line)
+        item = _Item()
+        item.outer_paragraph = holds and (
+            _is_bare_number(marker) or (not body.strip(" \t") and marker != "-")
         )
-        outer_indent = paragraph_indent
-        # An empty "-" item there is a setext underline on GitHub: no item.
-        underline = (
-            in_paragraph
-            and paragraph_indent is not None
-            and _indent_width(line) >= paragraph_indent
-            and marker == "-"
-            and not body.strip(" \t")
-        )
-        close_items(len(start.group("indent")))
-        # After five or more spaces the text is indented code, and the content column
-        # is one space after the marker (CommonMark 5.2).
+        item.outer_indent = self.paragraph_indent
+        underline = holds and marker == "-" and not body.strip(" \t")
+        self._close_items(len(start.group("indent")))
+        # After five or more spaces the text is indented code, and the content column is
+        # one space after the marker (CommonMark 5.2).
         gap = len(start.group("gap"))
         if gap > 4 and body.strip(" \t"):
             gap = 1
-        content_indent = len(start.group("indent")) + len(start.group("marker")) + gap
-        # A list marker in an open HTML block around the item is text of the block on
-        # GitHub, so the item is not open for later lines (see the item loop below).
-        # After five or more columns, or in an empty item, the content of the item starts
-        # one column after the marker (CommonMark 5.2), so an HTML block there is in it.
-        # A tab in the gap goes to the next tab stop. Indented code is no paragraph.
+        item.content_indent = len(start.group("indent")) + len(start.group("marker")) + gap
         expanded = LIST_ITEM_START.match(line.expandtabs(4))
-        # After five or more columns the body is no item text: it is indented code, or
-        # text of a paragraph outside list items. In an open HTML block, and in a
-        # paragraph of a list item, it is item text.
+        # After five or more columns the body is no item text: it is indented code, or text
+        # of a paragraph outside list items. In an open HTML block, and in a paragraph of a
+        # list item, it is item text.
         code_body = (
             len(expanded.group("gap")) > 4
-            and html_block is None
-            and not (outer_paragraph and outer_indent)
+            and self.html_block is None
+            and not (item.outer_paragraph and item.outer_indent)
         )
         # After indented code, also with a tab in the gap, a line of the item can start an
         # HTML block from one column after the marker (CommonMark 5.2), or None: from the
         # content indent. A line with four or more columns more is indented code.
-        html_column = expanded.end("marker") + 1 if code_body else None
-        # The content column of the item on GitHub, for a fence in the item (see the
-        # fence step below), or None. An empty item ends at a blank line after its marker,
-        # so it holds no later line.
-        fence_column = None
-        if not outer_paragraph and not underline and html_block is None:
+        item.html_column = expanded.end("marker") + 1 if code_body else None
+        # The content column of the item on GitHub, for a fence in the item, or None. An
+        # empty item ends at a blank line after its marker, so it holds no later line.
+        if not item.outer_paragraph and not underline and self.html_block is None:
             item_indent = expanded.start("body")
-            if code_body or not body.strip(" \t"):
+            if code_body or not body.strip(" \\t"):
                 item_indent = expanded.end("marker") + 1
-            if body.strip(" \t") or (index + 1 < len(lines) and lines[index + 1].strip(" \t")):
-                open_items.append(item_indent)
-                fence_column = item_indent
-        # An HTML block can start on the line of the marker. It is in the item, and it
-        # ends when the item ends. After five or more spaces the text is indented code.
-        body_html, item_html, item_shows = False, None, False
-        # A fence can open on the line of the marker too. It is in the item, and it ends
-        # with the item at the latest.
-        body_fence = None
-        # In an open HTML block around the item, the body is text of that block.
-        if html_block is None and not outer_paragraph and len(start.group("gap")) <= 4:
+            if body.strip(" \\t") or self._text_follows(self.index):
+                self.open_items.append(item_indent)
+                item.fence_column = item_indent
+        self._open_item_body(item, start, expanded, code_body)
+        item.next_index = self.index + 1
+        return item
+
+    def _open_item_body(self, item, start, expanded, code_body):
+        """Read the body of the marker line: a fence or an HTML block can start there."""
+        body = start.group("body")
+        # An HTML block can start on the line of the marker. It is in the item, and it ends
+        # when the item ends. A fence can open there too, and it ends with the item at the
+        # latest. In an open HTML block around the item, the body is text of that block.
+        body_html, body_fence = False, None
+        if self.html_block is None and not item.outer_paragraph and len(start.group("gap")) <= 4:
             # After five or more columns (a tab goes to the next tab stop), the text is
             # indented code, not a fence.
             if not code_body:
-                body_fence = _fence_step(None, " " * content_indent + body)[1]
-            marker_fences = marker_fences or body_fence is not None
+                body_fence = _fence_step(None, " " * item.content_indent + body)[1]
+            self.marker_fences = self.marker_fences or body_fence is not None
             if body_fence is None:
-                body_html, item_html = _html_block_step(None, body, False)
-                item_shows = _block_shows_text(item_html, body)
+                body_html, item.html = _html_block_step(None, body, False)
+                item.shows = _block_shows_text(item.html, body)
             else:
-                # The item holds the fence from the column where its body starts, also
-                # after a tab in the gap, and it ends with the first line with less indent.
-                content_indent = expanded.start("body")
-        item_paragraph = outer_paragraph or (
-            bool(body.strip(" \t"))
+                # The item holds the fence from the column where its body starts, also after
+                # a tab in the gap, and it ends with the first line with less indent.
+                item.content_indent = expanded.start("body")
+        item.paragraph = item.outer_paragraph or (
+            bool(body.strip(" \\t"))
             and not body_html
             and body_fence is None
             and not code_body
             and not NO_PARAGRAPH.match(body)
         )
-        # A block of code or hidden text that stays open shows no item text (see below),
-        # and the line that opens a fence, or indented code after the marker, is no item
-        # text.
-        item_lines = (
-            [] if (item_html and not item_shows) or body_fence or code_body else [(index, body)]
-        )
-        next_index = index + 1
-        # The fence of the item, and the content indent of the item (or of the nested
-        # item, see below) when the fence opened on the line of its marker (else 0).
-        item_fence, fence_indent = body_fence, content_indent if body_fence else 0
-        # The content indent of the nested item that holds the open HTML block of the
-        # item (a list marker with a tab after it, see below), or None.
-        nested_indent = None
-        # The content column of a nested empty item, or of a nested item with indented
-        # code after its marker (see below), for a fence in it, or None.
-        nested_fence = None
-        # A nested list that GitHub starts in this item (see below) is the last block of
-        # the item: the item holds no paragraph of its own, so an empty item or any number
-        # can start a nested item there. nested_code: the nested item holds no paragraph
-        # (it is empty, or it holds indented code), so no lazy line continues it.
-        nested_list = nested_code = False
-        while next_index < len(lines):
-            candidate = lines[next_index]
-            # An open HTML block around this item (a list marker in it started the item,
-            # see above) goes on over the lines of the item, as raw item text, up to a
-            # blank line, its end pattern or a line with less indent than its container.
-            if html_block is not None:
-                if candidate.strip(" \t") and _indent_width(candidate) < html_container:
-                    html_block = None
-                else:
-                    in_outer_html, html_block = _html_block_step(html_block, candidate, False)
-                    if html_block is None:
-                        # The block ended. GitHub reads the next lines in its container.
-                        content_indent = html_container
-                    if in_outer_html:
-                        # The line that ends the block is in it, also after a list marker.
-                        if html_block is not None and not _is_list_continuation(
-                            candidate, content_indent
-                        ):
-                            break
-                        item_lines.append((next_index, candidate))
-                        item_paragraph = False
-                        next_index += 1
-                        continue
-            if _fence_ends_with_quote(item_fence, candidate):
-                # The quote of the fence ended: judge this line as any other line.
-                item_fence = None
-            if nested_list and candidate.strip(" \t"):
-                column = nested_indent if nested_indent is not None else nested_fence
-                if column is not None and _indent_width(candidate) >= column:
-                    # A line of the nested item: indented code goes on, text is a paragraph.
-                    if nested_fence is not None and nested_code:
-                        nested_code = _indent_width(candidate) >= nested_fence + 4
-                elif not _tab_item(candidate):
-                    # A line outside the nested item ends the nested list, unless it goes
-                    # on with the paragraph of the nested item (a lazy line) or starts the
-                    # next nested item. The line is in this item, not in a paragraph, so
-                    # any block starts there, also an HTML block of type 7.
-                    text = " " * max(
-                        0, _indent_width(candidate) - content_indent
-                    ) + candidate.lstrip(" \t")
-                    nested_list = (
-                        item_paragraph
-                        and not nested_code
-                        and not NO_PARAGRAPH.match(text)
-                        and not text.lstrip(" ").startswith(">")
-                        and not _fence_step(None, text)[0]
-                        and not _html_block_step(None, text, False)[0]
-                    )
-            # A line with less indent than the nested item (see below) ends that item, and
-            # the HTML block in it. GitHub still hides an open comment up to "-->".
-            if (
-                nested_indent is not None
-                and candidate.strip(" \t")
-                and _indent_width(candidate) < nested_indent
-            ):
-                nested_indent = None
-                if item_html is not HTML_COMMENT_END:
-                    item_html = None
-            if (
-                nested_fence is not None
-                and candidate.strip(" \t")
-                and _indent_width(candidate) < nested_fence
-            ):
-                nested_fence = None
-            # A fence from the line of a marker ends with its item at the latest.
-            if (
-                item_fence is not None
-                and fence_indent
-                and candidate.strip(" \t")
-                and _indent_width(candidate) < fence_indent
-            ):
-                item_fence, fence_indent = None, 0
-            if item_html is HTML_COMMENT_END:
-                # GitHub hides the text from "<!--" up to "-->", also over the end of the
-                # item and over the next items. The text after "-->" joins this item. No
-                # item, block or fence starts in the comment.
-                end = HTML_COMMENT_END.search(candidate)
-                if end:
-                    item_html = None
-                    # spaces keep the columns
-                    item_lines.append((next_index, " " * end.end() + candidate[end.end() :]))
-                item_paragraph = False
-                next_index += 1
-                continue
-            in_html = hidden = False
-            if item_fence is None and not outer_paragraph:
-                if candidate.strip() and _indent_width(candidate) < content_indent:
-                    item_html = None  # the line ends the item, and the HTML block in it
-                else:
-                    # The item holds its lines from the content indent on, and the nested
-                    # item from its content indent on.
-                    open_block = item_html
-                    rest = candidate.expandtabs(4)[nested_indent or html_column or content_indent :]
-                    line_paragraph = item_paragraph
-                    # A list marker with a tab after it starts no item for the pass, as
-                    # before: its line is a line of this item. On GitHub it starts a nested
-                    # item, and an HTML block can start on its line, in that item (as in the
-                    # text branch above). A number other than 1 cannot interrupt the paragraph.
-                    # An empty item (also with nothing after the marker), and an item with
-                    # indented code after five or more columns, hold their lines from one
-                    # column after the marker on GitHub. The pass keeps that column only for
-                    # a fence in the item (see the fence step below). An empty item cannot
-                    # interrupt the paragraph either (an empty "-" is a setext underline), and
-                    # it ends at a blank line after its marker. After a nested item, the
-                    # paragraph is that of the nested item (see nested_list above).
-                    nested = (
-                        None
-                        if open_block is not None or LIST_ITEM_START.match(candidate)
-                        else _tab_item(candidate)
-                    )
-                    empty = nested is not None and not nested.group("body").strip(" \t")
-                    own_paragraph = item_paragraph and not nested_list
-                    if (
-                        nested
-                        and (empty or len(nested.group("gap")) > 4)
-                        and not (
-                            own_paragraph
-                            and (
-                                empty
-                                or (
-                                    nested.group("marker")[:-1].isdigit()
-                                    and nested.group("marker")[:-1].lstrip("0") != "1"
-                                )
-                            )
-                        )
-                        and not (
-                            empty
-                            and not (
-                                next_index + 1 < len(lines) and lines[next_index + 1].strip(" \t")
-                            )
-                        )
-                    ):
-                        nested_fence = nested.end("marker") + 1
-                        nested_list = nested_code = True
-                    elif (
-                        nested
-                        and len(nested.group("gap")) <= 4
-                        and nested.group("body").strip(" \t")
-                    ):
-                        nested_marker = nested.group("marker")
-                        if not (
-                            own_paragraph
-                            and nested_marker[:-1].isdigit()
-                            and nested_marker[:-1].lstrip("0") != "1"
-                        ):
-                            nested_list, nested_code = True, False
-                            nested_indent = nested.start("body")
-                            nested_body = nested.group("body")
-                            item_fence = _fence_step(None, " " * nested_indent + nested_body)[1]
-                            if item_fence is not None:
-                                fence_indent, marker_fences = nested_indent, True
-                            elif _html_block_step(None, nested_body, False)[0]:
-                                rest, line_paragraph = nested_body, False
-                    in_html, item_html = _html_block_step(open_block, rest, line_paragraph)
-                    if in_html and open_block is None:
-                        item_shows = _block_shows_text(item_html, rest)
-                    # A <pre> block holds code, and GitHub hides a comment and a "<?", "<!X"
-                    # or CDATA block. As in a fence, the lines of such a block, from its
-                    # first line up to its last line, are no item text, and no list item
-                    # starts there. The last line can show text after the end of the block.
-                    # (An open end pattern is not None or False.)
-                    hidden = bool(item_html) and not item_shows
-            if hidden:
-                item_paragraph = False
-                next_index += 1
-                continue
-            # A line outside the item ends it, also when it opens a fence. The line that ends
-            # an HTML block of the item is in the block, also after a list marker.
-            if (
-                item_fence is None
-                and not _is_list_continuation(candidate, content_indent)
-                and not (in_html and item_html is None)
-            ):
-                break
-            # Fence delimiters are state markers, not meaningful item lines.
-            # In an HTML block, a fence line is text.
-            if not in_html:
-                is_fence, item_fence = _fence_step(item_fence, candidate)
-                if item_fence is None:
-                    fence_indent = 0
-                elif is_fence and marker_fences and not outer_paragraph:
-                    # After a fence on a marker line, a fence ends with its item (see above).
-                    fence_indent = nested_indent if nested_indent is not None else content_indent
-                    # On GitHub the item holds its lines from its content column on: one column
-                    # after the marker in an empty item or after indented code, and after a tab
-                    # in the gap at the next tab stop. A fence line from that column on, with
-                    # less than four columns more indent, is a fence of the item there. A fence
-                    # line with less indent ends the item, and the fence opens after it.
-                    # In such a nested item, empty or with indented code, the column is that
-                    # of the nested item (see above).
-                    item_column = fence_column if nested_fence is None else nested_fence
-                    if nested_indent is None and item_column is not None:
-                        if item_column <= _indent_width(candidate) < item_column + 4:
-                            fence_indent = item_column
-                        elif _indent_width(candidate) < item_column:
-                            item_fence, fence_indent = None, 0
-                            break
-                if is_fence or item_fence:
-                    item_paragraph = False
-                    next_index += 1
-                    continue
-            item_lines.append((next_index, candidate))
-            item_paragraph = (
-                not in_html
-                and bool(candidate.strip(" \t"))
-                and not NO_PARAGRAPH.match(
-                    candidate.expandtabs(4)[nested_indent or content_indent :]
-                )
-            )
-            next_index += 1
-        # A list marker in a block of the item whose text GitHub shows ends the item, as
-        # before, but on GitHub the block goes on. Hand it on, so that the lines after the
-        # next item are still in it.
-        if (
-            item_html is not None
-            and next_index < len(lines)
-            and LIST_ITEM_START.match(lines[next_index])
-            and _indent_width(lines[next_index]) >= content_indent
-        ):
-            html_block, html_container, html_shows = item_html, content_indent, item_shows
-        # The line after the item can continue the last paragraph of the item.
-        in_paragraph = item_paragraph
-        paragraph_indent = outer_indent if outer_paragraph else content_indent
+        # A block of code or hidden text that stays open shows no item text, and the line
+        # that opens a fence, or indented code after the marker, is no item text.
+        if (item.html and not item.shows) or body_fence or code_body:
+            item.lines = []
+        else:
+            item.lines = [(self.index, body)]
+        item.fence = body_fence
+        item.fence_indent = item.content_indent if body_fence else 0
 
+    def _item_line(self, item, candidate):
+        """Read the line CANDIDATE after the marker line; False when the item ended."""
+        if self.html_block is not None:
+            outer = self._outer_html_line(item, candidate)
+            if outer is not None:
+                return outer
+        if _fence_ends_with_quote(item.fence, candidate):
+            # The quote of the fence ended: judge this line as any other line.
+            item.fence = None
+        if item.nested_list and candidate.strip(" \\t"):
+            self._nested_list_line(item, candidate)
+        self._end_nested_blocks(item, candidate)
+        if item.html is HTML_COMMENT_END:
+            self._hidden_comment_line(item, candidate)
+            return True
+        in_html, hidden = self._classify_line(item, candidate)
+        if hidden:
+            item.paragraph = False
+            item.next_index += 1
+            return True
+        # A line outside the item ends it, also when it opens a fence. The line that ends an
+        # HTML block of the item is in the block, also after a list marker.
+        if (
+            item.fence is None
+            and not _is_list_continuation(candidate, item.content_indent)
+            and not (in_html and item.html is None)
+        ):
+            return False
+        # Fence delimiters are state markers, not meaningful item lines. In an HTML block,
+        # a fence line is text.
+        if not in_html:
+            fenced = self._item_fence_line(item, candidate)
+            if fenced is not None:
+                return fenced
+        item.lines.append((item.next_index, candidate))
+        rest = candidate.expandtabs(4)[item.nested_indent or item.content_indent :]
+        item.paragraph = (
+            not in_html and bool(candidate.strip(" \\t")) and not NO_PARAGRAPH.match(rest)
+        )
+        item.next_index += 1
+        return True
+
+    def _outer_html_line(self, item, candidate):
+        """Read CANDIDATE in the HTML block around the item.
+
+        An open HTML block around this item (a list marker in it started the item) goes
+        on over the lines of the item, as raw item text, up to a blank line, its end
+        pattern or a line with less indent than its container. Return None to read the
+        line as an item line, True when it is consumed, False when the item ended.
+        """
+        if candidate.strip(" \\t") and _indent_width(candidate) < self.html_container:
+            self.html_block = None
+            return None
+        in_outer_html, self.html_block = _html_block_step(self.html_block, candidate, False)
+        if self.html_block is None:
+            # The block ended. GitHub reads the next lines in its container.
+            item.content_indent = self.html_container
+        if not in_outer_html:
+            return None
+        # The line that ends the block is in it, also after a list marker.
+        if self.html_block is not None and not _is_list_continuation(
+            candidate, item.content_indent
+        ):
+            return False
+        item.lines.append((item.next_index, candidate))
+        item.paragraph = False
+        item.next_index += 1
+        return True
+
+    def _nested_list_line(self, item, candidate):
+        """Update the nested list of the item for a line with text."""
+        column = item.nested_indent if item.nested_indent is not None else item.nested_fence
+        if column is not None and _indent_width(candidate) >= column:
+            # A line of the nested item: indented code goes on, text is a paragraph.
+            if item.nested_fence is not None and item.nested_code:
+                item.nested_code = _indent_width(candidate) >= item.nested_fence + 4
+        elif not _tab_item(candidate):
+            # A line outside the nested item ends the nested list, unless it goes on with the
+            # paragraph of the nested item (a lazy line) or starts the next nested item. The
+            # line is in this item, not in a paragraph, so any block starts there, also an
+            # HTML block of type 7.
+            text = " " * max(0, _indent_width(candidate) - item.content_indent)
+            text += candidate.lstrip(" \\t")
+            item.nested_list = (
+                item.paragraph
+                and not item.nested_code
+                and not NO_PARAGRAPH.match(text)
+                and not text.lstrip(" ").startswith(">")
+                and not _fence_step(None, text)[0]
+                and not _html_block_step(None, text, False)[0]
+            )
+
+    @staticmethod
+    def _end_nested_blocks(item, candidate):
+        """A line with less indent than a nested block of the item ends that block."""
+        if not candidate.strip(" \\t"):
+            return
+        indent = _indent_width(candidate)
+        # A line with less indent than the nested item ends that item, and the HTML block
+        # in it. GitHub still hides an open comment up to "-->".
+        if item.nested_indent is not None and indent < item.nested_indent:
+            item.nested_indent = None
+            if item.html is not HTML_COMMENT_END:
+                item.html = None
+        if item.nested_fence is not None and indent < item.nested_fence:
+            item.nested_fence = None
+        # A fence from the line of a marker ends with its item at the latest.
+        if item.fence is not None and item.fence_indent and indent < item.fence_indent:
+            item.fence, item.fence_indent = None, 0
+
+    @staticmethod
+    def _hidden_comment_line(item, candidate):
+        """Read a line inside a comment that hides the text up to "-->".
+
+        GitHub hides the text from "<!--" up to "-->", also over the end of the item and
+        over the next items. The text after "-->" joins this item. No item, block or fence
+        starts in the comment.
+        """
+        end = HTML_COMMENT_END.search(candidate)
+        if end:
+            item.html = None
+            # spaces keep the columns
+            item.lines.append((item.next_index, " " * end.end() + candidate[end.end() :]))
+        item.paragraph = False
+        item.next_index += 1
+
+    def _classify_line(self, item, candidate):
+        """Return (in_html, hidden) for CANDIDATE, and update the HTML block of the item."""
+        if item.fence is not None or item.outer_paragraph:
+            return False, False
+        if candidate.strip() and _indent_width(candidate) < item.content_indent:
+            item.html = None  # the line ends the item, and the HTML block in it
+            return False, False
+        # The item holds its lines from the content indent on, and the nested item from its
+        # content indent on.
+        open_block = item.html
+        rest = candidate.expandtabs(4)[
+            item.nested_indent or item.html_column or item.content_indent :
+        ]
+        line_paragraph = item.paragraph
+        # A list marker with a tab after it starts no item for the pass, as before: its line
+        # is a line of this item. On GitHub it starts a nested item, and an HTML block can
+        # start on its line, in that item (as in _text_line).
+        nested = None
+        if open_block is None and not LIST_ITEM_START.match(candidate):
+            nested = _tab_item(candidate)
+        body = self._nested_item(item, nested)
+        if body is not None:
+            rest, line_paragraph = body, False
+        in_html, item.html = _html_block_step(open_block, rest, line_paragraph)
+        if in_html and open_block is None:
+            item.shows = _block_shows_text(item.html, rest)
+        # A <pre> block holds code, and GitHub hides a comment and a "<?", "<!X" or CDATA
+        # block. As in a fence, the lines of such a block, from its first line up to its last
+        # line, are no item text, and no list item starts there. The last line can show text
+        # after the end of the block. (An open end pattern is not None or False.)
+        return in_html, bool(item.html) and not item.shows
+
+    def _nested_item(self, item, nested):
+        """Update the nested item for a marker line NESTED; return its body when a block starts."""
+        # An empty item (also with nothing after the marker), and an item with indented code
+        # after five or more columns, hold their lines from one column after the marker on
+        # GitHub. The pass keeps that column only for a fence in the item. An empty item
+        # cannot interrupt the paragraph either (an empty "-" is a setext underline), and it
+        # ends at a blank line after its marker. After a nested item, the paragraph is that
+        # of the nested item (see _nested_list_line).
+        empty = nested is not None and not nested.group("body").strip(" \\t")
+        own_paragraph = item.paragraph and not item.nested_list
+        if self._nested_code_item(item, nested, empty, own_paragraph):
+            item.nested_fence = nested.end("marker") + 1
+            item.nested_list = item.nested_code = True
+        elif nested and len(nested.group("gap")) <= 4 and nested.group("body").strip(" \\t"):
+            return self._nested_marker_item(item, nested, own_paragraph)
+        return None
+
+    def _nested_code_item(self, item, nested, empty, own_paragraph):
+        """True when NESTED is an empty item or one with indented code after its marker."""
+        if not nested or not (empty or len(nested.group("gap")) > 4):
+            return False
+        if own_paragraph and (empty or _is_bare_number(nested.group("marker"))):
+            return False
+        return not (empty and not self._text_follows(item.next_index))
+
+    def _nested_marker_item(self, item, nested, own_paragraph):
+        """Start the nested item NESTED; return its body when an HTML block starts there."""
+        if own_paragraph and _is_bare_number(nested.group("marker")):
+            return None
+        item.nested_list, item.nested_code = True, False
+        item.nested_indent = nested.start("body")
+        body = nested.group("body")
+        item.fence = _fence_step(None, " " * item.nested_indent + body)[1]
+        if item.fence is not None:
+            item.fence_indent, self.marker_fences = item.nested_indent, True
+        elif _html_block_step(None, body, False)[0]:
+            return body
+        return None
+
+    def _item_fence_line(self, item, candidate):
+        """Read a fence line of the item; None when CANDIDATE is no fence line."""
+        is_fence, item.fence = _fence_step(item.fence, candidate)
+        if item.fence is None:
+            item.fence_indent = 0
+        elif (
+            is_fence
+            and self.marker_fences
+            and not item.outer_paragraph
+            and not self._marker_fence_indent(item, candidate)
+        ):
+            return False
+        if is_fence or item.fence:
+            item.paragraph = False
+            item.next_index += 1
+            return True
+        return None
+
+    @staticmethod
+    def _marker_fence_indent(item, candidate):
+        """Set the indent that ends the fence of the item; False when the item ended.
+
+        After a fence on a marker line, a fence ends with its item. On GitHub the item
+        holds its lines from its content column on: one column after the marker in an
+        empty item or after indented code, and after a tab in the gap at the next tab
+        stop. A fence line from that column on, with less than four columns more indent,
+        is a fence of the item there. A fence line with less indent ends the item, and
+        the fence opens after it. In such a nested item, empty or with indented code, the
+        column is that of the nested item.
+        """
+        item.fence_indent = (
+            item.nested_indent if item.nested_indent is not None else item.content_indent
+        )
+        column = item.fence_column if item.nested_fence is None else item.nested_fence
+        if item.nested_indent is None and column is not None:
+            indent = _indent_width(candidate)
+            if column <= indent < column + 4:
+                item.fence_indent = column
+            elif indent < column:
+                item.fence, item.fence_indent = None, 0
+                return False
+        return True
+
+    def _report(self, item, start):
+        """Add a finding when the last line of text of the item ends with "and" or "or"."""
         meaningful = []
-        for line_index, item_line in item_lines:
+        for line_index, item_line in item.lines:
             # Preserve code spans as neutral operands while ignoring their contents.
             cleaned = INLINE_CODE.sub(" CODE ", item_line).strip()
             if cleaned:
                 meaningful.append((line_index, cleaned))
-        if meaningful:
-            end_line_index, end_line = meaningful[-1]
-            conjunction = CONJUNCTION_END.search(end_line)
+        if not meaningful:
+            return
+        end_line_index, end_line = meaningful[-1]
+        if not CONJUNCTION_END.search(end_line):
+            return
+        if end_line_index == self.index:
+            finding_line = self.index + 1
+            finding_col = start.start("marker") + 1
         else:
-            end_line_index, end_line, conjunction = None, None, None
-        if conjunction:
-            if end_line_index == index:
-                finding_line = index + 1
-                finding_col = start.start("marker") + 1
-            else:
-                raw_end_line = next(
-                    raw for line_index, raw in item_lines if line_index == end_line_index
-                )
-                masked_end_line = INLINE_CODE.sub(
-                    lambda match: " " * len(match.group(0)), raw_end_line
-                )
-                raw_conjunction = CONJUNCTION_END.search(masked_end_line)
-                finding_line = end_line_index + 1
-                finding_col = raw_conjunction.start() + 1 if raw_conjunction else 1
-            findings.append(
-                {
-                    "file": filename,
-                    "line": finding_line,
-                    "col": finding_col,
-                    "rule": "dangling-conjunction",
-                    "level": "advisory-free",
-                    "match": end_line,
-                    "message": "List item ends with a coordinating conjunction. Complete the item or join it with the next item.",
-                }
+            raw_end_line = next(
+                raw for line_index, raw in item.lines if line_index == end_line_index
             )
-        index = next_index
-    return findings
+            masked_end_line = INLINE_CODE.sub(lambda match: " " * len(match.group(0)), raw_end_line)
+            raw_conjunction = CONJUNCTION_END.search(masked_end_line)
+            finding_line = end_line_index + 1
+            finding_col = raw_conjunction.start() + 1 if raw_conjunction else 1
+        self.findings.append(
+            {
+                "file": self.filename,
+                "line": finding_line,
+                "col": finding_col,
+                "rule": "dangling-conjunction",
+                "level": "advisory-free",
+                "match": end_line,
+                "message": (
+                    "List item ends with a coordinating conjunction. "
+                    "Complete the item or join it with the next item."
+                ),
+            }
+        )
+
+
+def _dangling_conjunction_findings(text, filename):
+    """Return the findings for list items that end with a coordinating conjunction."""
+    return _ConjunctionScan(text, filename).run()
 
 
 # A line of YAML front matter: a key, a list item, an indented line, or a comment.
@@ -2131,382 +2244,495 @@ def _front_matter(text):
     return "\n" * (end + 1) + "\n".join(lines[end + 1 :]), pieces
 
 
-def lint(text, filename="<stdin>"):
-    text, description = _front_matter(text)
-    findings = []
-    words_total = 0
-    fence = None
-    html_block = None
-    html_depth = 0
-    in_paragraph = False
-    # content indent of the open list item, so its indented lines are not code
-    list_indent = 0
-    # content indents of the items that contain the open item
-    list_stack = []
-    # content indent of the list item that holds the open fence, or 0
-    fence_item_indent = 0
-    # backtick run length of a code span that is open across lines, or 0
-    open_span = 0
-    paragraph_depth = 0
-    # (line number, column) where a link from an earlier line ends, or None
-    link_end = None
-    html_containers = []
-    lines = text.splitlines()
-    table_cells = _markdown_table_cells(lines)
-    # first occurrence of each synonym-group member: (group_idx, base) -> (line, col, match)
-    seen_synonyms = {}
-    # consecutive prose lines form one block, so wrapped sentences count once
-    block = []
-    blocks = []  # the blocks, read after the last line
-    # the paragraph of the current line, where GitHub reads the emphasis runs
-    paragraph = 0
-    # A line of the open list item starts an HTML block, a heading, a
-    # thematic break or a block quote. GitHub ends the list at the next line
-    # with less indent, and the main loop can read that line as text of the
-    # item or as a line of the same quote. Or the main loop ends the list at an
-    # indented line that GitHub keeps in an item.
-    unsure_list = False
-    list_depth = 0  # the quote depth of the open list item
-    unquoted = ""  # the line before, after its quote prefix
-    in_quote = False
-    after_boundary = True
+class _Cur:
+    """What is known about the line being read."""
 
-    # the end index and backtick run index of the paragraph that holds the current line
-    span_end, span_runs = -1, {}
+    def __init__(self, lineno, raw, was_paragraph):
+        self.lineno = lineno
+        self.raw = raw
+        self.was_paragraph = was_paragraph  # a paragraph was open before the line
+        self.new_paragraph = False
+        self.in_html = False
+        self.depth = 0  # the quote depth of the line
+        self.prev_depth = 0  # the quote depth of the open paragraph before the line
 
-    def flush():
-        if block:
-            blocks.append(block[:])
-        block.clear()
 
-    def check(
-        lineno,
-        segment,
-        source_column,
-        line,
-        skip,
-        is_table,
-        add_to_block=True,
-        hidden=(),
-        wraps=False,
-        unsure=False,
-    ):
-        nonlocal words_total
-        words_total += len(line.split())
+# The text of a piece of prose: its line number, the source text, the column of the source
+# text, the masked line, the columns to skip (markup), and the hidden ranges.
+_Text = namedtuple("_Text", "lineno segment column line skip hidden")
+# How the pieces of one line are read: a table cell or not, the columns of the quote prefix,
+# whether the line joins a sentence block, and whether the list state is unsure.
+_Row = namedtuple("_Row", "is_table quote_end add_to_block unsure")
+
+
+class _DescriptionState:
+    """State shared by the pieces of a front-matter description while they are read."""
+
+    def __init__(self, values):
+        self.values = values
+        self.last_piece = {}  # the last piece with a run of each length
+        for piece_index, piece_value in enumerate(values):
+            for m in BACKTICK_RUN.finditer(piece_value):
+                self.last_piece[len(m.group())] = piece_index
+        self.span = 0
+        self.end = None  # (piece, column) where a link from an earlier piece ends
+        self.brackets = [[], 0]
+        self.depth = 0  # the "[" marks still open, for the GFM autolinks
+
+
+class _Linter:  # pylint: disable=too-many-instance-attributes  # line-by-line state machine
+    """Read a document line by line and collect the findings of lint()."""
+
+    def __init__(self, text, filename):
+        self.text, self.description = _front_matter(text)
+        self.filename = filename
+        self.lines = self.text.splitlines()
+        self.table_cells = _markdown_table_cells(self.lines)
+        self.findings = []
+        self.words_total = 0
+        self.lineno = 0
+        self.fence = None
+        self.html_block = None
+        self.html_depth = 0
+        self.in_paragraph = False
+        # content indent of the open list item, so its indented lines are not code
+        self.list_indent = 0
+        # content indents of the items that contain the open item
+        self.list_stack = []
+        # content indent of the list item that holds the open fence, or 0
+        self.fence_item_indent = 0
+        # backtick run length of a code span that is open across lines, or 0
+        self.open_span = 0
+        self.paragraph_depth = 0
+        # (line number, column) where a link from an earlier line ends, or None
+        self.link_end = None
+        self.html_containers = []
+        # first occurrence of each synonym-group member: (group_idx, base) -> (line, col, match)
+        self.seen_synonyms = {}
+        # consecutive prose lines form one block, so wrapped sentences count once
+        self.block = []
+        self.blocks = []  # the blocks, read after the last line
+        # the paragraph of the current line, where GitHub reads the emphasis runs
+        self.paragraph = 0
+        # A line of the open list item starts an HTML block, a heading, a
+        # thematic break or a block quote. GitHub ends the list at the next line
+        # with less indent, and the main loop can read that line as text of the
+        # item or as a line of the same quote. Or the main loop ends the list at an
+        # indented line that GitHub keeps in an item.
+        self.unsure_list = False
+        self.list_depth = 0  # the quote depth of the open list item
+        self.unquoted = ""  # the line before, after its quote prefix
+        self.in_quote = False
+        self.after_boundary = True
+        # the end index and backtick run index of the paragraph that holds the current line
+        self.span_end, self.span_runs = -1, {}
+        self.open_brackets = [[], 0]  # the "[" marks that can open link text
+        self.link_depth = 0  # the "[" marks still open, for the GFM autolinks
+
+    def run(self):
+        """Return (findings, word count) for the document."""
+        self._description_prose()
+        self._flush()
+        for lineno, raw_line in enumerate(self.lines, 1):
+            self.lineno = lineno
+            self._line(raw_line)
+        self._finish()
+        return self.findings, self.words_total
+
+    def _flush(self):
+        """End the open sentence block."""
+        if self.block:
+            self.blocks.append(self.block[:])
+        self.block.clear()
+
+    def _check(self, text, add_to_block=True, wraps=False, unsure=False):
+        """Run the RULES and the synonym scan on a piece of prose, and add it to the block."""
+        self.words_total += len(text.line.split())
+        self._rule_findings(text)
+        self._note_synonyms(text)
+        # This flag affects sentence blocks only; rule checks still scan the line.
+        if add_to_block and text.line[text.skip :].strip():
+            self.block.append(
+                (
+                    text.lineno,
+                    text.column + text.skip,
+                    text.line[text.skip :],
+                    _emphasis_view(text.segment, text.line, text.hidden)[text.skip :],
+                    self.paragraph,
+                    wraps,
+                    unsure,
+                )
+            )
+
+    def _rule_findings(self, text):
+        """Add a finding for each match of a RULES pattern in the line."""
         for rule_id, level, pattern, msg in RULES:
-            for m in pattern.finditer(line):
+            for m in pattern.finditer(text.line):
                 # the modal may end the line before: "may" / "have failed"
-                before = (block[-1][2] + " " if block else "") + line[skip : m.start()]
+                before = (self.block[-1][2] + " " if self.block else "") + text.line[
+                    text.skip : m.start()
+                ]
                 if rule_id == "present-perfect" and MODAL_PERFECT_PREFIX.search(before):
                     continue
-                findings.append(
+                self.findings.append(
                     {
-                        "file": filename,
-                        "line": lineno,
-                        "col": source_column + m.start() + 1,
+                        "file": self.filename,
+                        "line": text.lineno,
+                        "col": text.column + m.start() + 1,
                         "rule": rule_id,
                         "level": level,
                         "match": m.group(0),
                         "message": msg,
                     }
                 )
+
+    def _note_synonyms(self, text):
+        """Remember the first occurrence of each member of a synonym group."""
         # Blank file names with spaces of the same length, so columns stay true.
-        named = FILE_NAME.sub(lambda found: " " * len(found.group(0)), line)
+        named = FILE_NAME.sub(lambda found: " " * len(found.group(0)), text.line)
         for gi, group in enumerate(SYNONYM_GROUPS):
             for base in group:
-                if (gi, base) in seen_synonyms:
+                if (gi, base) in self.seen_synonyms:
                     continue
                 m = _word_re(base).search(named)
                 if m:
-                    seen_synonyms[(gi, base)] = (lineno, source_column + m.start() + 1, m.group(0))
-        # This flag affects sentence blocks only; rule checks still scan the line.
-        if add_to_block and line[skip:].strip():
-            block.append(
-                (
-                    lineno,
-                    source_column + skip,
-                    line[skip:],
-                    _emphasis_view(segment, line, hidden)[skip:],
-                    paragraph,
-                    wraps,
-                    unsure,
-                )
-            )
+                    self.seen_synonyms[(gi, base)] = (
+                        text.lineno,
+                        text.column + m.start() + 1,
+                        m.group(0),
+                    )
 
-    # The description in the front matter is one paragraph of prose.
-    span = 0
-    values = [piece[2] for piece in description]
-    last_piece = {}  # the last piece with a run of each length
-    for piece_index, piece_value in enumerate(values):
-        for m in BACKTICK_RUN.finditer(piece_value):
-            last_piece[len(m.group())] = piece_index
-    piece_end = None  # (piece, column) where a link from an earlier piece ends
-    piece_brackets = [[], 0]
-    piece_depth = 0  # the "[" marks still open, for the GFM autolinks
-    for position, (index, column, value) in enumerate(description):
+    def _description_prose(self):
+        """Check the description of the front matter: one paragraph of prose."""
+        state = _DescriptionState([piece[2] for piece in self.description])
+        for position, entry in enumerate(self.description):
+            self._piece(state, position, entry)
+
+    def _piece(self, state, position, entry):
+        """Check one piece (line) of the description."""
+        index, column, value = entry
         skip = 0
-        if piece_end and piece_end[0] > position:
+        if state.end and state.end[0] > position:
             skip = len(value)  # the whole piece is in the title of a link
-        elif piece_end and piece_end[0] == position:
-            skip = piece_end[1]
+        elif state.end and state.end[0] == position:
+            skip = state.end[1]
         carry, hidden = [], []
-        masked, span = _mask_code_spans(
+        masked, state.span = _mask_code_spans(
             value,
-            span,
-            lambda run: last_piece.get(run, -1) > position,
-            values,
+            state.span,
+            lambda run: state.last_piece.get(run, -1) > position,
+            state.values,
             position + 1,
             0,
             skip,
             carry,
-            piece_brackets,
+            state.brackets,
             hidden,
         )
         if carry:
-            piece_end = (position + carry[0], carry[1])
-        elif piece_end and piece_end[0] <= position:
-            piece_end = None
+            state.end = (position + carry[0], carry[1])
+        elif state.end and state.end[0] <= position:
+            state.end = None
         line = _mask_non_prose(masked, hidden)
         known = len(hidden)
-        piece_depth = _gfm_autolinks(value, line, 0, piece_depth, hidden)
+        state.depth = _gfm_autolinks(value, line, 0, state.depth, hidden)
         # A link is no prose: its ";" and its words are not checked.
         line = _fill(line, hidden[known:])
-        check(
-            index + 1,
-            value,
-            column,
-            line,
-            0,
-            False,
-            hidden=hidden,
-            wraps=_html_item_wraps(value, line, hidden, 0),
-        )
-    flush()
+        text = _Text(index + 1, value, column, line, 0, hidden)
+        self._check(text, wraps=_html_item_wraps(value, line, hidden, 0))
 
-    def closes_later(run):
+    def _closes_later(self, run):
         """True when a run of length RUN closes a span on a later line of this paragraph."""
-        nonlocal span_end, span_runs
-        if not in_paragraph:
+        if not self.in_paragraph:
             return False
-        if lineno > span_end:
-            span_end, span_runs = _paragraph_runs(
-                lines, lineno, paragraph_depth, list_indent, table_cells
+        if self.lineno > self.span_end:
+            self.span_end, self.span_runs = _paragraph_runs(
+                self.lines, self.lineno, self.paragraph_depth, self.list_indent, self.table_cells
             )
-        return span_runs.get(run, -1) >= lineno
+        return self.span_runs.get(run, -1) >= self.lineno
 
-    for lineno, raw_line in enumerate(lines, 1):
-        was_paragraph = in_paragraph
-        new_paragraph = not was_paragraph or _breaks_paragraph(
-            paragraph_depth, raw_line, list_indent
+    def _line(self, raw_line):
+        """Read one line of the document."""
+        cur = _Cur(self.lineno, raw_line, self.in_paragraph)
+        self._start_paragraph(cur)
+        self._end_fence(raw_line)
+        cur.in_html = self._html_state(raw_line)
+        # An HTML block holds literal text until it ends, so no fence opens in it.
+        is_fence = False if cur.in_html else self._fence_state(raw_line)
+        after_blank = not self.unquoted.strip()  # the line before is blank or a quote marker only
+        self._paragraph_state(cur, is_fence)
+        if is_fence:
+            self._flush()
+            # A fence inside a quote does not start the quote: an alert marker after it is text.
+            self.after_boundary = _strip_quotes(raw_line)[0] == 0
+            return
+        if self.fence:
+            return
+        unsure = self._list_state(cur, after_blank)
+        if unsure is None:
+            return
+        self._track_containers(raw_line)
+        self._prose_line(cur, unsure)
+
+    def _start_paragraph(self, cur):
+        """Note whether the line starts a paragraph, and reset the per-paragraph state."""
+        cur.new_paragraph = not cur.was_paragraph or _breaks_paragraph(
+            self.paragraph_depth, cur.raw, self.list_indent
         )
-        if new_paragraph:
-            paragraph += 1
-            open_span = 0
-            open_brackets = [[], 0]  # the "[" marks that can open link text
-            link_depth = 0  # the "[" marks still open, for the GFM autolinks
-        if _fence_ends_with_quote(fence, raw_line):
+        if cur.new_paragraph:
+            self.paragraph += 1
+            self.open_span = 0
+            self.open_brackets = [[], 0]  # the "[" marks that can open link text
+            self.link_depth = 0  # the "[" marks still open, for the GFM autolinks
+
+    def _end_fence(self, raw_line):
+        """End the open fence when its quote or its list item ended."""
+        if _fence_ends_with_quote(self.fence, raw_line):
             # The quote that holds the fence ended: judge this line as any other line.
             # A list item that holds the fence was in that quote, so it ended too.
-            if fence_item_indent and fence[1] > 0:
-                list_indent, list_stack = 0, []
-            fence = None
-        elif fence is not None and fence_item_indent:
+            if self.fence_item_indent and self.fence[1] > 0:
+                self.list_indent, self.list_stack = 0, []
+            self.fence = None
+        elif self.fence is not None and self.fence_item_indent:
             # A fence in a list item ends where the item ends: at a line with text
             # and less indent than the content of the item (#74).
-            fence_rest = _strip_quotes(raw_line.expandtabs(4), fence[1])[1]
-            if fence_rest.strip() and _indent_width(fence_rest) < fence_item_indent:
-                fence = None
-        in_html = False
-        if fence is None:
-            # An HTML block can sit in a block quote. It ends when its quote ends. An
-            # open block strips only its own ">" levels: a deeper ">" is its text.
-            if html_block is not None:
-                line_depth, line_unquoted = _strip_quotes(raw_line.expandtabs(4), html_depth)
-                if line_depth < html_depth:
-                    html_block = None
-            if html_block is None:
-                line_depth, line_unquoted = _strip_quotes(raw_line.expandtabs(4))
-            # A deeper quote starts a block quote, which a paragraph outside it does not continue.
-            continues = in_paragraph and line_depth <= paragraph_depth
-            was_html = html_block is not None
-            in_html, html_block = _html_block_step(html_block, line_unquoted, continues)
-            if in_html and not was_html:
-                html_depth = line_depth
-        if in_html:
-            # An HTML block holds literal text until it ends, so no fence opens in it.
-            is_fence = False
-        else:
-            # A fence may open on the line of a list marker. Blank that marker
-            # for this call only, so the rest of the line is still a list item.
-            fence_line = raw_line
-            if fence is None:
-                in_open_paragraph = (
-                    in_paragraph and _strip_quotes(raw_line.expandtabs(4))[0] == paragraph_depth
-                )
-                fence_line = _line_for_opening_fence(raw_line, in_open_paragraph, list_indent)
-            was_open = fence is not None
-            fence_depth, fence_rest = _strip_quotes(fence_line.expandtabs(4))
-            if (
-                not was_open
-                and fence_line == raw_line
-                and _indent_width(fence_rest)
-                >= (list_indent if fence_depth == list_depth else 0) + 4
-            ):
-                # Four columns past the item content, a fence line is no fence: it is
-                # indented code, or paragraph text that may end a code span ("2. ```"
-                # before it).
-                is_fence = False
+            fence_rest = _strip_quotes(raw_line.expandtabs(4), self.fence[1])[1]
+            if fence_rest.strip() and _indent_width(fence_rest) < self.fence_item_indent:
+                self.fence = None
+
+    def _html_state(self, raw_line):
+        """Advance the HTML block over the line; True when the line is in an HTML block."""
+        if self.fence is not None:
+            return False
+        # An HTML block can sit in a block quote. It ends when its quote ends. An
+        # open block strips only its own ">" levels: a deeper ">" is its text.
+        if self.html_block is not None:
+            line_depth, line_unquoted = _strip_quotes(raw_line.expandtabs(4), self.html_depth)
+            if line_depth < self.html_depth:
+                self.html_block = None
+        if self.html_block is None:
+            line_depth, line_unquoted = _strip_quotes(raw_line.expandtabs(4))
+        # A deeper quote starts a block quote, which a paragraph outside it does not continue.
+        continues = self.in_paragraph and line_depth <= self.paragraph_depth
+        was_html = self.html_block is not None
+        in_html, self.html_block = _html_block_step(self.html_block, line_unquoted, continues)
+        if in_html and not was_html:
+            self.html_depth = line_depth
+        return in_html
+
+    def _fence_state(self, raw_line):
+        """Advance the fence over the line; True when the line is a fence line."""
+        # A fence may open on the line of a list marker. Blank that marker
+        # for this call only, so the rest of the line is still a list item.
+        fence_line = raw_line
+        if self.fence is None:
+            in_open_paragraph = (
+                self.in_paragraph
+                and _strip_quotes(raw_line.expandtabs(4))[0] == self.paragraph_depth
+            )
+            fence_line = _line_for_opening_fence(raw_line, in_open_paragraph, self.list_indent)
+        was_open = self.fence is not None
+        fence_depth, fence_rest = _strip_quotes(fence_line.expandtabs(4))
+        list_indent = self.list_indent if fence_depth == self.list_depth else 0
+        if not was_open and fence_line == raw_line and _indent_width(fence_rest) >= list_indent + 4:
+            # Four columns past the item content, a fence line is no fence: it is
+            # indented code, or paragraph text that may end a code span ("2. ```"
+            # before it).
+            return False
+        is_fence, self.fence = _fence_step(self.fence, fence_line)
+        if self.fence is not None and not was_open:
+            self._open_fence(fence_line, raw_line)
+        return is_fence
+
+    def _open_fence(self, fence_line, raw_line):
+        """Note the list item that holds a fence that opens on this line."""
+        self.fence_item_indent = _fence_item_indent(
+            fence_line, raw_line, self.fence, self.list_indent, self.list_depth
+        )
+        if fence_line != raw_line:
+            # The fence line is skipped below, so open its list item here:
+            # the text after the fence is in that item, not indented code.
+            marker_indent = _indent_width(_strip_quotes(raw_line.expandtabs(4), self.fence[1])[1])
+            if self.list_indent and marker_indent >= self.list_indent:
+                self.list_stack.append(self.list_indent)
             else:
-                is_fence, fence = _fence_step(fence, fence_line)
-            if fence is not None and not was_open:
-                fence_item_indent = _fence_item_indent(
-                    fence_line, raw_line, fence, list_indent, list_depth
-                )
-                if fence_line != raw_line:
-                    # The fence line is skipped below, so open its list item here:
-                    # the text after the fence is in that item, not indented code.
-                    marker_indent = _indent_width(
-                        _strip_quotes(raw_line.expandtabs(4), fence[1])[1]
-                    )
-                    if list_indent and marker_indent >= list_indent:
-                        list_stack.append(list_indent)
-                    else:
-                        while list_stack and list_stack[-1] >= fence_item_indent:
-                            list_stack.pop()
-                    list_indent, list_depth = fence_item_indent, fence[1]
-        after_blank = not unquoted.strip()  # the line before is blank or a quote marker only
+                while self.list_stack and self.list_stack[-1] >= self.fence_item_indent:
+                    self.list_stack.pop()
+            self.list_indent, self.list_depth = self.fence_item_indent, self.fence[1]
+
+    def _paragraph_state(self, cur, is_fence):
+        """Note whether a paragraph is open after the line, and its quote depth."""
         # A paragraph is open after a line of text that no other block takes.
         # The paragraph state reads the line after its quote prefix, so a line with only
         # quote markers is blank inside its quote.
-        depth, unquoted = _strip_quotes(raw_line.expandtabs(4))
-        prev_depth = paragraph_depth
+        cur.depth, self.unquoted = _strip_quotes(cur.raw.expandtabs(4))
+        cur.prev_depth = self.paragraph_depth
         # an underline left of the open item's content is a lazy line, not an underline
         underline = (
-            in_paragraph
-            and depth == paragraph_depth
-            and _indent_width(unquoted) >= list_indent
-            and SETEXT_UNDERLINE.match(unquoted)
+            self.in_paragraph
+            and cur.depth == self.paragraph_depth
+            and _indent_width(self.unquoted) >= self.list_indent
+            and SETEXT_UNDERLINE.match(self.unquoted)
         )
-        in_paragraph = bool(
-            unquoted.strip()
-            and not in_html
+        self.in_paragraph = bool(
+            self.unquoted.strip()
+            and not cur.in_html
             and not is_fence
-            and not fence
-            and not NO_PARAGRAPH.match(unquoted)
+            and not self.fence
+            and not NO_PARAGRAPH.match(self.unquoted)
             and not underline
         )
-        if not in_paragraph:
-            paragraph_depth = 0
+        if not self.in_paragraph:
+            self.paragraph_depth = 0
         elif (
-            not was_paragraph
-            or depth > paragraph_depth
+            not cur.was_paragraph
+            or cur.depth > self.paragraph_depth
             or (
-                depth < paragraph_depth
-                and _breaks_paragraph(paragraph_depth, raw_line, list_indent)
+                cur.depth < self.paragraph_depth
+                and _breaks_paragraph(self.paragraph_depth, cur.raw, self.list_indent)
             )
         ):
-            paragraph_depth = depth
+            self.paragraph_depth = cur.depth
         # A lazy line with fewer ">" keeps the depth of the paragraph. A list item
         # with fewer ">" is no lazy line: it ends the quote and starts a paragraph.
-        if is_fence:
-            flush()
-            # A fence inside a quote does not start the quote: an alert marker after it is text.
-            after_boundary = _strip_quotes(raw_line)[0] == 0
-            continue
-        if fence:
-            continue
+
+    def _list_state(self, cur, after_blank):
+        """Update the list state for the line; None when the line is indented code."""
         # CommonMark 4.4: an indented code block. It cannot interrupt a paragraph.
-        rest = _strip_quotes(raw_line.expandtabs(4))[1]
+        rest = _strip_quotes(cur.raw.expandtabs(4))[1]
         indent = _indent_width(rest)
         # The indent at the quote depth of the list: it is before a deeper ">".
-        lead = _indent_width(_strip_quotes(raw_line.expandtabs(4), list_depth)[1])
-        if unsure_list and not list_indent and after_blank and rest.strip() and not lead:
-            unsure_list = False  # after a blank line, a line without indent is in no item
+        lead = _indent_width(_strip_quotes(cur.raw.expandtabs(4), self.list_depth)[1])
+        if self.unsure_list and not self.list_indent and after_blank and rest.strip() and not lead:
+            self.unsure_list = False  # after a blank line, a line without indent is in no item
         # The line that ends the list is unsure too, unless a blank line ends it.
-        unsure = unsure_list and not after_blank
-        if rest.strip() and not in_html:
-            if indent >= list_indent + 4:
-                if not was_paragraph:
-                    in_paragraph = False
-                    continue
-            else:
-                # An item line sets the content indent also after a text line or
-                # in a tight list. A lazy line does not end the item.
-                item = _list_item(rest, list_indent, was_paragraph and depth == prev_depth)
-                if item:
-                    new_indent = len(item.group(0)) if item.group(3) else len(item.group(0)) + 1
-                    code_first = len(item.group(3)) > 4 and rest[item.end() :].strip()
-                    if code_first:
-                        # More than four spaces after the marker: the content starts one
-                        # column after it, and the first line is indented code (CommonMark 5.2).
-                        new_indent = len(item.group(1)) + len(item.group(2)) + 1
-                    # A child item starts at the content indent of the open item or
-                    # deeper. A sibling with a wider marker ("9." then "10.") is no child.
-                    if list_indent and len(item.group(1)) >= list_indent:
-                        list_stack.append(list_indent)
-                    else:
-                        while list_stack and list_stack[-1] >= new_indent:
-                            list_stack.pop()
-                    list_indent = new_indent
-                    list_depth = depth
-                    if code_first:
-                        in_paragraph = False
-                        continue
-                elif indent < list_indent and not (
-                    was_paragraph and in_paragraph and depth <= prev_depth
-                ):
-                    # A line back at a parent item's indent returns to that item.
-                    # A quote in the item has no indent after its ">", but LEAD
-                    # is the indent before that quote, so the item stays open.
-                    # Only a lazy text line keeps the item open without this pop.
-                    while list_indent and indent < list_indent and list_stack:
-                        list_indent = list_stack.pop()
-                    if indent < list_indent and lead < list_indent:
-                        list_indent = 0
-                        list_stack.clear()
-                        unsure_list = lead > 0
-                    if indent >= list_indent + 4 and not was_paragraph:
-                        # Back out of the item, the line is indented code.
-                        in_paragraph = False
-                        continue
+        unsure = self.unsure_list and not after_blank
+        if rest.strip() and not cur.in_html and self._indented_code(cur, rest, indent, lead):
+            return None
         item_text = rest[ITEM_PREFIX.match(rest).end() :]
-        if (
-            list_indent
-            and indent < list_indent + 4
-            and (
-                depth > list_depth
-                or item_text.startswith(">")
-                or NO_PARAGRAPH.match(item_text)
-                or HTML_TYPE7.match(item_text)
-                or any(start.match(item_text) for start, _ in HTML_BLOCK_KINDS)
-            )
-        ):
-            unsure_list = True
-        if HTML_BLOCK_TAG.match(raw_line.lstrip()):
-            for tag in HTML_BLOCK_TAG.finditer(_mask_inline_code(raw_line)):
-                name = tag.group(2).lower()
-                if tag.group(1):
-                    if name in html_containers:
-                        while html_containers:
-                            if html_containers.pop() == name:
-                                break
-                elif not tag.group().endswith("/>"):
-                    html_containers.append(name)
-        segments = table_cells.get(lineno - 1, [(raw_line, 0)])
-        is_table = (lineno - 1) in table_cells
-        quote = BLOCKQUOTE_PREFIX.match(raw_line)
+        if self.list_indent and indent < self.list_indent + 4 and self._opens_block(cur, item_text):
+            self.unsure_list = True
+        return unsure
+
+    def _opens_block(self, cur, item_text):
+        """True when the item text starts an HTML block, a heading, a break or a quote."""
+        return (
+            cur.depth > self.list_depth
+            or item_text.startswith(">")
+            or bool(NO_PARAGRAPH.match(item_text))
+            or bool(HTML_TYPE7.match(item_text))
+            or any(start.match(item_text) for start, _ in HTML_BLOCK_KINDS)
+        )
+
+    def _indented_code(self, cur, rest, indent, lead):
+        """Update the list items for a line with text; True when it is indented code."""
+        if indent >= self.list_indent + 4:
+            if not cur.was_paragraph:
+                self.in_paragraph = False
+                return True
+            return False
+        # An item line sets the content indent also after a text line or
+        # in a tight list. A lazy line does not end the item.
+        item = _list_item(rest, self.list_indent, cur.was_paragraph and cur.depth == cur.prev_depth)
+        if item:
+            return self._open_list_item(item, rest, cur.depth)
+        lazy = cur.was_paragraph and self.in_paragraph and cur.depth <= cur.prev_depth
+        if indent < self.list_indent and not lazy:
+            return self._leave_list_item(indent, lead, cur.was_paragraph)
+        return False
+
+    def _open_list_item(self, item, rest, depth):
+        """Open the list item that starts on the line; True when its first line is code."""
+        new_indent = len(item.group(0)) if item.group(3) else len(item.group(0)) + 1
+        code_first = len(item.group(3)) > 4 and rest[item.end() :].strip()
+        if code_first:
+            # More than four spaces after the marker: the content starts one
+            # column after it, and the first line is indented code (CommonMark 5.2).
+            new_indent = len(item.group(1)) + len(item.group(2)) + 1
+        # A child item starts at the content indent of the open item or
+        # deeper. A sibling with a wider marker ("9." then "10.") is no child.
+        if self.list_indent and len(item.group(1)) >= self.list_indent:
+            self.list_stack.append(self.list_indent)
+        else:
+            while self.list_stack and self.list_stack[-1] >= new_indent:
+                self.list_stack.pop()
+        self.list_indent = new_indent
+        self.list_depth = depth
+        if code_first:
+            self.in_paragraph = False
+            return True
+        return False
+
+    def _leave_list_item(self, indent, lead, was_paragraph):
+        """A line back at a parent item's indent returns to that item.
+
+        A quote in the item has no indent after its ">", but LEAD is the indent before
+        that quote, so the item stays open. Only a lazy text line keeps the item open
+        without this pop. Return True when the line is indented code after the item.
+        """
+        while self.list_indent and indent < self.list_indent and self.list_stack:
+            self.list_indent = self.list_stack.pop()
+        if indent < self.list_indent and lead < self.list_indent:
+            self.list_indent = 0
+            self.list_stack.clear()
+            self.unsure_list = lead > 0
+        if indent >= self.list_indent + 4 and not was_paragraph:
+            # Back out of the item, the line is indented code.
+            self.in_paragraph = False
+            return True
+        return False
+
+    def _track_containers(self, raw_line):
+        """Track the HTML container tags that are open around the line."""
+        if not HTML_BLOCK_TAG.match(raw_line.lstrip()):
+            return
+        for tag in HTML_BLOCK_TAG.finditer(_mask_inline_code(raw_line)):
+            name = tag.group(2).lower()
+            if tag.group(1):
+                if name in self.html_containers:
+                    self._close_container(name)
+            elif not tag.group().endswith("/>"):
+                self.html_containers.append(name)
+
+    def _close_container(self, name):
+        """Close the container NAME and the containers that it holds."""
+        while self.html_containers:
+            if self.html_containers.pop() == name:
+                break
+
+    def _prose_line(self, cur, unsure):
+        """Read the prose of the line, cell by cell for a table row."""
+        is_table = (cur.lineno - 1) in self.table_cells
+        segments = self.table_cells.get(cur.lineno - 1, [(cur.raw, 0)])
+        quote = BLOCKQUOTE_PREFIX.match(cur.raw)
+        standalone, admonition_title = self._block_boundary(cur, quote, is_table)
+        row = _Row(
+            is_table,
+            quote.end() if quote and not is_table else 0,
+            not admonition_title,
+            unsure or self.unsure_list,
+        )
+        for segment, source_column in segments:
+            self._segment(cur, row, segment, source_column)
+        if is_table:
+            self.paragraph += 1  # a line after the table starts a paragraph
+        if standalone:
+            self._flush()
+
+    def _block_boundary(self, cur, quote, is_table):
+        """End the sentence block at a boundary; return (standalone, admonition_title)."""
         is_quote = bool(quote)
         # judge block boundaries on the text inside any blockquote prefix
-        content = raw_line[quote.end() :] if quote else raw_line
+        content = cur.raw[quote.end() :] if quote else cur.raw
         # a GitHub alert marker is a label that stands alone, as a heading does.
         # Accept it only in an unindented quote of one level after a blank line,
         # a fence, or at the start of the text. Elsewhere a list item or a lazy
         # continuation line can hold the quote, and GitHub shows the marker as
         # text. Markers inside HTML containers are also plain text.
         alert = (
-            not html_containers
-            and raw_line.startswith(">")
-            and after_boundary
+            not self.html_containers
+            and cur.raw.startswith(">")
+            and self.after_boundary
             and quote.group().count(">") == 1
             and GITHUB_ALERT.fullmatch(content.strip())
         )
@@ -2519,104 +2745,118 @@ def lint(text, filename="<stdin>"):
             or ANY_LIST_ITEM.match(content)
             # A lazy continuation has no ">" and still belongs to the open
             # paragraph. Do not split the sentence there.
-            or (is_quote != in_quote and new_paragraph)
+            or (is_quote != self.in_quote and cur.new_paragraph)
             # a deeper quote starts a new paragraph, so the text before it is no context
-            or depth > prev_depth
+            or cur.depth > cur.prev_depth
         ):
-            flush()
-        in_quote = is_quote
-        after_boundary = not raw_line.strip()
-        for segment, source_column in segments:
-            if is_table:
-                paragraph += 1  # a table cell is a paragraph of its own
-            hidden = []  # the underscore fills and the autolinks, for the emphasis view
-            if in_html:
-                # an HTML block has no Markdown links; backtick pairs stay blanked
-                line = _mask_non_prose(_mask_inline_code(segment), hidden)
-            elif is_table:
-                # a table cell holds its own spans and links
-                line = _mask_non_prose(
-                    _mask_code_spans(segment, 0, lambda run: False, hidden=hidden)[0], hidden
-                )
-            else:
-                skip = 0
-                if link_end and link_end[0] > lineno:
-                    skip = len(segment)  # the whole line is in the title of a link
-                elif link_end and link_end[0] == lineno:
-                    skip = link_end[1]
-                carry = []
-                masked, open_span = _mask_code_spans(
-                    segment,
-                    open_span,
-                    closes_later,
-                    lines,
-                    lineno,
-                    paragraph_depth if in_paragraph else None,
-                    skip,
-                    carry,
-                    open_brackets,
-                    hidden,
-                )
-                if carry:
-                    link_end = (lineno + carry[0], carry[1])
-                elif link_end and link_end[0] <= lineno:
-                    link_end = None
-                line = _mask_non_prose(masked, hidden)
-            # The blockquote prefix and list marker are markup.
-            skip = quote.end() if quote and not is_table else 0
-            marker = None if is_table else ANY_LIST_ITEM.match(segment[skip:])
-            if marker:
-                skip += marker.end()
-            known = len(hidden)
-            if in_html or is_table:
-                _gfm_autolinks(segment, line, skip, 0, hidden)
-            else:
-                link_depth = _gfm_autolinks(segment, line, skip, link_depth, hidden)
-            # A link is no prose: its ";" and its words are not checked.
-            line = _fill(line, hidden[known:])
-            check(
-                lineno,
-                segment,
-                source_column,
-                line,
-                skip,
-                is_table,
-                add_to_block=not admonition_title,
-                hidden=hidden,
-                wraps=not (in_html or is_table) and _html_item_wraps(segment, line, hidden, skip),
-                unsure=unsure or unsure_list,
+            self._flush()
+        self.in_quote = is_quote
+        self.after_boundary = not cur.raw.strip()
+        return standalone, admonition_title
+
+    def _segment(self, cur, row, segment, source_column):
+        """Read one cell of the line (the whole line outside a table)."""
+        if row.is_table:
+            self.paragraph += 1  # a table cell is a paragraph of its own
+        hidden = []  # the underscore fills and the autolinks, for the emphasis view
+        line = self._mask_segment(cur, row, segment, hidden)
+        # The blockquote prefix and list marker are markup.
+        skip = row.quote_end
+        marker = None if row.is_table else ANY_LIST_ITEM.match(segment[skip:])
+        if marker:
+            skip += marker.end()
+        known = len(hidden)
+        if cur.in_html or row.is_table:
+            _gfm_autolinks(segment, line, skip, 0, hidden)
+        else:
+            self.link_depth = _gfm_autolinks(segment, line, skip, self.link_depth, hidden)
+        # A link is no prose: its ";" and its words are not checked.
+        line = _fill(line, hidden[known:])
+        self._check(
+            _Text(cur.lineno, segment, source_column, line, skip, hidden),
+            add_to_block=row.add_to_block,
+            wraps=not (cur.in_html or row.is_table)
+            and _html_item_wraps(segment, line, hidden, skip),
+            unsure=row.unsure,
+        )
+        if row.is_table:
+            self._flush()  # each table cell is its own block
+
+    def _mask_segment(self, cur, row, segment, hidden):
+        """Return SEGMENT with the code spans, links and other non-prose masked."""
+        if cur.in_html:
+            # an HTML block has no Markdown links; backtick pairs stay blanked
+            return _mask_non_prose(_mask_inline_code(segment), hidden)
+        if row.is_table:
+            # a table cell holds its own spans and links
+            return _mask_non_prose(
+                _mask_code_spans(segment, 0, lambda run: False, hidden=hidden)[0], hidden
             )
-            if is_table:
-                flush()  # each table cell is its own block
-        if is_table:
-            paragraph += 1  # a line after the table starts a paragraph
-        if standalone:
-            flush()
-    flush()
-    for prose, emphasis in zip(blocks, _block_emphasis(blocks)):
-        findings.extend(_long_sentence_findings(prose, filename, emphasis))
-        findings.extend(_wrapped_findings(prose, filename))
-    # synonym rotation: flag each member after the first, at its first occurrence
-    for gi, group in enumerate(SYNONYM_GROUPS):
-        present = [(seen_synonyms[(gi, b)], b) for b in group if (gi, b) in seen_synonyms]
-        if len(present) > 1:
-            present.sort()  # document order
-            first_base = present[0][1]
-            for (lineno, col, match), base in present[1:]:
-                findings.append(
-                    {
-                        "file": filename,
-                        "line": lineno,
-                        "col": col,
-                        "rule": "synonym-rotation",
-                        "level": "advisory-free",
-                        "match": match,
-                        "message": f"'{base}' and '{first_base}' name the same action. Pick one and use it every time.",
-                    }
-                )
-    findings.extend(_dangling_conjunction_findings(text, filename))
-    findings.sort(key=lambda f: (f["line"], f["col"]))
-    return findings, words_total
+        skip = 0
+        if self.link_end and self.link_end[0] > self.lineno:
+            skip = len(segment)  # the whole line is in the title of a link
+        elif self.link_end and self.link_end[0] == self.lineno:
+            skip = self.link_end[1]
+        carry = []
+        masked, self.open_span = _mask_code_spans(
+            segment,
+            self.open_span,
+            self._closes_later,
+            self.lines,
+            self.lineno,
+            self.paragraph_depth if self.in_paragraph else None,
+            skip,
+            carry,
+            self.open_brackets,
+            hidden,
+        )
+        if carry:
+            self.link_end = (self.lineno + carry[0], carry[1])
+        elif self.link_end and self.link_end[0] <= self.lineno:
+            self.link_end = None
+        return _mask_non_prose(masked, hidden)
+
+    def _finish(self):
+        """Add the findings that need the whole document."""
+        self._flush()
+        for prose, emphasis in zip(self.blocks, _block_emphasis(self.blocks)):
+            self.findings.extend(_long_sentence_findings(prose, self.filename, emphasis))
+            self.findings.extend(_wrapped_findings(prose, self.filename))
+        self.findings.extend(self._synonym_findings())
+        self.findings.extend(_dangling_conjunction_findings(self.text, self.filename))
+        self.findings.sort(key=lambda f: (f["line"], f["col"]))
+
+    def _synonym_findings(self):
+        """Flag each member of a synonym group after the first, at its first occurrence."""
+        findings = []
+        for gi, group in enumerate(SYNONYM_GROUPS):
+            present = [
+                (self.seen_synonyms[(gi, b)], b) for b in group if (gi, b) in self.seen_synonyms
+            ]
+            if len(present) > 1:
+                present.sort()  # document order
+                first_base = present[0][1]
+                for (lineno, col, match), base in present[1:]:
+                    findings.append(
+                        {
+                            "file": self.filename,
+                            "line": lineno,
+                            "col": col,
+                            "rule": "synonym-rotation",
+                            "level": "advisory-free",
+                            "match": match,
+                            "message": (
+                                f"'{base}' and '{first_base}' name the same action. "
+                                "Pick one and use it every time."
+                            ),
+                        }
+                    )
+        return findings
+
+
+def lint(text, filename="<stdin>"):
+    """Return (findings, word count) for TEXT."""
+    return _Linter(text, filename).run()
 
 
 def report(findings, words_total, as_json, hard_count, baseline):
@@ -2815,7 +3055,10 @@ def selftest():
         ("- a\n  <?php\n  x and\n- b\n", []),
         # an open comment joins the next items up to "-->"
         (
-            "- Run tests and\n  <!-- pending\n- Next:\n  <!-- closes -->\n  finish the checklist.\n",
+            (
+                "- Run tests and\n  <!-- pending\n- Next:\n  <!-- closes -->\n  finish the checklis"
+                "t.\n"
+            ),
             [],
         ),
         ("- Run tests and\n  <!-- pending\n- Next\n", [1]),
@@ -2863,8 +3106,10 @@ def selftest():
         ("Text\n- \n<br>\n- Run tests and\n", []),
         # its lines are paragraph text: no HTML block starts in them
         (
-            "Example:\n2. Steps\n   <details>\n   ```markdown\n- Run tests and\n   ```\n"
-            "   </details>\n",
+            (
+                "Example:\n2. Steps\n   <details>\n   ```markdown\n- Run tests and\n   ```\n"
+                "   </details>\n"
+            ),
             [],
         ),
         ("Text\n2. Steps and\n   <details>\n", []),
@@ -2881,20 +3126,27 @@ def selftest():
         ("- <div>\n  ~~~\n  - Note\n    ~~~\n  </div>\n\n- Open the valve and\n", [7]),
         # a block starts at the indent of the item that holds the line
         (
-            "- Example:\n  - Linux\n  <div>\n  ~~~\n  </div>\n\n    <div>\n    ~~~\n    </div>\n\n"
-            "- Run tests and\n",
+            (
+                "- Example:\n  - Linux\n  <div>\n  ~~~\n  </div>\n\n    <div>\n    ~~~\n    </div>\n\n"
+                "- Run tests and\n"
+            ),
             [11],
         ),
         # after the block, the lines are in the item that held the block
         (
-            "- <div>\n  ~~~\n  - Note\n  </div>\n\n    <div>\n  ~~~\n    </div>\n\n- Run tests and\n",
+            (
+                "- <div>\n  ~~~\n  - Note\n  </div>\n\n    <div>\n  ~~~\n    </div>\n\n- Run tests "
+                "and\n"
+            ),
             [10],
         ),
         ("- <div>\n  ~~~\n  - Note\n\n    <div>\n  ~~~\n    </div>\n\n- Run tests and\n", [9]),
         # a list marker on the line that ends the block is text of the block
         (
-            "- <textarea>\n  ~~~\n  - Note </textarea>\n\n    <div>\n  ~~~\n    </div>\n\n"
-            "- Run tests and\n",
+            (
+                "- <textarea>\n  ~~~\n  - Note </textarea>\n\n    <div>\n  ~~~\n    </div>\n\n"
+                "- Run tests and\n"
+            ),
             [9],
         ),
         (
@@ -2920,24 +3172,39 @@ def selftest():
             [7],
         ),
         (
-            "- Parent\n  -\t<!--\n    <div>Example</div>\n    ~~~text\n\n    ~~~\n    -->\n- Run tests and\n",
+            (
+                "- Parent\n  -\t<!--\n    <div>Example</div>\n    ~~~text\n\n    ~~~\n    -->\n- Ru"
+                "n tests and\n"
+            ),
             [8],
         ),
         (
-            "- Parent\n  -\t<pre>\n    <div>Example</div>\n    ~~~text\n\n    ~~~\n    </pre>\n- Run tests and\n",
+            (
+                "- Parent\n  -\t<pre>\n    <div>Example</div>\n    ~~~text\n\n    ~~~\n    </pre>\n"
+                "- Run tests and\n"
+            ),
             [8],
         ),
         ("- Parent\n  -\t<!--\n    note\n    -->\n  Finish and\n", [5]),
         (
-            "- Parent\n  -\t<!--\n    ~~~\n    -->\n      <div>\n      ~~~\n      </div>\n- Run tests and\n",
+            (
+                "- Parent\n  -\t<!--\n    ~~~\n    -->\n      <div>\n      ~~~\n      </div>\n- Run"
+                " tests and\n"
+            ),
             [8],
         ),
         (
-            "- Parent\n  -\t<pre>\n    </pre>\n      <div>\n      ~~~\n      </div>\n- Run tests and\n",
+            (
+                "- Parent\n  -\t<pre>\n    </pre>\n      <div>\n      ~~~\n      </div>\n- Run test"
+                "s and\n"
+            ),
             [7],
         ),
         (
-            "- Parent\n  -\tExample\n    <!--\n    ~~~\n    -->\n      <div>\n      ~~~\n      </div>\n- Run tests and\n",
+            (
+                "- Parent\n  -\tExample\n    <!--\n    ~~~\n    -->\n      <div>\n      ~~~\n      "
+                "</div>\n- Run tests and\n"
+            ),
             [9],
         ),
         # a fence on a marker line holds code up to its end or the end of the item
@@ -3596,7 +3863,10 @@ def selftest():
     # the description is one paragraph, in a quoted, plain or block scalar
     for text, expected in (
         (
-            "---\nname: x\ndescription: Applies to `thor/` only; the rules are in a file.\n---\n\nText.\n",
+            (
+                "---\nname: x\ndescription: Applies to `thor/` only; the rules are in a file.\n---"
+                "\n\nText.\n"
+            ),
             [(3, 37, "semicolon")],
         ),
         ('---\ndescription: "Use it; then stop."\n---\n', [(2, 21, "semicolon")]),
