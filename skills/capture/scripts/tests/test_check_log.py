@@ -97,6 +97,12 @@ def test_real_variants_pass(tmp_path):
     assert not check(write(tmp_path, text, name="2026-10-14-guide-v1.4.0.md"))
 
 
+def test_sop_line_from_capture_step_3c_passes(tmp_path):
+    """capture step 3c point 4 adds `**SOP:** [[<slug>-sop]]` to the log, once per SOP."""
+    text = GOOD + "**SOP:** [[ai-dotfiles-release-sop]]\n**SOP:** [[backup-sop]]\n"
+    assert not check(write(tmp_path, text))
+
+
 def test_duplicate_section(tmp_path):
     """Duplicate section."""
     fails = check(write(tmp_path, GOOD + "**Follow-ups:** more\n"))

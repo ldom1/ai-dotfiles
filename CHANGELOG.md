@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- `capture` 1.5.1: `check_log.py` accepts the `**SOP:**` line that step 3c writes (one line per SOP). Before, the check failed with `extra section: 'SOP'`.
+
 ## [0.29.0] - 2026-12-14
 
 ### Changed

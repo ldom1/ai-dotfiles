@@ -31,7 +31,8 @@ ORDER = [
 # Owner recall: the owner's own lines from capture step 0 (memory of the session, written
 # without rereading).
 REQUIRED = {"Owner recall", "Changes", "Follow-ups", "Ontologie"}
-REPEATABLE = {"Pitfall hit"}
+# SOP: capture step 3c links each SOP the session created or updated, one line per SOP.
+REPEATABLE = {"Pitfall hit", "SOP"}
 NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9.]+(?:-[a-z0-9.]+)*\.md$")
 LABEL_RE = re.compile(r"^\*\*([^*]+?):\*\*")
 QUALIFIER_RE = re.compile(r"\s*\(.*\)$")
