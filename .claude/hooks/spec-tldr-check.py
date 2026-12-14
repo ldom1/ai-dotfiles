@@ -19,6 +19,7 @@ REASON = (
 
 
 def main() -> int:
+    """Deny a Write of a vault spec whose first `## ` section is not `## TL;DR`."""
     try:
         tool_input = json.load(sys.stdin)["tool_input"]
         path, content = tool_input["file_path"], tool_input["content"]
@@ -29,17 +30,12 @@ def main() -> int:
     first = SECTION.search(FENCE.sub("", content))
     if first and first.group(1) == "TL;DR":
         return 0
-    print(
-        json.dumps(
-            {
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "deny",
-                    "permissionDecisionReason": REASON,
-                }
-            }
-        )
-    )
+    decision = {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": REASON,
+    }
+    print(json.dumps({"hookSpecificOutput": decision}))
     return 0
 
 

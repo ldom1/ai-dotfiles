@@ -26,6 +26,7 @@ RULES = ROOT / "config" / "new-repo-guard.json"
 
 
 def lab_root() -> str:
+    """The lab root from `$LAB_ROOT`, else from config/brain.env, else an empty string."""
     if os.environ.get("LAB_ROOT"):
         return os.environ["LAB_ROOT"]
     env = ROOT / "config" / "brain.env"
@@ -36,11 +37,13 @@ def lab_root() -> str:
         capture_output=True,
         text=True,
         timeout=5,
+        check=False,
     )
     return out.stdout.strip()
 
 
 def expand(word: str, cwd: str, lab: str) -> str:
+    """Expand `$LAB_ROOT`, `$HOME` and `~` in a command word and make it an absolute path."""
     home = os.environ.get("HOME", "")
     for var, val in (("${LAB_ROOT}", lab), ("$LAB_ROOT", lab), ("${HOME}", home), ("$HOME", home)):
         word = word.replace(var, val)
@@ -60,6 +63,7 @@ def top_dir(path: str, lab: str) -> str | None:
 
 
 def hit(path: str, lab: str, rules: list, new_only: bool = True):
+    """The first rule whose `dir_glob` matches the top dir of path, or None."""
     top = top_dir(path, lab)
     if not top or (new_only and os.path.isdir(top)):
         return None
@@ -67,6 +71,7 @@ def hit(path: str, lab: str, rules: list, new_only: bool = True):
 
 
 def words(cmd: str) -> list[str]:
+    """Split a command into shell words, or on whitespace when the quotes do not balance."""
     try:
         lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()<>")
         lex.whitespace_split = True
@@ -76,6 +81,7 @@ def words(cmd: str) -> list[str]:
 
 
 def check_bash(cmd: str, cwd: str, lab: str, rules: list):
+    """The rule hit by a Bash command that creates a forbidden repo dir, or None."""
     ws = [
         x for w in words(cmd) for x in (words(w) if " " in w or "\n" in w else [w])
     ]  # bash -c '…', one level
@@ -105,6 +111,7 @@ def check_bash(cmd: str, cwd: str, lab: str, rules: list):
 
 
 def main() -> int:
+    """Deny the tool call when it would create a repo that a rule forbids."""
     try:
         event = json.load(sys.stdin)
         rules = json.loads(RULES.read_text())["rules"]
@@ -125,18 +132,16 @@ def main() -> int:
         rule = None
     if not rule:
         return 0
-    reason = f"new-repo-guard {rule['id']}: {rule['why']} Not run. Ask the user; they can run it with ! if intended."
-    print(
-        json.dumps(
-            {
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "deny",
-                    "permissionDecisionReason": reason,
-                }
-            }
-        )
+    reason = (
+        f"new-repo-guard {rule['id']}: {rule['why']} "
+        "Not run. Ask the user; they can run it with ! if intended."
     )
+    decision = {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": reason,
+    }
+    print(json.dumps({"hookSpecificOutput": decision}))
     return 0
 
 
