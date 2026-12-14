@@ -23,18 +23,25 @@ def transcript(path: Path, context: int) -> Path:
     return path
 
 
+def fire(tmp_path: Path, event: dict) -> str:
+    """Run the hook on a Stop event and return its stdout."""
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
+    done = subprocess.run(
+        ["bash", str(HOOK)],
+        input=json.dumps(event),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return done.stdout
+
+
 def run(tmp_path: Path, context: int, session: str = "s1") -> str:
     """Run the hook for a session at a context size and return its warning, or an empty string."""
     t = transcript(tmp_path / f"{session}-{context}.jsonl", context)
     event = {"session_id": session, "transcript_path": str(t), "hook_event_name": "Stop"}
-    out = subprocess.run(
-        ["bash", str(HOOK)],
-        input=json.dumps(event),
-        capture_output=True,
-        text=True,
-        check=True,
-        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
-    ).stdout
+    out = fire(tmp_path, event)
     return json.loads(out)["systemMessage"] if out.strip() else ""
 
 
@@ -70,12 +77,4 @@ def test_sessions_are_independent(tmp_path):
 def test_missing_transcript_is_silent(tmp_path):
     """A missing transcript file gives no warning."""
     event = {"session_id": "x", "transcript_path": str(tmp_path / "nope.jsonl")}
-    out = subprocess.run(
-        ["bash", str(HOOK)],
-        input=json.dumps(event),
-        capture_output=True,
-        text=True,
-        check=True,
-        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
-    ).stdout
-    assert out.strip() == ""
+    assert fire(tmp_path, event).strip() == ""
