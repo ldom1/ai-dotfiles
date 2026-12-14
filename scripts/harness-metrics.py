@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """harness-metrics.py: one JSON record per Claude Code session, from its transcript.
 
-  session (--id ID | TRANSCRIPT) [--compact]   print the record (JSON, or one line)
+  session (--id ID | TRANSCRIPT) [--compact]
+      print the record (JSON, or one line)
   append TRANSCRIPT --vault PATH [--host NAME] [--reason R]
-                                               write or replace the record in
-                                               <vault>/meta/harness-sessions/<YYYY-MM>-<host>.jsonl
+      write or replace the record in <vault>/meta/harness-sessions/<YYYY-MM>-<host>.jsonl
   history --vault PATH [--projects DIR] [--skill-log FILE] [--check-log FILE]
-                                               one JSON aggregate over all transcripts, the skill log and the vault
-  changes --vault PATH [--days 7]              JSON list of /capture harness-change rows older than --days with no verdict, and of malformed rows
+      one JSON aggregate over all transcripts, the skill log and the vault
+  changes --vault PATH [--days 7]
+      JSON list of /capture harness-change rows older than --days with no verdict,
+      and of malformed rows
 
 Stdlib only. The record holds names, counts, durations, cost, ids and repo-relative paths.
 It never holds prompts, replies, tool inputs, file contents or hook message text.
@@ -26,6 +28,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from statistics import median
+from typing import Any
 
 # Refusal prefix (after "PreToolUse:<tool> hook error: ") -> guard name. Only the name is stored.
 GUARDS = {
@@ -37,9 +40,8 @@ GUARDS = {
 HOOK_PREFIX = re.compile(r"^PreToolUse:\S+ hook error: ")
 RULE_ID = re.compile(r"\^([a-z]\d+)\b")
 RULE_DEF = re.compile(r"\^([a-z]\d+)\s*$")  # a definition ends its line; references do not
-RETIRED = re.compile(
-    r"\^[a-z]\d+\s*→\s*\^[a-z]\d+"
-)  # `^v2→^v1` retired-id mapping, not a definition
+# `^v2→^v1` retired-id mapping, not a definition
+RETIRED = re.compile(r"\^[a-z]\d+\s*→\s*\^[a-z]\d+")
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit")
 REPO_DIR = Path(__file__).resolve().parents[1]
 RULE_FILES = ("resources/operational/ai-agents/pitfalls.md", "resources/knowledge/patterns")
@@ -47,18 +49,21 @@ HOOK_CONFIGS = (".claude/settings.json.tpl", ".cursor/hooks.json", ".vibe/user-h
 HOOK_COMMAND = re.compile(r'^\s*"?command"?\s*[:=]')
 INSTALLS_AT = re.compile(r"\*\*Installs at:\*\*\s*`([^`\n]+)`")
 SHIPPED = re.compile(r"^\*\*Status:\*\*\s*shipped", re.MULTILINE)
-SLASH_COMMAND = re.compile(
-    r"<command-name>/([^<\s]+)</command-name>"
-)  # a user-typed /skill: no Skill tool_use
+# a user-typed /skill: no Skill tool_use
+SLASH_COMMAND = re.compile(r"<command-name>/([^<\s]+)</command-name>")
 
 
 def _roots() -> tuple:
+    """The repo root and the vault root, each with a trailing slash."""
     repo = os.environ.get("AI_DOTFILES") or os.path.expanduser("~/ai-dotfiles")
     return repo.rstrip("/") + "/", (os.environ.get("BRAIN_PATH") or "").rstrip("/") + "/"
 
 
 def harness_path(path: str) -> str | None:
-    """Repo-relative path when `path` is a harness file (repo file, vault pitfalls or pattern note)."""
+    """Repo-relative path when `path` is a harness file.
+
+    A harness file is a repo file, the vault pitfalls note or a pattern note.
+    """
     repo, vault = _roots()
     if path.startswith(repo):
         return path[len(repo) :]
@@ -69,80 +74,102 @@ def harness_path(path: str) -> str | None:
     return None
 
 
-def _text(content) -> str:
+def _text(content: object) -> str:
+    """The text of a message content (a string, or a list of text blocks)."""
     if isinstance(content, list):
         return "".join(b.get("text", "") for b in content if isinstance(b, dict))
     return content if isinstance(content, str) else ""
 
 
-def _scan(path: Path, acc: dict, main: bool) -> None:
+def _parse_line(line: str) -> dict | None:
+    """The JSON object of a transcript line, or None when it is not one."""
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return None
+    return record if isinstance(record, dict) else None
+
+
+def _is_human_turn(r: dict, content: object) -> bool:
+    """A user record that holds a human prompt, not a tool result."""
+    # Injected skill bodies (isMeta) and task notifications are user records, not user turns.
+    human = not r.get("isMeta") and (r.get("origin") or {}).get("kind", "human") == "human"
+    return bool(
+        human
+        and (
+            isinstance(content, str)
+            or (
+                isinstance(content, list)
+                and any(isinstance(x, dict) and x.get("type") != "tool_result" for x in content)
+            )
+        )
+    )
+
+
+def _fold_user(r: dict, content: object, acc: dict) -> None:
+    """Count a human turn and its slash commands; sort the refusals of its tool results."""
+    if _is_human_turn(r, content):
+        acc["turns"] += 1
+    acc["commands"].update(SLASH_COMMAND.findall(_text(content)))
+    for x in content if isinstance(content, list) else []:
+        if isinstance(x, dict) and x.get("type") == "tool_result" and x.get("is_error"):
+            _refusal(_text(x.get("content")), acc)
+
+
+def _fold_assistant(content: list, acc: dict, is_main: bool, seen: set) -> None:
+    """Count each tool_use block of an assistant record once."""
+    for x in content:
+        if isinstance(x, dict) and x.get("type") == "tool_use" and x.get("id") not in seen:
+            seen.add(x.get("id"))
+            _tool_use(x, acc, is_main)
+
+
+def _fold_record(r: dict, acc: dict, is_main: bool, seen: set) -> None:
+    """Fold one transcript record into `acc`."""
+    t = r.get("type")
+    message = r.get("message")
+    content = (message if isinstance(message, dict) else {}).get("content")
+    if t == "assistant" and isinstance(content, list):
+        _fold_assistant(content, acc, is_main, seen)
+    elif (
+        t == "attachment" and is_main and (r.get("attachment") or {}).get("type") == "skill_listing"
+    ):
+        acc["skill_names"].update(r["attachment"].get("names") or [])
+    elif t == "user" and is_main:
+        _fold_user(r, content, acc)
+
+
+def _scan(path: Path, acc: dict, is_main: bool) -> None:
     """Fold one transcript file into `acc`. Unparseable lines count in acc['bad']."""
-    seen = set()  # JSONL writes one line per streamed block: a tool_use id counts once
-    with open(path, errors="replace") as f:
+    seen: set = set()  # JSONL writes one line per streamed block: a tool_use id counts once
+    with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
-            try:
-                r = json.loads(line)
-            except ValueError:
-                r = None
-            if not isinstance(r, dict):
+            r = _parse_line(line)
+            if r is None:
                 acc["bad"] += 1
                 continue
-            if main:
+            if is_main:
                 acc["records"].append(r)
-            t = r.get("type")
-            msg = r.get("message") if isinstance(r.get("message"), dict) else {}
-            content = msg.get("content")
-            if t == "assistant" and isinstance(content, list):
-                for x in content:
-                    if (
-                        isinstance(x, dict)
-                        and x.get("type") == "tool_use"
-                        and x.get("id") not in seen
-                    ):
-                        seen.add(x.get("id"))
-                        _tool_use(x, acc, main)
-            elif (
-                t == "attachment"
-                and main
-                and (r.get("attachment") or {}).get("type") == "skill_listing"
-            ):
-                acc["skill_names"].update(r["attachment"].get("names") or [])
-            elif t == "user" and main:
-                # Injected skill bodies (isMeta) and task notifications are user records, not user turns.
-                human = (
-                    not r.get("isMeta") and (r.get("origin") or {}).get("kind", "human") == "human"
-                )
-                if human and (
-                    isinstance(content, str)
-                    or (
-                        isinstance(content, list)
-                        and any(
-                            isinstance(x, dict) and x.get("type") != "tool_result" for x in content
-                        )
-                    )
-                ):
-                    acc["turns"] += 1
-                acc["commands"].update(SLASH_COMMAND.findall(_text(content)))
-                for x in content if isinstance(content, list) else []:
-                    if isinstance(x, dict) and x.get("type") == "tool_result" and x.get("is_error"):
-                        _refusal(_text(x.get("content")), acc)
+            _fold_record(r, acc, is_main, seen)
 
 
-def _rule_defs(text) -> set:
+def _rule_defs(text: object) -> set:
+    """The rule ids that a text defines (an id ending a line, not retired)."""
     lines = str(text or "").splitlines()
     return {m[1] for ln in lines if not RETIRED.search(ln) and (m := RULE_DEF.search(ln))}
 
 
-def _tool_use(x: dict, acc: dict, main: bool) -> None:
+def _tool_use(x: dict, acc: dict, is_main: bool) -> None:
+    """Count one tool_use block: tool, skill, agent, MCP server, harness edit and rule."""
     name, inp = x.get("name") or "?", x.get("input") or {}
-    acc["tools" if main else "sub"][name] += 1
-    if main and name == "Skill":
+    acc["tools" if is_main else "sub"][name] += 1
+    if is_main and name == "Skill":
         acc["skills"][inp.get("skill") or "?"] += 1
         if inp.get("skill") == "capture":
             acc["captured"] = True
-    elif main and name in ("Agent", "Task"):
+    elif is_main and name in ("Agent", "Task"):
         acc["agents"][inp.get("subagent_type") or "general-purpose"] += 1
-    elif main and name.startswith("mcp__"):
+    elif is_main and name.startswith("mcp__"):
         acc["mcp"][name.split("__")[1]] += 1
     fp = inp.get("file_path")
     if name in EDIT_TOOLS and isinstance(fp, str):
@@ -158,6 +185,7 @@ def _tool_use(x: dict, acc: dict, main: bool) -> None:
 
 
 def _refusal(text: str, acc: dict) -> None:
+    """Count a refused tool call: a permission prompt, or a hook guard by name."""
     if text.startswith("Permission to use "):
         acc["perm"] += 1
     elif HOOK_PREFIX.match(text):
@@ -165,16 +193,18 @@ def _refusal(text: str, acc: dict) -> None:
         acc["hooks"][next((g for p, g in GUARDS.items() if body.startswith(p)), "other")] += 1
 
 
-def _ts(s) -> datetime | None:
+def _ts(s: object) -> datetime | None:
+    """The datetime of an ISO timestamp, or None."""
     try:
         return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
     except ValueError:
         return None
 
 
-def parse_session(transcript: Path) -> dict:
+def parse_session(transcript: Path | str) -> dict:
+    """The session record of a transcript and its subagent transcripts."""
     transcript = Path(transcript)
-    acc = {
+    acc: dict[str, Any] = {
         "bad": 0,
         "records": [],
         "turns": 0,
@@ -198,7 +228,8 @@ def parse_session(transcript: Path) -> dict:
             _scan(Path(sub), acc, False)
     except OSError:
         status = "failed"
-    # Built-ins (/clear, /compact) are not in the session's skill listing; without a listing, keep all.
+    # Built-ins (/clear, /compact) are not in the session's skill listing;
+    # without a listing, keep all.
     for cmd, n in acc["commands"].items():
         if not acc["skill_names"] or cmd in acc["skill_names"]:
             acc["skills"][cmd] += n
@@ -208,7 +239,7 @@ def parse_session(transcript: Path) -> dict:
         status = "failed"
     elif acc["bad"]:
         status = "partial"
-    cost = next((r for r in reversed(recs) if r.get("type") == "cost-state"), {})
+    cost: dict[str, Any] = next((r for r in reversed(recs) if r.get("type") == "cost-state"), {})
     stamps = [t for t in (_ts(r.get("timestamp")) for r in recs) if t]
     if cost.get("totalDuration") is not None:
         duration = round(cost["totalDuration"] / 1000)
@@ -248,9 +279,10 @@ def parse_session(transcript: Path) -> dict:
 
 
 def append_record(record: dict, vault: Path, host: str) -> Path:
+    """Write the record in the month file of the vault, replacing the line of its session id."""
     target = Path(vault) / "meta" / "harness-sessions" / f"{record['date'][:7]}-{host}.jsonl"
     target.parent.mkdir(parents=True, exist_ok=True)
-    lines = target.read_text().splitlines() if target.exists() else []
+    lines = target.read_text(encoding="utf-8").splitlines() if target.exists() else []
     new = json.dumps(record, ensure_ascii=False)
     for i, line in enumerate(lines):
         try:
@@ -262,29 +294,37 @@ def append_record(record: dict, vault: Path, host: str) -> Path:
             break
     else:
         lines.append(new)
-    tmp = tempfile.NamedTemporaryFile("w", dir=target.parent, delete=False, suffix=".tmp")
+    tmp_name = ""
     try:
-        with tmp:  # closed before the rename: NTFS (drvfs) cannot rename or unlink an open file
+        # closed before the rename: NTFS (drvfs) cannot rename or unlink an open file
+        with tempfile.NamedTemporaryFile(
+            "w", dir=target.parent, delete=False, suffix=".tmp", encoding="utf-8"
+        ) as tmp:
+            tmp_name = tmp.name
             tmp.write("\n".join(lines) + "\n")
-        os.replace(tmp.name, target)
+        os.replace(tmp_name, target)
     except BaseException:
-        Path(tmp.name).unlink(missing_ok=True)
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
         raise
     return target
 
 
-def _leaf(value, label: str, source: str) -> dict:
+def _leaf(value: object, label: str, source: str) -> dict:
+    """A measured value with its label and its source."""
     return {"value": value, "label": label, "source": source}
 
 
 def _tally(records: list, key: str) -> dict:
-    total = Counter()
+    """The sum of the counters `key` of all records, most common first."""
+    total: Counter[str] = Counter()
     for r in records:
         total.update(r[key])
     return dict(total.most_common())
 
 
 def _counts(records: list, key: str, label: str) -> dict:
+    """The total and the by-name counts of the counters `key`."""
     return {
         "total": _leaf(sum(_tally(records, key).values()), label, "transcripts"),
         "by_name": _leaf(_tally(records, key), label, "transcripts"),
@@ -292,10 +332,13 @@ def _counts(records: list, key: str, label: str) -> dict:
 
 
 def _skill_log(path: Path, window: dict) -> dict:
+    """Aggregate the skill usage log."""
     src = f"skill-usage.log ({path.name})"
     label = "mesuré" if path.exists() else "incomplet"
     rows = []
-    for line in path.read_text(errors="replace").splitlines() if path.exists() else []:
+    for line in (
+        path.read_text(encoding="utf-8", errors="replace").splitlines() if path.exists() else []
+    ):
         parts = line.split()
         if len(parts) >= 2:
             rows.append((parts[0][:10], parts[1], parts[2] if len(parts) > 2 else "untagged"))
@@ -312,14 +355,15 @@ def _skill_log(path: Path, window: dict) -> dict:
 
 
 def _session_logs(vault: Path, window: dict) -> dict:
+    """Aggregate the pitfall hits of the session logs inside the window."""
     files = hits = 0
-    by_rule = Counter()
+    by_rule: Counter[str] = Counter()
     for f in glob.glob(str(vault / "inbox/daily/implementation/**/*.md"), recursive=True):
         day = os.path.basename(f)[:10]
         if not (window["from"] and window["from"] <= day <= window["to"]):
             continue
         files += 1
-        for line in Path(f).read_text(errors="replace").splitlines():
+        for line in Path(f).read_text(encoding="utf-8", errors="replace").splitlines():
             if line.startswith("**Pitfall hit:**"):
                 hits += 1
                 by_rule.update(RULE_ID.findall(line))
@@ -331,15 +375,19 @@ def _session_logs(vault: Path, window: dict) -> dict:
     }
 
 
-def _rules(vault: Path, window: dict) -> dict:
-    cmd = (
-        f"git log --reverse -p -- {' '.join(RULE_FILES)}; rule definitions only (id ending a line); "
-        "a rule moved between files in one commit is neutral, across commits it counts removed then added"
-    )
+RULES_CMD = (
+    f"git log --reverse -p -- {' '.join(RULE_FILES)}; rule definitions only (id ending a line); "
+    "a rule moved between files in one commit is neutral, "
+    "across commits it counts removed then added"
+)
+
+
+def _rules_git_log(vault: Path) -> str | None:
+    """The patch history of the rule files of the vault, or None when it is not a repo."""
     try:
         if not (vault / ".git").exists():
             raise OSError("not a repo root")
-        out = subprocess.run(
+        return subprocess.run(
             [
                 "git",
                 "-C",
@@ -357,10 +405,15 @@ def _rules(vault: Path, window: dict) -> dict:
             check=True,
         ).stdout
     except (OSError, subprocess.CalledProcessError):
-        bad = _leaf(None, "incomplet", cmd)
-        return {k: bad for k in ("added", "removed", "added_in_window", "removed_in_window")}
-    seen, present = set(), set()
-    added, removed = [], []  # commit dates
+        return None
+
+
+def _rule_changes(out: str) -> tuple[list[str], list[str]]:
+    """The commit dates of each rule addition and removal in a patch history."""
+    seen: set[str] = set()
+    present: set[str] = set()
+    added: list[str] = []
+    removed: list[str] = []
     for chunk in out.split("\0")[1:]:
         day, _, diff = chunk.partition("\n")
         lines = [
@@ -380,19 +433,30 @@ def _rules(vault: Path, window: dict) -> dict:
         removed += [day] * len((minus - plus) & present)
         seen |= plus
         present = (present | plus) - (minus - plus)
+    return added, removed
 
-    def inside(days):
+
+def _rules(vault: Path, window: dict) -> dict:
+    """Count the rules added and removed in the vault history, in total and inside the window."""
+    out = _rules_git_log(vault)
+    if out is None:
+        bad = _leaf(None, "incomplet", RULES_CMD)
+        return {k: bad for k in ("added", "removed", "added_in_window", "removed_in_window")}
+    added, removed = _rule_changes(out)
+
+    def inside(days: list[str]) -> int:
         return sum(1 for d in days if window["from"] and window["from"] <= d <= window["to"])
 
     return {
-        "added": _leaf(len(added), "mesuré", cmd),
-        "removed": _leaf(len(removed), "mesuré", cmd),
-        "added_in_window": _leaf(inside(added), "mesuré", cmd),
-        "removed_in_window": _leaf(inside(removed), "mesuré", cmd),
+        "added": _leaf(len(added), "mesuré", RULES_CMD),
+        "removed": _leaf(len(removed), "mesuré", RULES_CMD),
+        "added_in_window": _leaf(inside(added), "mesuré", RULES_CMD),
+        "removed_in_window": _leaf(inside(removed), "mesuré", RULES_CMD),
     }
 
 
 def _sensors(vault: Path) -> dict:
+    """Count the sensor drafts, the shipped ones and the hook commands of the configs."""
     drafts = (
         [p for p in (vault / "inbox/sensors").glob("*") if p.is_file()]
         if (vault / "inbox/sensors").is_dir()
@@ -400,18 +464,18 @@ def _sensors(vault: Path) -> dict:
     )
     promoted = 0
     for p in drafts:
-        text = p.read_text(errors="replace")
-        m = INSTALLS_AT.search(
-            text
-        )  # a draft that extends an existing file is not shipped: needs the status too
+        text = p.read_text(encoding="utf-8", errors="replace")
+        # a draft that extends an existing file is not shipped: needs the status too
+        m = INSTALLS_AT.search(text)
+        # absolute stays absolute
         promoted += bool(
             SHIPPED.search(text) and m and (REPO_DIR / os.path.expanduser(m[1])).is_file()
-        )  # absolute stays absolute
+        )
     hook_commands = sum(
         1
         for c in HOOK_CONFIGS
         if (REPO_DIR / c).is_file()
-        for ln in (REPO_DIR / c).read_text(errors="replace").splitlines()
+        for ln in (REPO_DIR / c).read_text(encoding="utf-8", errors="replace").splitlines()
         if HOOK_COMMAND.match(ln)
     )
     return {
@@ -427,21 +491,10 @@ def _sensors(vault: Path) -> dict:
     }
 
 
-def _review_questions(log: Path | None, window: dict) -> dict:
-    """Questions the agent put to the user, from bin/aif-agent-hook's check log (epoch, session, enter|leave, ask).
-    An enter pairs with the next leave of the same session; one with no leave is unanswered."""
-    src = "aif-check.log"
-    keys = ("count", "active_days", "per_active_day", "median_response_s", "unanswered")
-    try:
-        text = Path(log).read_text(errors="replace") if log else None
-    except OSError:
-        text = None
-    if text is None:  # no log given, or never written
-        return {k: _leaf(None, "absent", src) for k in keys}
+def _pair_questions(text: str) -> list[tuple[int, int | None]]:
+    """(enter epoch, seconds to the leave, None if unanswered) for each question of the log."""
     open_at: dict[str, int] = {}
-    asked: list[
-        tuple[int, int | None]
-    ] = []  # (enter epoch, seconds to the leave, None if unanswered)
+    asked: list[tuple[int, int | None]] = []
     for line in text.splitlines():
         f = line.split("\t")
         if len(f) < 3 or not f[0].isdigit():
@@ -455,14 +508,33 @@ def _review_questions(log: Path | None, window: dict) -> dict:
             start = open_at.pop(sid)
             asked.append((start, t - start))
     asked += [(t, None) for t in open_at.values()]
+    return asked
 
-    def day(t: int) -> str:
-        return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d")
 
+def _epoch_day(t: int) -> str:
+    """The UTC date of an epoch."""
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d")
+
+
+def _review_questions(log: Path | None, window: dict) -> dict:
+    """Questions the agent put to the user, from the check log of bin/aif-agent-hook.
+
+    A log line is: epoch, session, enter|leave, ask.
+    An enter pairs with the next leave of the same session; one with no leave is unanswered.
+    """
+    src = "aif-check.log"
+    keys = ("count", "active_days", "per_active_day", "median_response_s", "unanswered")
+    try:
+        text = Path(log).read_text(encoding="utf-8", errors="replace") if log else None
+    except OSError:
+        text = None
+    if text is None:  # no log given, or never written
+        return {k: _leaf(None, "absent", src) for k in keys}
+    asked = _pair_questions(text)
     if window["from"] and window["to"]:
-        asked = [a for a in asked if window["from"] <= day(a[0]) <= window["to"]]
+        asked = [a for a in asked if window["from"] <= _epoch_day(a[0]) <= window["to"]]
     answers = [d for _, d in asked if d is not None]
-    n_days = len({day(t) for t, _ in asked})
+    n_days = len({_epoch_day(t) for t, _ in asked})
     vals = (
         len(asked),
         n_days,
@@ -476,7 +548,10 @@ def _review_questions(log: Path | None, window: dict) -> dict:
 def history(
     projects_dir: Path, skill_log: Path, vault: Path, check_log: Path | None = None
 ) -> dict:
-    """One aggregate over every main transcript, the skill log and the vault. Subagent transcripts are not sessions."""
+    """One aggregate over every main transcript, the skill log and the vault.
+
+    Subagent transcripts are not sessions.
+    """
     recs = [parse_session(p) for p in sorted(glob.glob(os.path.join(projects_dir, "*", "*.jsonl")))]
     failed = sum(1 for r in recs if r["metrics_status"] == "failed")
     recs = [r for r in recs if r["metrics_status"] != "failed"]
@@ -507,7 +582,8 @@ def history(
         "capture_rate": _leaf(
             round(captured / n, 3) if n else None,
             "incomplet",
-            "transcripts: sessions with a capture skill call or an implementation-log write; a log written through Bash is unseen, so a lower bound",
+            "transcripts: sessions with a capture skill call or an implementation-log write;"
+            " a log written through Bash is unseen, so a lower bound",
         ),
         "skills": _counts(recs, "skills", lab),
         "mcp": _counts(recs, "mcp", lab),
@@ -525,7 +601,7 @@ def history(
             sum(
                 1
                 for f in glob.glob(str(Path(vault) / "meta/harness-sessions/*.jsonl"))
-                for ln in Path(f).read_text(errors="replace").splitlines()
+                for ln in Path(f).read_text(encoding="utf-8", errors="replace").splitlines()
                 if ln.strip()
             ),
             "mesuré",
@@ -535,13 +611,17 @@ def history(
     }
 
 
-# Same row regex as skills/capture/scripts/check_log.py (separate plugins, no shared import): keep both in sync.
+# Same row regex as skills/capture/scripts/check_log.py
+# (separate plugins, no shared import): keep both in sync.
 LABEL = re.compile(r"\*\*[^*]+:\*\*")
 ROW = re.compile(r"^- (.+?) · (.+?) · expected: (.+?) · check: (.+?)(?: · (verdict: .+))?$")
 
 
 def pending_changes(vault: Path, min_age_days: int = 7) -> list:
-    """Harness-change rows at least `min_age_days` old with no verdict, plus every malformed row (any age)."""
+    """Harness-change rows at least `min_age_days` old with no verdict.
+
+    Every malformed row is listed too, whatever its age.
+    """
     cutoff = (datetime.now(timezone.utc) - timedelta(days=min_age_days)).strftime("%Y-%m-%d")
     out = []
     for log in sorted(Path(vault).glob("inbox/daily/implementation/*/*.md")):
@@ -549,12 +629,11 @@ def pending_changes(vault: Path, min_age_days: int = 7) -> list:
         if not re.match(r"\d{4}-\d{2}-\d{2}-", log.name):
             continue
         in_rows = False
-        for n, line in enumerate(log.read_text(errors="replace").splitlines(), 1):
+        for n, line in enumerate(log.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             if line.startswith("**Harness changes:**"):
                 in_rows = True
-            elif line.startswith("## ") or LABEL.match(
-                line
-            ):  # next label or heading ends the block; blank lines do not
+            elif line.startswith("## ") or LABEL.match(line):
+                # next label or heading ends the block; blank lines do not
                 in_rows = False
             elif in_rows and line.startswith("- "):
                 m = ROW.match(line)
@@ -576,10 +655,11 @@ def pending_changes(vault: Path, min_age_days: int = 7) -> list:
 
 
 def compact(record: dict) -> str:
+    """The one-line summary of a session record."""
     cost = record["cost_usd"]
     return (
         f"{record['session_id'][:8]} {record['date'][:10]} {record['project']} "
-        f"{round(record['duration_s'] / 60)}min {'$%.2f' % cost if cost is not None else '$?'} "
+        f"{round(record['duration_s'] / 60)}min {f'${cost:.2f}' if cost is not None else '$?'} "
         f"turns={record['user_turns']} skills={sum(record['skills'].values())} "
         f"agents={sum(record['agents'].values())} mcp={sum(record['mcp'].values())} "
         f"refused={sum(record['hook_refusals'].values())}h/{record['permission_refusals']}p "
@@ -589,12 +669,14 @@ def compact(record: dict) -> str:
 
 
 def _find(session_id: str) -> Path | None:
+    """The transcript of a session id, or None."""
     root = os.environ.get("CLAUDE_PROJECTS_DIR") or os.path.expanduser("~/.claude/projects")
     hits = glob.glob(os.path.join(root, "*", f"{session_id}.jsonl"))
     return Path(hits[0]) if hits else None
 
 
-def main(argv=None) -> int:
+def main(argv: list[str] | None = None) -> int:
+    """Run the session, append, history or changes command."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("session")
