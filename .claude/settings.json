@@ -273,8 +273,7 @@
     "superpowers@claude-plugins-official": true,
     "vercel@claude-plugins-official": false,
     "impeccable@impeccable": false,
-    "taste-skill@taste-skill": false,
-    "medium-writer@synced": false
+    "taste-skill@taste-skill": false
   },
   "extraKnownMarketplaces": {
     "pratique-ia": {
@@ -337,5 +336,7 @@
     "web-artifacts-builder": "off",
     "photo-archive-triage": "off",
     "why": "off"
-  }
+  },
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false
 }
