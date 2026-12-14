@@ -23,6 +23,7 @@ dev = [
     "pyyaml==6.0.2",
     "ruamel-yaml==0.19.1",
     "ruff>=0.17.7",
+    "tenacity>=9.2.1",
     "types-pyyaml>=6.0.12.20261206",
     "types-requests>=2.33.0.20261030",
 ]

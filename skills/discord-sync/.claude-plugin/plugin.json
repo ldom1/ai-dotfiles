@@ -1,0 +1,10 @@
+{
+  "name": "discord-sync",
+  "version": "0.1.0",
+  "description": "Read and answer a private Discord channel and its threads with your own bot over Discord's REST API, so agents and humans can discuss PRs there",
+  "author": {
+    "name": "Louis Giron",
+    "github": "ldom1"
+  },
+  "homepage": "https://github.com/ldom1/ai-dotfiles"
+}
