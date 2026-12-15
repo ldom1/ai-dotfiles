@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- `scripts/domain.py inventory <domain>`: writes `resources/knowledge/<domain>/inventory.md` from the repo that the `inventory:` header of the domain index names. One row per git-tracked file (ignored local files, such as private skills, stay out): id `<kind>/<name>`, what it does (SKILL.md description or first header line), when it runs (Claude Code, Cursor and Vibe hook configs, with event and matcher), status (`vendored`, `off:claude`) and the domain note whose `covers:` lists it. The repo clone is `$LAB_ROOT/<path>` of its `repos:` entry. For a domain with `inventory:`, `check` also fails on an element that no note covers, on a `covers:` id not in the repo, and on a stale `inventory.md`; a missing clone prints a `WARN`, not a failure.
+- `scripts/domain.py inventory <domain>`: writes `resources/knowledge/<domain>/inventory.md` from the repo that the `inventory:` header of the domain index names. One row per git-tracked file (ignored local files, such as private skills, stay out): id `<kind>/<name>`, what it does (SKILL.md description or first header line), when it runs (Claude Code, Cursor and Vibe hook configs, with event and matcher), status (`vendored` when the folder holds a `.<x>_version` pin file, `off:claude` from `skillOverrides`) and the domain note whose `covers:` lists it. The repo clone is `$LAB_ROOT/<path>` of its `repos:` entry. For a domain with `inventory:`, `check` also fails on an element that no note covers, on a `covers:` id not in the repo, and on a stale `inventory.md`; a missing clone prints a `WARN`, not a failure.
 
 ### Changed
 - `LocalBrain.md`: a repo without `.claude/memory/` keeps its memory in the vault `projects/<slug>/` only. ai-dotfiles is such a repo, because it is public.

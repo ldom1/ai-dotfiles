@@ -28,7 +28,7 @@ and on a `map.md` that differs from the header.
 
 The `inventory:` header (optional) names a `repo` key of `repos:`, `elements` (one
 `{kind, glob}` per file family), `triggers` (Claude Code, Cursor and Vibe hook configs),
-`vendored` (pin list) and `overrides` (Claude Code `skillOverrides`).
+and `overrides` (Claude Code `skillOverrides`). A folder with a `.<x>_version` pin file is vendored.
 `inventory` writes one row per element: id `<kind>/<name>`, what it does (header line or
 SKILL.md description), when it runs, its status, and the domain note whose `covers:` lists it.
 For a domain with `inventory:`, `check` also fails on an element that no note covers,
@@ -56,6 +56,7 @@ KNOWLEDGE = Path("resources/knowledge")
 FRONTMATTER = re.compile(r"\A---\n(.*?\n)---\n", re.DOTALL)
 SKIPPED_DIRS = {".git", ".obsidian", ".trash", "archive"}
 GENERATED = {"index.md", "map.md", "inventory.md"}
+PIN_FILE = re.compile(r"\.[\w.-]+_version")
 HEADER_NOISE = re.compile(r"^(#!|# shellcheck|set -[a-z]|import |from )")
 
 
@@ -291,12 +292,10 @@ def runs(command: str, base: str, rel: str) -> bool:
     return False
 
 
-def statuses(repo: Path, conf: dict) -> tuple[set[str], set[str]]:
-    """Folders of vendored skills, and the skills set to off in Claude Code."""
-    vendored, off = set(), set()
-    if conf.get("vendored") and (repo / conf["vendored"]).is_file():
-        pins = json.loads((repo / conf["vendored"]).read_text(encoding="utf-8")).get("skills", [])
-        vendored = {Path(s["pin_file"]).parent.as_posix() for s in pins if s.get("pin_file")}
+def statuses(repo: Path, conf: dict, files: set[str]) -> tuple[set[str], set[str]]:
+    """Folders with a pin file `.<x>_version` (vendored), and skills set to off in Claude Code."""
+    vendored = {Path(f).parent.as_posix() for f in files if PIN_FILE.fullmatch(Path(f).name)}
+    off: set[str] = set()
     if conf.get("overrides") and (repo / conf["overrides"]).is_file():
         data = json.loads((repo / conf["overrides"]).read_text(encoding="utf-8"))
         off = {k for k, v in (data.get("skillOverrides") or {}).items() if v == "off"}
@@ -314,8 +313,8 @@ def tracked(repo: Path) -> set[str]:
 def build_inventory(repo: Path, conf: dict, covers: dict[str, str]) -> list[Element]:
     """One element per tracked file matched by the `elements:` globs of the inventory header."""
     hooks = hook_rows(repo, conf.get("triggers") or {})
-    vendored, off = statuses(repo, conf)
     files = tracked(repo)
+    vendored, off = statuses(repo, conf, files)
     found: dict[str, Element] = {}
     for family in conf.get("elements") or []:
         for path in sorted(repo.glob(family["glob"])):

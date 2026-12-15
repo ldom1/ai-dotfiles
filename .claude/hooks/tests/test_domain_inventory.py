@@ -29,7 +29,6 @@ inventory:
     claude: .claude/settings.json.tpl
     cursor: .cursor/hooks.json
     vibe: .vibe/user-hooks.toml
-  vendored: config/vendored-skills.json
   overrides: .claude/settings.json
 map:
   - topic: Hooks
@@ -67,7 +66,6 @@ match = "bash"
 strict = true
 command = "python3 ~/ai-dotfiles/scripts/vibe-claude-hook.py ~/ai-dotfiles/.claude/hooks/hardline-check.py"
 """
-VENDORED = {"skills": [{"name": "ponytail", "pin_file": "skills/ponytail/.ponytail_version"}]}
 OVERRIDES = {"skillOverrides": {"ponytail": "off"}}
 
 REPO_FILES = {
@@ -85,7 +83,6 @@ REPO_FILES = {
     ".claude/settings.json.tpl": json.dumps(SETTINGS_TPL),
     ".cursor/hooks.json": json.dumps(CURSOR_HOOKS),
     ".vibe/user-hooks.toml": VIBE_HOOKS,
-    "config/vendored-skills.json": json.dumps(VENDORED),
     ".claude/settings.json": json.dumps(OVERRIDES),
 }
 
@@ -251,3 +248,13 @@ def test_inventory_skips_files_that_git_does_not_track(tmp_path):
     write(tmp_path, "ai-dotfiles/skills/coe-private/SKILL.md", "---\ndescription: Private.\n---\n")
     domain.write_inventory(vault, "ai-dotfiles", lab)
     assert "skill/coe-private" not in inventory_text(vault)
+
+
+def test_inventory_marks_vendored_a_skill_with_a_pin_file_missing_from_the_pin_list(tmp_path):
+    """A `.<x>_version` pin file marks the skill vendored, with no entry in the pin list."""
+    vault, lab = setup(tmp_path)
+    write(tmp_path, "ai-dotfiles/skills/capture/.obsidian-skills_version", "1.2.3\n")
+    subprocess.run(["git", "-C", str(tmp_path / "ai-dotfiles"), "add", "-A"], check=True)
+    domain.write_inventory(vault, "ai-dotfiles", lab)
+    row = next(r for r in inventory_text(vault).splitlines() if "`skill/capture`" in r)
+    assert "| vendored |" in row
