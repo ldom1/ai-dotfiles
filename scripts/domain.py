@@ -303,14 +303,23 @@ def statuses(repo: Path, conf: dict) -> tuple[set[str], set[str]]:
     return vendored, off
 
 
+def tracked(repo: Path) -> set[str]:
+    """Repo-relative paths of the files git tracks, ignored and untracked local files excluded."""
+    out = subprocess.run(
+        ["git", "-C", str(repo), "ls-files", "-z"], capture_output=True, text=True, check=False
+    ).stdout
+    return set(filter(None, out.split("\0")))
+
+
 def build_inventory(repo: Path, conf: dict, covers: dict[str, str]) -> list[Element]:
-    """One element per file matched by the `elements:` globs of the inventory header."""
+    """One element per tracked file matched by the `elements:` globs of the inventory header."""
     hooks = hook_rows(repo, conf.get("triggers") or {})
     vendored, off = statuses(repo, conf)
+    files = tracked(repo)
     found: dict[str, Element] = {}
     for family in conf.get("elements") or []:
         for path in sorted(repo.glob(family["glob"])):
-            if not path.is_file():
+            if path.relative_to(repo).as_posix() not in files:
                 continue
             rel = path.relative_to(repo).as_posix()
             name = path.parent.name if path.name == "SKILL.md" else path.name

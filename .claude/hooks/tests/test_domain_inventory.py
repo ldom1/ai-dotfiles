@@ -242,3 +242,12 @@ def test_inventory_without_domain_runs_only_on_domains_with_an_inventory_header(
     monkeypatch.setenv("LAB_ROOT", str(lab))
     assert domain.main(["inventory", "--vault", str(vault)]) == 0
     assert (vault / "resources/knowledge/ai-dotfiles/inventory.md").is_file()
+
+
+def test_inventory_skips_files_that_git_does_not_track(tmp_path):
+    """An ignored local file (private `skills/coe-*`, `git-hooks/pre-push`) is not in the repo."""
+    vault, lab = setup(tmp_path)
+    write(tmp_path, "ai-dotfiles/.gitignore", "skills/coe-*\n")
+    write(tmp_path, "ai-dotfiles/skills/coe-private/SKILL.md", "---\ndescription: Private.\n---\n")
+    domain.write_inventory(vault, "ai-dotfiles", lab)
+    assert "skill/coe-private" not in inventory_text(vault)
