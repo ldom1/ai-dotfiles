@@ -32,7 +32,7 @@ Obsidian vault, git repo. Path: `$BRAIN_PATH` from `~/ai-dotfiles/config/brain.e
 | `meta/harness-sessions/<YYYY-MM>-<host>.jsonl` | Per-session harness metrics | SessionEnd hook |
 | `archive/` | Retired notes. Move there, never delete | user |
 
-Project memory (architecture, decisions, current state) lives in the repo at `<repo>/.claude/memory/`. `projects/<slug>/` in the vault is a mirror of it (`scripts/sync-project.sh`): edit the repo copy.
+Project memory (architecture, decisions, current state) lives in the repo at `<repo>/.claude/memory/`. `projects/<slug>/` in the vault is a mirror of it (`scripts/sync-project.sh`): edit the repo copy. A repo without `.claude/memory/` keeps its memory only in `projects/<slug>/`: `/capture` writes there. ai-dotfiles is such a repo: it is public, so its memory stays in the vault.
 
 The ontologie is not loaded at session start. Read `ontologie/` on demand: to know which technologies the owner handles for a concept, which building block a project already uses, or which sujets clients ask. `scripts/ontologie.py check` verifies its links.
 

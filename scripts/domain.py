@@ -11,8 +11,12 @@ The index is `resources/knowledge/<domain>/index.md`. Commands:
       write `resources/knowledge/<domain>/map.md` from the `map:` header of the index
   check [DOMAIN] [--vault VAULT]
       print FAIL <file>: <reason> per problem (exit 1), or OK <domain>: <n> topics (exit 0)
+  inventory DOMAIN [--vault VAULT]
+      write `resources/knowledge/<domain>/inventory.md` from the repo that the
+      `inventory:` header of the index names
 
-VAULT defaults to $BRAIN_PATH.
+VAULT defaults to $BRAIN_PATH. The repo clone is $LAB_ROOT/<path of its `repos:` entry>
+(`source ~/ai-dotfiles/config/brain.env` sets both).
 Without DOMAIN, the command runs on every domain whose index has a `map:` header.
 
 The header holds one entry per topic: `topic`, `question` and `notes`
@@ -21,13 +25,26 @@ The header holds one entry per topic: `topic`, `question` and `notes`
 `domain-map.sh` injects.
 `check` fails on a note that has no file in the vault (`archive/` excluded)
 and on a `map.md` that differs from the header.
-The rest of the phase 2 (stale, setup) waits for the measurement gate
-of the spec 2026-11-24-harness-domaine-design.
+
+The `inventory:` header (optional) names a `repo` key of `repos:`, `elements` (one
+`{kind, glob}` per file family), `triggers` (Claude Code, Cursor and Vibe hook configs),
+`vendored` (pin list) and `overrides` (Claude Code `skillOverrides`).
+`inventory` writes one row per element: id `<kind>/<name>`, what it does (header line or
+SKILL.md description), when it runs, its status, and the domain note whose `covers:` lists it.
+For a domain with `inventory:`, `check` also fails on an element that no note covers,
+on a `covers:` id that is not in the repo, and on an `inventory.md` that differs from the repo.
+A missing clone is not a failure: check prints that the inventory was not checked.
+Spec: 2026-12-15-harness-ai-dotfiles-design.
 """
 
 import argparse
+import json
+import os
 import re
+import subprocess
 import sys
+import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 
 from loguru import logger
@@ -38,12 +55,15 @@ from ruamel.yaml.error import YAMLError
 KNOWLEDGE = Path("resources/knowledge")
 FRONTMATTER = re.compile(r"\A---\n(.*?\n)---\n", re.DOTALL)
 SKIPPED_DIRS = {".git", ".obsidian", ".trash", "archive"}
+GENERATED = {"index.md", "map.md", "inventory.md"}
+HEADER_NOISE = re.compile(r"^(#!|# shellcheck|set -[a-z]|import |from )")
 
 
 class Settings(BaseSettings):
     """Settings read from the environment."""
 
     brain_path: Path | None = None
+    lab_root: Path | None = None
 
 
 def index_path(vault: Path, name: str) -> Path:
@@ -56,16 +76,21 @@ def map_path(vault: Path, name: str) -> Path:
     return vault / KNOWLEDGE / name / "map.md"
 
 
-def topics(text: str) -> list | None:
-    """The `map:` value of the index header, or None when there is no header or no `map:` key."""
+def header(text: str) -> dict:
+    """The frontmatter of a note as a dict; empty when it is missing or invalid."""
     match = FRONTMATTER.match(text)
     if not match:
-        return None
+        return {}
     try:
         data = YAML(typ="safe").load(match.group(1))
     except YAMLError:
-        return None
-    return data.get("map") if isinstance(data, dict) else None
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def topics(text: str) -> list | None:
+    """The `map:` value of the index header, or None when there is no header or no `map:` key."""
+    return header(text).get("map")
 
 
 def valid(entry: object) -> bool:
@@ -130,11 +155,9 @@ def write_map(vault: Path, name: str) -> int:
     return 0
 
 
-def check(vault: Path, name: str) -> int:
-    """Print the problems of one domain map. Return 1 when there is one."""
-    path = index_path(vault, name)
-    text = path.read_text(encoding="utf-8")
-    entries = topics(text)
+def map_fails(vault: Path, name: str) -> tuple[list[str], int]:
+    """The problems of one domain map, and its number of topics."""
+    entries = topics(index_path(vault, name).read_text(encoding="utf-8"))
     fails = []
     if not isinstance(entries, list) or not entries:
         fails.append("map header is not a non-empty list")
@@ -159,24 +182,268 @@ def check(vault: Path, name: str) -> int:
         and out.read_text(encoding="utf-8") != render(name, entries)
     ):
         fails.append(f"map.md differs from the map: header: run domain.py map {name}")
-    rel = path.relative_to(vault).as_posix()
-    print(
-        "\n".join(f"FAIL {rel}: {reason}" for reason in fails)
-        or f"OK {name}: {len(entries)} topics"
-    )
+    return fails, len(entries)
+
+
+def check(vault: Path, name: str, lab_root: Path | None = None) -> int:
+    """Print the problems of one domain map and inventory. Return 1 when there is one."""
+    fails, count = map_fails(vault, name)
+    if inventory_conf(index_path(vault, name).read_text(encoding="utf-8")) is not None:
+        fails += inventory_fails(vault, name, lab_root)
+    rel = index_path(vault, name).relative_to(vault).as_posix()
+    print("\n".join(f"FAIL {rel}: {reason}" for reason in fails) or f"OK {name}: {count} topics")
     return 1 if fails else 0
 
 
+@dataclass(frozen=True)
+class Element:
+    """One file of the repo that the inventory lists."""
+
+    id: str
+    kind: str
+    path: str
+    what: str
+    when: str = ""
+    status: str = ""
+    note: str = ""
+
+
+def inventory_conf(text: str) -> dict | None:
+    """The `inventory:` value of the index header, or None."""
+    conf = header(text).get("inventory")
+    return conf if isinstance(conf, dict) else None
+
+
+def repo_dir(vault: Path, name: str, lab_root: Path | None) -> Path | None:
+    """The clone of the inventory repo, or None when it is not on this machine."""
+    head = header(index_path(vault, name).read_text(encoding="utf-8"))
+    key = (head.get("inventory") or {}).get("repo")
+    entry = next((r for r in head.get("repos") or [] if r.get("key") == key), None)
+    if lab_root is None or entry is None or not entry.get("path"):
+        return None
+    path = (lab_root / Path(entry["path"]).expanduser()).resolve()
+    return path if (path / ".git").exists() else None
+
+
+def first_sentence(text: str) -> str:
+    """The first sentence of a text, on one line, at most 140 characters."""
+    flat = " ".join(text.split())
+    end = flat.find(". ")
+    flat = flat[: end + 1] if end != -1 else flat
+    return flat if len(flat) <= 140 else flat[:139] + "…"
+
+
+def summary(path: Path) -> str:
+    """What a file does: its SKILL.md description, or the first line of its header comment."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if path.name == "SKILL.md":
+        return first_sentence(str(header(text).get("description") or ""))
+    in_pep723 = False
+    for raw in text.splitlines()[:40]:
+        line = raw.strip()
+        if line.startswith("# ///"):
+            in_pep723 = not in_pep723
+            continue
+        if in_pep723 or not line or HEADER_NOISE.match(line):
+            continue
+        line = line.strip('"').lstrip("#").strip()
+        if line:
+            return first_sentence(line)
+    return ""
+
+
+def hook_rows(repo: Path, triggers: dict) -> list[tuple[str, str, str]]:
+    """(label, command, config dir) for each hook of the Claude Code, Cursor and Vibe configs."""
+    rows = []
+    for tool, rel in triggers.items():
+        path = repo / rel
+        if not path.is_file():
+            continue
+        base = Path(rel).parent.as_posix()
+        if path.suffix == ".toml":
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+            rows += [
+                (
+                    f"{tool}:{h['type']}[{h['match']}]"
+                    if h.get("match")
+                    else f"{tool}:{h['type']}",
+                    h.get("command", ""),
+                    base,
+                )
+                for h in data.get("hooks", [])
+            ]
+            continue
+        for event, groups in json.loads(path.read_text(encoding="utf-8")).get("hooks", {}).items():
+            for group in groups:
+                matcher = group.get("matcher")
+                label = f"{tool}:{event}[{matcher}]" if matcher else f"{tool}:{event}"
+                rows += [(label, h.get("command", ""), base) for h in group.get("hooks", [group])]
+    return rows
+
+
+def runs(command: str, base: str, rel: str) -> bool:
+    """True when a hook command runs the file at repo path `rel` (`./x` is relative to `base`)."""
+    for token in command.split():
+        if token.startswith(("./", "../")):
+            token = os.path.normpath(f"{base}/{token}")
+        if f"/{token}".endswith(f"/{rel}"):
+            return True
+    return False
+
+
+def statuses(repo: Path, conf: dict) -> tuple[set[str], set[str]]:
+    """Folders of vendored skills, and the skills set to off in Claude Code."""
+    vendored, off = set(), set()
+    if conf.get("vendored") and (repo / conf["vendored"]).is_file():
+        pins = json.loads((repo / conf["vendored"]).read_text(encoding="utf-8")).get("skills", [])
+        vendored = {Path(s["pin_file"]).parent.as_posix() for s in pins if s.get("pin_file")}
+    if conf.get("overrides") and (repo / conf["overrides"]).is_file():
+        data = json.loads((repo / conf["overrides"]).read_text(encoding="utf-8"))
+        off = {k for k, v in (data.get("skillOverrides") or {}).items() if v == "off"}
+    return vendored, off
+
+
+def build_inventory(repo: Path, conf: dict, covers: dict[str, str]) -> list[Element]:
+    """One element per file matched by the `elements:` globs of the inventory header."""
+    hooks = hook_rows(repo, conf.get("triggers") or {})
+    vendored, off = statuses(repo, conf)
+    found: dict[str, Element] = {}
+    for family in conf.get("elements") or []:
+        for path in sorted(repo.glob(family["glob"])):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(repo).as_posix()
+            name = path.parent.name if path.name == "SKILL.md" else path.name
+            ident = f"{family['kind']}/{name}"
+            labels = dict.fromkeys(label for label, cmd, base in hooks if runs(cmd, base, rel))
+            status = [
+                *(["vendored"] if path.parent.relative_to(repo).as_posix() in vendored else []),
+                *(["off:claude"] if family["kind"] == "skill" and name in off else []),
+            ]
+            found.setdefault(
+                ident,
+                Element(
+                    ident,
+                    family["kind"],
+                    rel,
+                    summary(path),
+                    ", ".join(labels),
+                    ", ".join(status),
+                    covers.get(ident, ""),
+                ),
+            )
+    return list(found.values())
+
+
+def covers_index(vault: Path, name: str) -> dict[str, list[str]]:
+    """Element id -> the domain notes whose `covers:` lists it."""
+    found: dict[str, list[str]] = {}
+    for path in sorted((vault / KNOWLEDGE / name).rglob("*.md")):
+        if path.name in GENERATED:
+            continue
+        ids = header(path.read_text(encoding="utf-8")).get("covers") or []
+        for ident in ids if isinstance(ids, list) else []:
+            found.setdefault(str(ident), []).append(path.stem)
+    return found
+
+
+def cell(text: str) -> str:
+    """Text safe inside a Markdown table cell."""
+    return text.replace("|", "\\|")
+
+
+def render_inventory(name: str, ref: str, elements: list[Element]) -> str:
+    """Build the text of `inventory.md`: one table per kind."""
+    lines = [
+        f"# {name} — inventaire",
+        "",
+        f"Généré par `domain.py inventory {name}` depuis `{ref}`. Ne pas éditer.",
+        "Le pourquoi de chaque élément : la note qui le liste dans `covers:` (colonne Note).",
+    ]
+    for kind in dict.fromkeys(e.kind for e in elements):
+        rows = [e for e in elements if e.kind == kind]
+        lines += [
+            "",
+            f"## {kind} ({len(rows)})",
+            "",
+            "| Élément | Quoi | Quand | Statut | Note |",
+            "|---|---|---|---|---|",
+        ]
+        lines += [
+            f"| `{e.id}` | {cell(e.what)} | {cell(e.when)} | {e.status} | "
+            f"{f'[[{e.note}]]' if e.note else ''} |"
+            for e in rows
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def inventory_text(vault: Path, name: str, repo: Path) -> tuple[str, list[Element], dict]:
+    """The rendered inventory, its elements and the `covers:` index."""
+    conf = inventory_conf(index_path(vault, name).read_text(encoding="utf-8")) or {}
+    covers = covers_index(vault, name)
+    elements = build_inventory(repo, conf, {k: v[0] for k, v in covers.items()})
+    sha = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--short=12", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    return (
+        render_inventory(name, f"{conf.get('repo')}@{sha or 'inconnu'}", elements),
+        elements,
+        covers,
+    )
+
+
+def write_inventory(vault: Path, name: str, lab_root: Path | None) -> int:
+    """Write `inventory.md` for one domain. Return 1 when there is no header or no clone."""
+    if inventory_conf(index_path(vault, name).read_text(encoding="utf-8")) is None:
+        logger.error("{}: no inventory: header", index_path(vault, name))
+        return 1
+    repo = repo_dir(vault, name, lab_root)
+    if repo is None:
+        logger.error("{}: no clone of the inventory repo under LAB_ROOT={}", name, lab_root)
+        return 1
+    text, _, _ = inventory_text(vault, name, repo)
+    out = vault / KNOWLEDGE / name / "inventory.md"
+    if not out.is_file() or out.read_text(encoding="utf-8") != text:
+        out.write_text(text, encoding="utf-8")
+        print(f"{out.relative_to(vault).as_posix()}: updated")
+    return 0
+
+
+def inventory_fails(vault: Path, name: str, lab_root: Path | None) -> list[str]:
+    """The `covers:` and freshness problems of a domain inventory."""
+    repo = repo_dir(vault, name, lab_root)
+    if repo is None:
+        print(f"WARN {name}: inventory not checked: no clone under LAB_ROOT={lab_root}")
+        return []
+    text, elements, covers = inventory_text(vault, name, repo)
+    ids = {e.id for e in elements}
+    fails = [f"{e.id}: no note covers it" for e in elements if not e.note]
+    fails += [
+        f"[[{note}]] covers {ident}: not in the repo"
+        for ident, notes in covers.items()
+        if ident not in ids
+        for note in notes
+    ]
+    out = vault / KNOWLEDGE / name / "inventory.md"
+    if not out.is_file() or out.read_text(encoding="utf-8") != text:
+        fails.append(f"inventory.md differs from the repo: run domain.py inventory {name}")
+    return fails
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Run the `map` or `check` command on the chosen domains."""
+    """Run the `map`, `check` or `inventory` command on the chosen domains."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("command", choices=("map", "check"))
+    parser.add_argument("command", choices=("map", "check", "inventory"))
     parser.add_argument("domain", nargs="?")
     parser.add_argument("--vault", type=Path)
     args = parser.parse_args(argv)
-    vault = args.vault or Settings().brain_path
+    settings = Settings()
+    vault = args.vault or settings.brain_path
     if vault is None or not vault.is_dir():
         logger.error("no vault (give --vault or set BRAIN_PATH)")
         return 2
@@ -185,8 +452,15 @@ def main(argv: list[str] | None = None) -> int:
     if missing:
         logger.error("no index.md for domain {}", ", ".join(missing))
         return 2
-    run = write_map if args.command == "map" else check
-    return max((run(vault, n) for n in names), default=0)
+    if args.command == "map":
+        return max((write_map(vault, n) for n in names), default=0)
+    if args.command == "check":
+        return max((check(vault, n, settings.lab_root) for n in names), default=0)
+    if not args.domain:
+        names = [
+            n for n in names if inventory_conf(index_path(vault, n).read_text(encoding="utf-8"))
+        ]
+    return max((write_inventory(vault, n, settings.lab_root) for n in names), default=0)
 
 
 if __name__ == "__main__":
