@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Wiki](https://img.shields.io/badge/docs-wiki-blue)](https://github.com/ldom1/ai-dotfiles/wiki)
 
-[![The ai-dotfiles session loop in 30 seconds](docs/media/ai-dotfiles-workflow.gif)](docs/media/ai-dotfiles-workflow.mp4)
+[![The ai-dotfiles session loop in 50 seconds](docs/media/ai-dotfiles-workflow.gif)](docs/media/ai-dotfiles-workflow.mp4)
 
 **The outer harness for AI coding agents.** Model + harness = agent. Claude Code, Cursor and Mistral Vibe are the inner harness. ai-dotfiles is the part you own: rules, hooks, skills, memory and cockpit setup, versioned in one repo and linked into each tool on each machine.
 

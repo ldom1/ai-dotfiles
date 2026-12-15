@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- `promotion/video/`: the README video is a versioned HyperFrames project (`hyperframes/ai-dotfiles-workflow/`: `BRIEF.md`, `manifest.yaml`, `index.html`), with the CLI pinned in `package.json` (0.10.46). It was rebuilt from the v0.17.0 MP4 (its composition was lost) and updated for v0.30.0: Orca replaces ai-dotdeck, the session start shows the domain map, a new beat "Steer, then check", and an end card with `/plugin marketplace add ldom1/ai-dotfiles`. The delivered `docs/media/` files change only after the owner's review.
+- `promotion/video/`: the README video is a versioned HyperFrames project (`hyperframes/ai-dotfiles-workflow/`: `BRIEF.md`, `manifest.yaml`, `index.html`), with the CLI pinned in `package.json` (0.10.46). It was rebuilt from the v0.17.0 MP4 (its composition was lost) and updated for v0.30.0: Orca replaces ai-dotdeck, the session start shows the domain map, a new beat "Steer, then check", and an end card with `/plugin marketplace add ldom1/ai-dotfiles`. The owner reviewed the render; `docs/media/ai-dotfiles-workflow.{mp4,gif}` (50 s, GIF 3.6 MB) replace the v0.17.0 files, and the README caption says 50 seconds.
 
 ### Changed
 - `website-to-hyperframes-core` 1.1.0 holds the video conventions of every project: layout, pinned CLI, `BRIEF.md`, `manifest.yaml` (scenes → features → doc sections), `hyperframes check` at 0 errors before a render, MP4 and GIF delivery (GIF size cap), staleness rule and owner review before the delivered files change.
