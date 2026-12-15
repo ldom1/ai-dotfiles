@@ -5,8 +5,9 @@
 set -euo pipefail
 
 AI_DOTFILES="${AI_DOTFILES:-$HOME/ai-dotfiles}"
-if [[ -z "${BRAIN_PATH:-}" ]]; then
-  BRAIN_PATH=$(grep '^BRAIN_PATH=' "$AI_DOTFILES/config/brain.env" 2>/dev/null | head -1 | cut -d= -f2)
+if [[ -z "${1:-}" && -z "${BRAIN_PATH:-}" ]]; then
+  # No brain.env (CI, new machine): grep fails; the file check below reports it.
+  BRAIN_PATH=$(grep '^BRAIN_PATH=' "$AI_DOTFILES/config/brain.env" 2>/dev/null | head -1 | cut -d= -f2) || true
 fi
 FILE="${1:-${BRAIN_PATH:-}/resources/operational/ai-agents/pitfalls.md}"
 MAX="${2:-6000}"

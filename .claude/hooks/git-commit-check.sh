@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-SCOPES_FILE="$HOME/ai-dotfiles/skills/git-commit/scopes.json"
+SCOPES_FILE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../skills/git-commit/scopes.json"
 
 if ! command -v jq &>/dev/null || ! command -v python3 &>/dev/null; then
   exit 0
