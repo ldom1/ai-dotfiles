@@ -247,3 +247,19 @@ def test_session_start_prints_conflicts_when_auto_install_exits_3(tmp_path):
     out = run_hook(tmp_path, d, 'echo "CONFLICT env.X: live=\\"a\\" template=\\"b\\""; exit 3')
     assert (tmp_path / "installed").exists()
     assert 'CONFLICT env.X: live="a" template="b"' in out
+
+
+def test_skill_overrides_and_claude_ai_sync_flags_come_from_the_template(tmp_path):
+    """Untracked `.claude/settings.json`: skillOverrides and sync flags come from the template."""
+    tpl = {
+        **TEMPLATE,
+        "skillOverrides": {"why": "off"},
+        "syncClaudeAiSkills": False,
+        "syncClaudeAiPlugins": False,
+    }
+    r, s = merge(tmp_path, tpl, {"model": "sonnet", "skillOverrides": {"local": "off"}})
+    assert r.returncode == 0, r.stdout + r.stderr
+    live = json.loads(s.read_text())
+    assert live["skillOverrides"] == {"local": "off", "why": "off"}
+    assert live["syncClaudeAiSkills"] is False
+    assert live["syncClaudeAiPlugins"] is False

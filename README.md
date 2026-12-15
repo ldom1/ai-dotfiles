@@ -59,7 +59,7 @@ The source is [`architecture/overview.mmd`](architecture/overview.mmd). `/captur
 | Orca CLI (`orca-ide`) | Orca | The `.deb` links `/usr/bin/orca-ide`; under WSL the Windows app installs it. `install.sh` checks `orca-ide skills get orca-cli`. |
 | Settings (theme, default agent, permissions, notifications, voice…) | ai-dotfiles | `config/orca/settings.json`. `scripts/orca-settings.py seed` before the first launch, `apply` afterwards (Orca closed), `export` to save changes made in Orca. Native Linux only. |
 | Keybindings | Orca | Orca's own export and import. |
-| Agent hooks in `~/.claude/settings.json` and `.cursor/hooks.json` | Orca | Orca writes them and reinstalls them; `install.sh` keeps them. Never commit these files. |
+| Agent hooks in `~/.claude/settings.json` and `.cursor/hooks.json` | Orca | Orca writes them and reinstalls them; `install.sh` keeps them. `.claude/settings.json` is not in git: `install.sh` generates it from `.claude/settings.json.tpl`. Never commit Orca's lines in `.cursor/hooks.json`. |
 | Rules, skills, memory | ai-dotfiles | `AGENTS.md`, `skills/` (with the vendored `orca-cli`, `orca-computer-use`, `orchestration`), vault hooks. |
 | Agent `PATH` | ai-dotfiles | Orca starts agents through a login zsh that reads only `~/.zshenv`: `install.sh` sources `config/shell-init.sh` (`~/.local/bin`) from it. |
 | Session history | Orca reads `~/.claude/projects` | WSL: Windows cannot follow the `~/.claude` symlink, so run `scripts/wsl-claude-mount.sh` once (bind mount). Native Linux: the symlink works. |

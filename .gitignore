@@ -2,6 +2,8 @@
 .claude/daemon/
 .claude/daemon.log
 .claude/skill-usage.log
+# Live Claude Code settings: generated from settings.json.tpl by install.sh (merge-settings.py); Orca adds machine-local hooks to it.
+.claude/settings.json
 .claude/settings.json.bak
 .claude/jobs/
 .claude/projects/

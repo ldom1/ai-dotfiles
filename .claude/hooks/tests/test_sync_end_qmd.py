@@ -1,6 +1,6 @@
 """sync.sh end returns before qmd finishes.
 
-Claude Code cancels the SessionEnd hook about 20 s after exit.
+Claude Code cancels a SessionEnd hook at the end of its budget (default 1.5 s, at most 60 s).
 """
 
 import os

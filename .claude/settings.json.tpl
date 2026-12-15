@@ -10,6 +10,11 @@
       "Bash(git push --no-verify*)",
       "Bash(git push * --no-verify*)",
       "Bash(git -C * push*--no-verify*)",
+      "Bash(git commit --no-verify*)",
+      "Bash(git commit * --no-verify*)",
+      "Bash(git -C * commit*--no-verify*)",
+      "Bash(git commit -n *)",
+      "Bash(git commit * -n *)",
       "Bash(git -c core.hooksPath*)",
       "Bash(git reset --hard *)",
       "Bash(git checkout . *)",
@@ -72,7 +77,7 @@
           {
             "type": "command",
             "command": "__HOME__/.claude/hooks/brain-session-end.sh",
-            "timeout": 120
+            "timeout": 60
           }
         ]
       },
@@ -316,5 +321,13 @@
         "repo": "cathrynlavery/diagram-design"
       }
     }
-  }
+  },
+  "skillOverrides": {
+    "mcp-builder": "off",
+    "web-artifacts-builder": "off",
+    "photo-archive-triage": "off",
+    "why": "off"
+  },
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false
 }
