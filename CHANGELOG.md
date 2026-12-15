@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Architecture views move to the vault domain `ai-dotfiles` (`resources/knowledge/ai-dotfiles/architecture/`): an overview and six detail views (session loop, hooks by event, projection into Claude Code / Cursor / Vibe, guides and sensors, `install.sh` steps, skill families), drawn by `diagram-design`. The overview now shows Orca. The repo keeps only `architecture/overview.svg`, a copy of the vault overview for this README; `architecture/overview.mmd` and the root `CLAUDE.md` (its only line imported the overview) are removed. `domain-map.sh` injects the vault overview at SessionStart instead.
+
 ## [0.30.0] - 2026-12-14
 
 ### Added
