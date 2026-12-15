@@ -21,7 +21,7 @@ What the vendored `owasp-security` skill (agamm/claude-code-owasp, pin in `.owas
 | OWASP API Security Top 10 2023 | `references/api-top10-2023.md` |
 | Ansible and host configuration | `iac-scan` (KICS, ansible-lint, Trivy), `host-hardening` (ANSSI / CIS via OpenSCAP) |
 | Fail-open defaults (fallback secrets, default credentials, debug features) | `references/insecure-defaults/` (Trail of Bits corpus) |
-| OWASP WSTG (dynamic testing guide) | Not covered. The Strix skills run dynamic tests; they do not follow WSTG step by step. |
+| OWASP WSTG (dynamic testing guide) | Not covered: no dynamic testing step. |
 | OWASP Cheat Sheet Series | Not vendored. `audit-report` links the relevant cheat sheet for each finding: https://cheatsheetseries.owasp.org/ |
 | OWASP MASVS (mobile) | Not covered (no mobile project). |
 

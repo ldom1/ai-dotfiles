@@ -33,6 +33,31 @@
       "pin_file": "skills/securitypowers/.owasp_version",
       "github": "agamm/claude-code-owasp",
       "branch": "main"
+    },
+    {
+      "name": "obsidian-skills-bases",
+      "pin_file": "skills/obsidian-bases/.obsidian-skills_version",
+      "github": "obsidianmd/obsidian-skills"
+    },
+    {
+      "name": "sherpa-onnx",
+      "pin_file": "skills/yt-dlp/.sherpa-onnx_version",
+      "github": "k2-fsa/sherpa-onnx"
+    },
+    {
+      "name": "orca-cli",
+      "pin_file": "skills/orca-cli/.orca_version",
+      "github": "stablyai/orca"
+    },
+    {
+      "name": "orca-computer-use",
+      "pin_file": "skills/orca-computer-use/.orca_version",
+      "github": "stablyai/orca"
+    },
+    {
+      "name": "orchestration",
+      "pin_file": "skills/orchestration/.orca_version",
+      "github": "stablyai/orca"
     }
   ]
 }
