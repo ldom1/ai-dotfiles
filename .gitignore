@@ -116,3 +116,9 @@ articles/
 
 # uv dev environment (pyproject.toml)
 .venv/
+
+# HyperFrames films (skill website-to-hyperframes-core): CLI install and render outputs
+promotion/video/node_modules/
+promotion/video/hyperframes/*/out.mp4
+promotion/video/hyperframes/*/out.gif
+promotion/video/hyperframes/*/snapshots/

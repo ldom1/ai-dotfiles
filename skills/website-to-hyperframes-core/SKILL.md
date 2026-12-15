@@ -64,7 +64,7 @@ Each scene lists the features it shows and the doc sections that describe them. 
 2. **Brief.** Write or update `BRIEF.md`: intent, audience, one line per beat. Ask the owner to confirm the beats before the composition.
 3. **Composition.**
    - New film from a web page: `/website-to-hyperframes` (capture), then `/hyperframes`.
-   - Lost composition, MP4 still delivered: `/reverse-any-video` on the MP4, then edit the scenes that changed.
+   - Lost composition, MP4 still delivered: `/reverse-any-video` on the MP4, then edit the scenes that changed. Its scored diff and cloud render need a HyperFrames Pro sign-in (`npx hyperframes auth status`). Without it, rebuild by eye from `ffmpeg` frames of the MP4 at the beat times, compare them with `snapshot` frames, and say so in `REVERSE.md`.
    - Edit: change only the scenes the manifest marks stale.
 4. **Check.** From the film folder: `npx hyperframes check`. It must report 0 errors: a lint error switches off the layout and contrast audits, so a run with errors verified nothing. Then `npx hyperframes snapshot --at <beat times>` and look at each beat.
 5. **Render.** `npx hyperframes render --quality high --output out.mp4`.
