@@ -86,6 +86,10 @@ skills/coe-*
 # Skills installed by the HyperFrames CLI (`hyperframes skills`) — upstream-managed, not tracked (.cursor/ side: .cursor/.gitignore)
 .claude/skills/hyperframes*
 .claude/skills/media-use
+.claude/skills/reverse-any-video
+.claude/skills/style-sampling
+# `hyperframes init` also links its skills into ~/skills, which is this repo's skills/ under WSL
+/skills/hyperframes*
 
 # Python
 __pycache__/

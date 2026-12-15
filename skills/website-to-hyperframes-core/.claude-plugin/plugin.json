@@ -1,7 +1,7 @@
 {
   "name": "website-to-hyperframes-core",
-  "version": "1.0.1",
-  "description": "Reusable workflow for generating promotional HyperFrames videos from a brand profile + source HTML/URL. Trigger: /website-to-hyperframes-core",
+  "version": "1.1.0",
+  "description": "Conventions and workflow for promotional HyperFrames videos: layout, pinned CLI, scene manifest, check before render, MP4 and GIF delivery, staleness rule, owner review. Trigger: /website-to-hyperframes-core",
   "author": {
     "name": "Louis Giron",
     "github": "ldom1"
