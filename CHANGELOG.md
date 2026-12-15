@@ -11,6 +11,12 @@
 
 ### Fixed
 - The template denies `git commit --no-verify` and `git commit -n`, like `git push --no-verify`: they skipped the pre-commit secret scan.
+- `git-commit-check.sh` reads `scopes.json` next to itself (`readlink -f`), not under `$HOME/ai-dotfiles`: without that clone (CI, an old commit replayed) the scope check passed every message.
+- `check-pitfalls-budget.sh` exited 2 in silence when `config/brain.env` was missing, even with a file argument (`grep` under `set -euo pipefail`).
+- The pre-push hook that `local-ci install` writes runs the `local-ci` that installed it, not `$HOME/ai-dotfiles/bin/local-ci` (exit 127 without that clone).
+- `local-ci-runner` image: git is built into `/usr` (was `/usr/local`), as on GitHub's runner: hook tests run with `PATH=/usr/bin:/bin`. Rebuild it with `scripts/build-ci-runner.sh`.
+- 14 Python scripts with a shebang get the executable bit (ruff `EXE001`; ruff skips this rule under WSL, so only CI saw it).
+- `test_install_shell_init.py` puts a stub `zsh` on `PATH`: the `.zshenv` line depends on zsh being installed.
 
 ### Removed
 - Skills `find-security-vulnerabilities-in-code`, `fix-security-vulnerabilities-with-strix` (and the Strix step of `securitypowers`, now 1.0.2) and `benchmark-checklist`: no call since 2026-08-25 in the skill-usage log.

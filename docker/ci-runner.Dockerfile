@@ -11,9 +11,10 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl sudo build-essential xz-utils jq python3 shellcheck \
       libcurl4-openssl-dev libssl-dev zlib1g-dev libexpat1-dev gettext
-# Git: exact version from source; the git-core PPA only ships the latest.
-RUN curl -fsSL "https://mirrors.edge.kernel.org/pub/software/scm/git/git-${GIT_VERSION}.tar.xz" | tar -xJ -C /tmp \
- && make -C "/tmp/git-${GIT_VERSION}" -j"$(nproc)" prefix=/usr/local NO_TCLTK=1 NO_RUST=1 all install >/dev/null \
+# Git: exact version from source (the git-core PPA only ships the latest), in /usr/bin as on GitHub's image:
+# tests run hooks with PATH=/usr/bin:/bin.
+RUN curl -fsSL "https://www.kernel.org/pub/software/scm/git/git-${GIT_VERSION}.tar.xz" | tar -xJ -C /tmp \
+ && make -C "/tmp/git-${GIT_VERSION}" -j"$(nproc)" prefix=/usr NO_TCLTK=1 NO_RUST=1 all install >/dev/null \
  && rm -rf "/tmp/git-${GIT_VERSION}"
 RUN curl -fsSL "https://github.com/git-lfs/git-lfs/releases/download/v${GIT_LFS_VERSION}/git-lfs-linux-amd64-v${GIT_LFS_VERSION}.tar.gz" | tar -xz -C /tmp \
  && install "/tmp/git-lfs-${GIT_LFS_VERSION}/git-lfs" /usr/local/bin/git-lfs && rm -rf "/tmp/git-lfs-${GIT_LFS_VERSION}"
