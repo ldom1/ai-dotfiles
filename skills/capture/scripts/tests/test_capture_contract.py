@@ -241,3 +241,30 @@ def test_sop_proposal_lives_in_brain_audit_compile_not_capture():
     assert "resources/knowledge/sops/" in step
     assert "resources/knowledge/<d>/sops/" in step
     assert "Never write an SOP without the owner's yes" in step
+
+
+def test_domain_harness_regenerates_inventory_before_check():
+    """Spec 2026-12-15 harness ai-dotfiles, step 6: 3b runs `inventory` then `check`."""
+    step = skill_text().split("## 3b")[1].split("## 4")[0]
+    inventory = "uv run --script ~/ai-dotfiles/scripts/domain.py inventory <d>"
+    check = "uv run --script ~/ai-dotfiles/scripts/domain.py check <d>"
+    assert inventory in step and check in step
+    assert step.index(inventory) < step.index(check)  # check also fails on a stale inventory.md
+    assert "`inventory:`" in step  # only a domain whose index.md declares it
+
+
+def test_vault_views_refresh_the_repo_svg_copy():
+    """Spec D2: the vault holds the views; the README keeps a byte copy that /capture writes."""
+    views = skill_text().split("### Architecture views")[1].split("### Diagram freshness")[0]
+    assert "cmp -s" in views  # copy only when the bytes differ
+    assert "copie repo :" in views
+    assert "never redraw it in the repo" in views
+
+
+def test_capture_reports_promo_video_staleness_without_rendering():
+    """Spec step 6: `vidéo : à jour | périmée`, a review item, never an automatic render."""
+    step = skill_text().split("## 3b")[1].split("## 4")[0]
+    assert "promotion/video/hyperframes/*/manifest.yaml" in step
+    assert "`vidéo : à jour`" in step and "`vidéo : périmée (<scene>: <reason>)`" in step
+    assert "website-to-hyperframes-core" in step
+    assert "Never render" in step
