@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+- `capture` 1.7.0, step 3b:
+  - A vault domain whose `index.md` has `inventory:` runs `domain.py inventory <d>` before `check`. Each `not covered` element goes into the `covers:` of its family note, with why it exists (`Inconnu` when unknown).
+  - New item 4: a repo with `promotion/video/hyperframes/*/manifest.yaml` gets one line per film, `vidéo : à jour` or `vidéo : périmée (<scene>: <reason>)` (staleness rule of `website-to-hyperframes-core`), and a review item when stale. It never renders.
+- `capture` Architecture views, new step 5: for a `vault:` views folder, a repo that tracks `architecture/<view>.svg` gets the vault SVG copied over it when the bytes differ (`copie repo :` line), never redrawn in the repo.
+
 ## [0.30.0] - 2026-12-14
 
 ### Added
