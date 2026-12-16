@@ -8,6 +8,10 @@
 ### Changed
 - `website-to-hyperframes-core` 1.1.0 holds the video conventions of every project: layout, pinned CLI, `BRIEF.md`, `manifest.yaml` (scenes → features → doc sections), `hyperframes check` at 0 errors before a render, MP4 and GIF delivery (GIF size cap), staleness rule and owner review before the delivered files change.
 - `.gitignore`: the skills that `hyperframes init` installs (`reverse-any-video`, `style-sampling`, `skills/hyperframes*`) and the film outputs (`node_modules/`, `out.mp4`, `out.gif`, `snapshots/`).
+- `capture` 1.7.0, step 3b:
+  - A vault domain whose `index.md` has `inventory:` runs `domain.py inventory <d>` before `check`. Each `not covered` element goes into the `covers:` of its family note, with why it exists (`Inconnu` when unknown).
+  - New item 4: a repo with `promotion/video/hyperframes/*/manifest.yaml` gets one line per film, `vidéo : à jour` or `vidéo : périmée (<scene>: <reason>)` (staleness rule of `website-to-hyperframes-core`), and a review item when stale. It never renders.
+- `capture` Architecture views, new step 5: for a `vault:` views folder, a repo that tracks `architecture/<view>.svg` gets the vault SVG copied over it when the bytes differ (`copie repo :` line), never redrawn in the repo.
 
 ## [0.30.0] - 2026-12-14
 
