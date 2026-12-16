@@ -8,6 +8,10 @@
 - The SessionEnd hook `brain-session-end.sh` has `timeout: 60`, not 120. Claude Code docs: the SessionEnd budget is 1.5 s by default, raised by a per-hook `timeout` up to 60 s. Comments that said "about 20 s" are corrected. `install.sh` reports the old live value as a CONFLICT: set the live timeout to 60.
 - `config/vendored-skills.json` lists every pin file under `skills/`: `obsidian-bases`, `yt-dlp` (`sherpa-onnx`), and the 3 Orca skills. The Orca pins are now the release tag (`v1.4.255`), not the commit SHA. Orca releases about once a day, so the check warns almost every session (owner choice). A new test fails on a pin file missing from the list.
 - CI: a `python-gate` job runs each command of the `.git-promotion.json` gate (`scripts/lint.sh`, then pytest), with `uv sync --frozen` and `astral-sh/setup-uv@v10.4.2`.
+- `capture` 1.7.0, step 3b:
+  - A vault domain whose `index.md` has `inventory:` runs `domain.py inventory <d>` before `check`. Each `not covered` element goes into the `covers:` of its family note, with why it exists (`Inconnu` when unknown).
+  - New item 4: a repo with `promotion/video/hyperframes/*/manifest.yaml` gets one line per film, `vidéo : à jour` or `vidéo : périmée (<scene>: <reason>)` (staleness rule of `website-to-hyperframes-core`), and a review item when stale. It never renders.
+- `capture` Architecture views, new step 5: for a `vault:` views folder, a repo that tracks `architecture/<view>.svg` gets the vault SVG copied over it when the bytes differ (`copie repo :` line), never redrawn in the repo.
 
 ### Fixed
 - The template denies `git commit --no-verify` and `git commit -n`, like `git push --no-verify`: they skipped the pre-commit secret scan.
