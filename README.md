@@ -35,7 +35,7 @@ Each session starts with what the last one learned, and ends by writing it back.
 
 ![ai-dotfiles architecture](architecture/overview.svg)
 
-The source is [`architecture/overview.mmd`](architecture/overview.mmd). `/capture` redraws the SVG.
+The source views live in the owner's private vault (domain `ai-dotfiles`: an overview and six detail views, Mermaid). `/capture` redraws them with `diagram-design` and copies the overview SVG here.
 
 ## What is inside
 
