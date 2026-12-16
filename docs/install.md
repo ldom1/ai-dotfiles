@@ -20,6 +20,8 @@ Local Medium/blog drafts belong in `articles/` (gitignored).
 
 `install.sh` symlinks `~/.claude` and `~/.cursor` to this repo, generates `settings.json` from the template, and creates `settings.local.json` if missing. Skills are wired automatically — no plugin install needed for your own machine. It also sets `git config core.hooksPath git-hooks` so the versioned [pre-commit hook](../git-hooks/pre-commit) runs (blocks accidental commits under Cursor runtime dirs under `.cursor/` and scans staged diffs for secrets). If you clone without running `install.sh`, run `bash scripts/install-git-hooks.sh` once from the repo root.
 
+`git-hooks/pre-push.local` runs only on a machine where `bin/local-ci install` wrote `git-hooks/pre-push`, which calls it first. On a push to `main` of `ldom1/ai-dotfiles`, it starts `scripts/site-sync.sh`. That script needs the `claude` CLI, `docker`, `gh` and a clone of `dombot-landing` under `$LAB_ROOT`. Turn it off for one push with `SITE_SYNC=0 git push`.
+
 On WSL, Windows apps (Orca's agent session history) read `~/.claude/projects` over `\\wsl.localhost`. Windows cannot follow a WSL symlink there, so they see no Claude session. Replace the symlink with a bind mount, once:
 
 1. Close every Claude session: `~/.claude` is missing for a moment during the switch.

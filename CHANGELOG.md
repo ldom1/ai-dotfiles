@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Site sync: a local `git push` to `main` starts `scripts/site-sync.sh` in the background (`git-hooks/pre-push.local`, run first by the `local-ci` pre-push hook; `SITE_SYNC=0` turns it off). It waits until `origin/main` holds the pushed sha, then runs an unattended `claude -p` (Sonnet, at most $5, one run at a time with `flock`) with the `update-ai-dotfiles-page` skill of `dombot-landing`. The agent rewrites the sections of https://www.dombot.tech/ai-dotfiles/ that the new commits touch, checks the page and publishes it to `main` of `dombot-landing`. `scripts/site-sync.sh --status` prints the last run; the root `CLAUDE.md` tells the session to report it. Tests: `tests/site-sync-hook.bats`.
+
 ## [0.30.0] - 2026-12-14
 
 ### Added
