@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Site sync: a local `git push` to `main` starts `scripts/site-sync.sh` in the background (`git-hooks/pre-push.local`, run first by the `local-ci` pre-push hook; `SITE_SYNC=0` turns it off). It waits until `origin/main` holds the pushed sha, then runs an unattended `claude -p` (Sonnet, at most $5, one run at a time with `flock`) with the `update-ai-dotfiles-page` skill of `dombot-landing`. The agent rewrites the sections of https://www.dombot.tech/ai-dotfiles/ that the new commits touch, checks the page and publishes it to `main` of `dombot-landing`. `scripts/site-sync.sh --status` prints the last run. The root `CLAUDE.md` comes back with this rule only: it tells the session to report the run. Tests: `tests/site-sync-hook.bats`.
+
 ### Changed
 - Architecture views move to the vault domain `ai-dotfiles` (`resources/knowledge/ai-dotfiles/architecture/`): an overview and six detail views (session loop, hooks by event, projection into Claude Code / Cursor / Vibe, guides and sensors, `install.sh` steps, skill families), drawn by `diagram-design`. The overview now shows Orca. The repo keeps only `architecture/overview.svg`, a copy of the vault overview for this README; `architecture/overview.mmd` and the root `CLAUDE.md` (its only line imported the overview) are removed. `domain-map.sh` injects the vault overview at SessionStart instead.
 

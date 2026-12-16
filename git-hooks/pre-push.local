@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# pre-push.local — on a push to main of ldom1/ai-dotfiles, start scripts/site-sync.sh in the background.
+# git-hooks/pre-push (written by `local-ci install`) runs this file first, then `local-ci pre-push`.
+# Always exits 0 and returns at once: a failure here would abort the push.
+# Off switch: SITE_SYNC=0 git push …
+# Test stub: SITE_SYNC_SCRIPT=<path> replaces scripts/site-sync.sh.
+url="${2:-}"
+[[ "${SITE_SYNC:-1}" == 0 ]] && exit 0
+[[ "$url" =~ github\.com[:/]ldom1/ai-dotfiles(\.git)?$ ]] || exit 0
+script="${SITE_SYNC_SCRIPT:-$(git rev-parse --show-toplevel)/scripts/site-sync.sh}"
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  [[ "$remote_ref" == refs/heads/main && ! "$local_sha" =~ ^0+$ ]] || continue
+  nohup setsid bash "$script" "$local_sha" >/dev/null 2>&1 </dev/null &
+done
+exit 0
