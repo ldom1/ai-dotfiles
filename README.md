@@ -17,7 +17,7 @@ Each session starts with what the last one learned, and ends by writing it back.
   Obsidian vault (Local Brain: project notes, pitfalls, session logs)
         │                                              ▲
         │ SessionStart: brain-sync pull,               │ SessionEnd: brain-sync push
-        │ brain-load (project note + pitfalls)         │ (vault commit + push)
+        │ pitfalls, project note, domain, ontologie    │ (vault commit + push)
         ▼                                              │
   Orca: one workspace per   ──► work with agents ──► /capture
   project; agents by state,      (Claude Code,        session log, project snapshot,

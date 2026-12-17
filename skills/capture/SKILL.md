@@ -176,11 +176,12 @@ Run it at every capture, also when nothing seems to apply (only a lookup-only lo
 - Never create a note in `ontologie/` that the owner did not accept. Never write `level`: only the owner states a level of mastery.
 - New elements go to one review item for the session (`type: arbitrage`): the list of proposed elements, each with its level, its French title, one definition line and its links. The owner accepts, renames or rejects in `answer`.
 - When an answered item accepts elements, create these notes with the header of an existing note of the same level. Then close the item.
-- Then run both commands. Fix each `FAIL` line: correct the link or the line of the project note. Never fix a `FAIL` by creating a note or by writing `level`:
+- Then run the three commands. Fix each `FAIL` line: correct the link or the line of the project note. Never fix a `FAIL` by creating a note or by writing `level`. `maps` rewrites `meta/ontologie-maps/<project>-ontologie.md`, the map that the SessionStart hook `ontologie-map.sh` injects in the next session:
 
 ```bash
 uv run --script ~/ai-dotfiles/scripts/ontologie.py activity
 uv run --script ~/ai-dotfiles/scripts/ontologie.py check
+uv run --script ~/ai-dotfiles/scripts/ontologie.py maps
 ```
 
 ## 3b. Harness (always check)
@@ -220,7 +221,7 @@ Rewrite in place, keep `AGENTS.md` with its imports under 200 lines (longer file
 
 ## 4. Pitfalls & lessons (only if cross-project)
 
-`$BRAIN_PATH/resources/operational/ai-agents/pitfalls.md` is injected into every session, so it holds rules, not incidents. It has a 6,000 B cap. It covers both kinds: a **pitfall** (mistake to avoid) and a **lesson** (approach that worked, worth repeating). Add one only if it would apply in a *different* project on any stack. A rule tied to one tool or platform goes to the `## Rules` list of the matching `resources/knowledge/patterns/*-patterns.md`; a rule tied to this project is a Gotcha or Decision (step 3).
+`$BRAIN_PATH/resources/operational/ai-agents/pitfalls.md` is injected into every session, so it holds rules, not incidents. It has a 7,000 B cap. It covers both kinds: a **pitfall** (mistake to avoid) and a **lesson** (approach that worked, worth repeating). Add one only if it would apply in a *different* project on any stack. A rule tied to one tool or platform goes to the `## Rules` list of the matching `resources/knowledge/patterns/*-patterns.md`; a rule tied to this project is a Gotcha or Decision (step 3).
 
 - Search the file first, then `pitfalls-archive.md` next to it. An archived rule that covers it gets **Absorb**: cite it as `[[pitfalls-archive#^<id>]]` and do not add a new rule; `/brain-audit` then proposes to restore it. Before writing, pick one verdict and state it to the user:
   - **Absorb into <existing rule>** — a rule already covers it: sharpen that rule. This is the default.

@@ -35,7 +35,10 @@ Check the three levels of `$BRAIN_PATH/ontologie/` (concepts, sujets, technologi
 uv run --script ~/ai-dotfiles/scripts/ontologie.py activity
 uv run --script ~/ai-dotfiles/scripts/ontologie.py check
 uv run --script ~/ai-dotfiles/scripts/ontologie.py mentions
+uv run --script ~/ai-dotfiles/scripts/ontologie.py maps
 ```
+
+`maps` rewrites the per-project maps (`meta/ontologie-maps/`) that the SessionStart hook `ontologie-map.sh` injects: run it after an owner edit of titles or levels.
 
 - Fix every `FAIL` line: correct the link or the line of the project note. Never fix a `FAIL` by creating a note.
 - Report every `WARN` line: an element that no project and no ontologie note links.
