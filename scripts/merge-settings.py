@@ -2,7 +2,8 @@
 """Merge settings.json.tpl into a live settings.json. Fail closed on semantic conflicts.
 
 Usage: merge-settings.py [--dry-run] TEMPLATE SETTINGS   (__HOME__ in TEMPLATE renders as $HOME)
-Owned keys: enabledPlugins, extraKnownMarketplaces, permissions.deny/ask, env, hooks.
+Owned keys: enabledPlugins, extraKnownMarketplaces, skillOverrides, syncClaudeAiSkills,
+syncClaudeAiPlugins, permissions.deny/ask, env, hooks.
 Adds missing template entries, keeps live-only ones.
 Semantic conflict (env value differs; same hook command with another event/matcher/timeout;
 live disableAllHooks): prints CONFLICT lines, writes nothing, exits 3.
@@ -30,8 +31,12 @@ def where(event, matcher, timeout):
 
 
 def plan_maps(tpl, cur, out, adds):
-    """Add the template plugin and marketplace entries that live settings lack or differ on."""
-    for key in ("enabledPlugins", "extraKnownMarketplaces"):
+    """Add the template plugin, marketplace and skill-override entries, and the sync flags."""
+    for key in ("syncClaudeAiSkills", "syncClaudeAiPlugins"):
+        if key in tpl and cur.get(key) != tpl[key]:
+            out[key] = tpl[key]
+            adds.append(f"{key}: {json.dumps(tpl[key])}")
+    for key in ("enabledPlugins", "extraKnownMarketplaces", "skillOverrides"):
         for name, val in tpl.get(key, {}).items():
             if cur.get(key, {}).get(name) != val:
                 out.setdefault(key, {})[name] = val

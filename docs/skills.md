@@ -35,7 +35,6 @@ The marketplace publishes these plugins (`.claude-plugin/marketplace.json`). The
 | asd-ste100 | Rewrite a doc in ASD-STE100 Simplified Technical English (strict or STE-flavored), with a stdlib linter (`scripts/ste-lint.py`) |
 | obsidian-cli | Drive an Obsidian vault from the Obsidian CLI: read, create, search and manage notes, tasks and properties (vendored from obsidianmd/obsidian-skills) |
 | obsidian-bases | Create and edit Obsidian Bases (`.base` files): views, filters, formulas, summaries (vendored from obsidianmd/obsidian-skills) |
-| benchmark-checklist | Vet a perf measurement before you report it: limiter, tuning, errors, repeatability, relevance (`/benchmark-checklist`, user-invoked only) |
 | sop-builder | Turn process notes into validated seven-section SOP documents |
 | photo-archive-triage | Non-destructive photo/video triage: exact dedup, corrupt screening, capture-date recovery |
 | yt-dlp | Read a video URL (Instagram reel, YouTube, TikTok): caption and metadata first, then the file, a contact sheet of frames, the audio track and a transcript. Runs `uvx yt-dlp@latest`, `ffmpeg` and Whisper large-v3-turbo on `sherpa-onnx` (CPU, language forced). Needs `uv` and `ffmpeg`; the first transcript downloads about 1 GB of models |
@@ -97,9 +96,7 @@ Model choice for `yt-dlp`, measured on an i7-1365U with no GPU, 4 threads. The t
 
 Re-sync of `yt-dlp`: fetch the file at the new tag and apply the two patches again. Bump the pin and the `sherpa-onnx==` version. Then run the skill once on a French video and once on an English video.
 
-`benchmark-checklist` is vendored from [cursor/plugins](https://github.com/cursor/plugins) (MIT, © 2026 Lauren Tan): `pstack/skills/benchmark-checklist/SKILL.md` and `pstack/LICENSE`, copied verbatim with no local patch. The skill is user-invoked only (`disable-model-invocation`). Pin: `skills/benchmark-checklist/.pstack_version`, a commit SHA of the whole repo. It is not in `config/vendored-skills.json`. The update check compares the pin to the repo head. `cursor/plugins` moves daily, so it would warn every session. The playbooks it names (Opening a PR, Perf issue, Hillclimb) belong to pstack and are not vendored; ignore them. Re-sync: clone at a new SHA, `diff` the file, copy it, bump the pin.
-
-`orca-cli`, `orca-computer-use` and `orchestration` are vendored from [stablyai/orca](https://github.com/stablyai/orca) (MIT): `skills/<name>/SKILL.md` and `LICENSE`, copied verbatim with no local patch. They are discovery stubs: the real guide comes from the installed Orca binary, so it matches its version. On Linux outside an Orca terminal, they call `orca-ide`, never bare `orca` (the GNOME screen reader). Pin: `skills/<name>/.orca_version`, the commit SHA of release `v1.4.255`. They are not in `config/vendored-skills.json`: Orca releases about once a day, so the check would warn every session. Re-sync: clone at a new SHA, `diff` the three files, copy them, bump the three pins.
+`orca-cli`, `orca-computer-use` and `orchestration` are vendored from [stablyai/orca](https://github.com/stablyai/orca) (MIT): `skills/<name>/SKILL.md` and `LICENSE`, copied verbatim with no local patch. They are discovery stubs: the real guide comes from the installed Orca binary, so it matches its version. On Linux outside an Orca terminal, they call `orca-ide`, never bare `orca` (the GNOME screen reader). Pin: `skills/<name>/.orca_version`, the release tag (`v1.4.255`, commit `084ce0e`). They are in `config/vendored-skills.json`: Orca releases about once a day, so the check warns almost every session (owner choice, 2026-12-15). Re-sync: clone at the new tag, `diff` the three files, copy them, bump the three pins.
 
 ### Vendored skill update checks
 
@@ -182,14 +179,3 @@ Invocations append to `~/.claude/skill-usage.log` (`date skill [source]`):
 Why `preToolUse`/`Read` only: one Cursor skill load fires both `preToolUse`/`Read` and `beforeReadFile`, so wiring both counts it twice (B0 observation, 2026-09-08). The logger and the captured payloads are in the vault spec `2026-09-08-skill-usage-telemetry-design`.
 
 ---
-
-## Security review & pentesting skills
-
-| Skill | Mechanism | Source | Role |
-|-------|-----------|--------|------|
-| `find-security-vulnerabilities-in-code` | Local skill (`skills/`) | Vendored from [usestrix/strix](https://github.com/usestrix/strix) | White-box AI security review — reads the source, then exploits what it finds in a Docker sandbox so every reported issue has a working proof-of-concept, not a static-analysis guess. Only invoke against a local path/repo you own; the SKILL.md itself gates on this — see below. |
-| `fix-security-vulnerabilities-with-strix` | Local skill (`skills/`) | Vendored from `usestrix/strix` | Triage Strix findings by severity, patch the root cause, re-run Strix to prove the fix actually closes the exploit. |
-
-Both wrap the [Strix](https://github.com/usestrix/strix) open-source CLI (Apache-2.0) — install separately with `curl -sSL https://strix.ai/install | bash` or `pipx install strix-agent`; requires Docker and an `STRIX_LLM`/`LLM_API_KEY` pair. Strix's own README disclaims unauthorized use but doesn't enforce it at runtime — it will point real exploit execution at whatever target string it's given. `find-security-vulnerabilities-in-code`'s SKILL.md adds an explicit gate on top: only run against a local path or a repo you own, and stop to confirm authorization if a bare external hostname/domain/IP is named instead.
-
-Only these 2 of Strix's 9 upstream skills are vendored — the rest ([usestrix/strix/skills](https://github.com/usestrix/strix/tree/main/skills)) are either thinner wrappers around the same engine or cover per-project decisions (CI PR-gating, the managed app.strix.ai cloud) that don't belong in a shared dotfiles skill set. Read the upstream repo directly if a specific project wants one of those.

@@ -217,7 +217,6 @@ def test_gen_asvs_real_reference_is_complete():
 
 
 SUB = PLUGIN / "skills"
-STRIX = {"find-security-vulnerabilities-in-code", "fix-security-vulnerabilities-with-strix"}
 VENDORED = {
     "semgrep",
     "sarif-parsing",
@@ -238,9 +237,7 @@ def _routing_table_names() -> set[str]:
 def test_router_table_matches_dirs():
     """Router table matches dirs."""
     dirs = {p.name for p in SUB.iterdir() if p.is_dir() and p.name != "securitypowers"}
-    assert _routing_table_names() == dirs | STRIX
-    for name in STRIX:
-        assert (REPO / "skills" / name / "SKILL.md").is_file(), name
+    assert _routing_table_names() == dirs
 
 
 def test_router_symlink():

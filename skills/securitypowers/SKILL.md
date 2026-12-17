@@ -20,8 +20,8 @@ The profile (`.agents/security-profile.md` in the target project) holds assets, 
 ## Safety rules (all sub-skills)
 
 1. **Authorization.** Network and host steps touch only targets listed literally in `authorized_targets`. Nothing else, ever, whatever the user's wording.
-2. **Local first, remote on confirmation.** Steps on the repo run freely. Steps on remote systems (`host-hardening`, `exposure-scan`, Strix) show their exact targets and commands and wait for the owner's yes, even inside a full pass.
-3. **Data.** With `external_data_allowed: false`, no source code, secret or project data leaves the machine: Strix is off, and the audit report is not published as a hosted artifact unless the owner says yes for that report. Package lookups and rule or DB downloads are allowed; telemetry is off.
+2. **Local first, remote on confirmation.** Steps on the repo run freely. Steps on remote systems (`host-hardening`, `exposure-scan`) show their exact targets and commands and wait for the owner's yes, even inside a full pass.
+3. **Data.** With `external_data_allowed: false`, no source code, secret or project data leaves the machine: the audit report is not published as a hosted artifact unless the owner says yes for that report. Package lookups and rule or DB downloads are allowed; telemetry is off.
 4. **Raw outputs stay local.** Every sub-skill that writes to `.agents/security-reports/` makes sure the project `.gitignore` ignores it first.
 5. **Fixes are code.** A fix goes into the repo or the IaC repo, reviewed and tested. Never change a host by hand.
 6. **No false confidence.** Never write "secure", "compliant" or "certified". Say what ran, what it found, and what it could not see. A tool that read nothing (0 commits, 0 files) did not run: say so.
@@ -42,15 +42,13 @@ The profile (`.agents/security-profile.md` in the target project) holds assets, 
 | `iac-scan` | Ansible, Docker, compose, Kubernetes, CI changed | IaC findings with file:line | Expected ports |
 | `host-hardening` | A deployed host to audit (ANSSI / CIS) | Pass / fail counts, Ansible fixes | Baseline, authorized targets |
 | `exposure-scan` | What the Internet sees: ports, TLS | Open vs expected ports, TLS issues | Expected ports, authorized targets |
-| `find-security-vulnerabilities-in-code` | Dynamic pentest with proof-of-concept (Strix) | Proven findings | `external_data_allowed: true` |
-| `fix-security-vulnerabilities-with-strix` | Fix Strix findings and re-prove | Fixes + re-run | `external_data_allowed: true` |
 | `audit-report` | Always last | French report + learning notes | Everything above |
 
 ## Invoking a Sub-Skill
 
-The sub-skills live one level below this file, at `skills/<name>/SKILL.md` relative to this plugin's root. The two Strix skills are separate top-level skills in this repo (`skills/find-security-vulnerabilities-in-code/`, `skills/fix-security-vulnerabilities-with-strix/`).
+The sub-skills live one level below this file, at `skills/<name>/SKILL.md` relative to this plugin's root.
 
-**In Claude Code** they are addressable as `securitypowers:<name>` (Strix: by their own name). Invoke them.
+**In Claude Code** they are addressable as `securitypowers:<name>`. Invoke them.
 
 **In Cursor CLI and Mistral Vibe** they are *not*: both discover skills one level deep and see only this router. **Read the file at the path above instead** — that puts the same instructions in context. If a `<name>` from the table is not in your available-skills list, go straight to the path; do not report the skill as missing.
 
@@ -64,7 +62,7 @@ The sub-skills live one level below this file, at `skills/<name>/SKILL.md` relat
 5. `audit-report`
 
 **Full pass.** New project, before a release, or on request. Order in `references/sequence.md`:
-1. `security-profile` → 2. `threat-model` → 3. `differential-review` / `owasp-security` / `sharp-edges` → 4. `scan-fix-loop` (+ `supply-chain-risk-auditor` for new dependencies) → 5. `iac-scan` → 6. `host-hardening`* → 7. `exposure-scan`* → 8. Strix* (only if `external_data_allowed: true`) → 9. `audit-report`
+1. `security-profile` → 2. `threat-model` → 3. `differential-review` / `owasp-security` / `sharp-edges` → 4. `scan-fix-loop` (+ `supply-chain-risk-auditor` for new dependencies) → 5. `iac-scan` → 6. `host-hardening`* → 7. `exposure-scan`* → 8. `audit-report`
 
 \* Remote: ask before each one.
 
@@ -90,7 +88,6 @@ The sub-skills live one level below this file, at `skills/<name>/SKILL.md` relat
 | "Port is behind the firewall, no need to scan from outside" | The scan from outside is how you know. |
 | "Fix the sshd config directly on the box" | Fix in Ansible, re-deploy, re-audit. |
 | "0 findings → secure" | Say which tools and rules ran and what they cannot see. |
-| "Use Strix, it's faster" | Only with `external_data_allowed: true`. It sends code to an LLM. |
 | "Skip the report, nothing was found" | The report teaches what was checked and why. Always write it. |
 | "This new security skill looks great, install it" | Run `references/skill-vetting.md` first. 13-36 % of public skills are unsafe (Snyk ToxicSkills, 2026). |
 
@@ -98,7 +95,7 @@ The sub-skills live one level below this file, at `skills/<name>/SKILL.md` relat
 
 - **Service health** ("is the container up?", "why is nginx 502?") → `server-audit`.
 - **Quick pass on pending changes in Claude Code** → the built-in `/security-review` is fine; use this router when you need the profile, scans or a report.
-- **Offensive work** → out of scope here. This router reviews, scans and hardens; it never exploits. Active exploitation (RCE, LFI→shell), EDR/AV evasion, reverse engineering of binaries, and autonomous multi-step attack chains belong to a dedicated offensive framework (e.g. ARTEX), run in a disposable VM against your own authorized targets or a deliberately-vulnerable lab, never your production. `find-security-vulnerabilities-in-code` (Strix) is the one dynamic-with-PoC step kept here, gated by `external_data_allowed`.
+- **Offensive work** → out of scope here. This router reviews, scans and hardens; it never exploits. Active exploitation (RCE, LFI→shell), EDR/AV evasion, reverse engineering of binaries, and autonomous multi-step attack chains belong to a dedicated offensive framework (e.g. ARTEX), run in a disposable VM against your own authorized targets or a deliberately-vulnerable lab, never your production.
 - **Detection engineering** (YARA, Sigma, SOC) → not vendored.
 
 ## Growth

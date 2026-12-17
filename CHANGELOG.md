@@ -10,6 +10,24 @@
 - Caps: `pitfalls.md` 7,000 B at write time and when printed (`PITFALLS_MAX_BYTES`, was 6,000 B written, 9,500 B printed); ontologie map 6,000 B (`ONTOLOGIE_MAP_MAX_BYTES` and `ontologie.py maps`, was 4,000 B); domain map 6,000 B (`DOMAIN_MAP_MAX_BYTES`, was 4,000 B); domain `overview.mmd` 2,000 B (`ARCH_OVERVIEW_MAX_BYTES`, was 1,500 B). Cursor and Vibe (`scripts/brain-context.sh`): the pitfalls stop at 7,000 B, and the note gets the room they leave. `capture` 1.8.1, `brain-audit` 2.5.1, `brain-load` 1.0.2.
 - `website-to-hyperframes-core` 1.1.0 holds the video conventions of every project: layout, pinned CLI, `BRIEF.md`, `manifest.yaml` (scenes → features → doc sections), `hyperframes check` at 0 errors before a render, MP4 and GIF delivery (GIF size cap), staleness rule and owner review before the delivered files change.
 - `.gitignore`: the skills that `hyperframes init` installs (`reverse-any-video`, `style-sampling`, `skills/hyperframes*`) and the film outputs (`node_modules/`, `out.mp4`, `out.gif`, `snapshots/`).
+- `.claude/settings.json` leaves git (decision of 2026-12-01 in the vault `DECISIONS.md`): Orca writes machine-local hooks into it, so the tree was never clean. `install.sh` generates it from `.claude/settings.json.tpl`. The template now holds `skillOverrides`, `syncClaudeAiSkills` and `syncClaudeAiPlugins`; `merge-settings.py` owns these keys.
+  - **Upgrade on a machine that has the tracked file:** before the pull, `cp .claude/settings.json /tmp/settings.json.keep`. After the pull (git deletes the file), `cp /tmp/settings.json.keep .claude/settings.json`, then run `scripts/install.sh`.
+- The SessionEnd hook `brain-session-end.sh` has `timeout: 60`, not 120. Claude Code docs: the SessionEnd budget is 1.5 s by default, raised by a per-hook `timeout` up to 60 s. Comments that said "about 20 s" are corrected. `install.sh` reports the old live value as a CONFLICT: set the live timeout to 60.
+- `config/vendored-skills.json` lists every pin file under `skills/`: `obsidian-bases`, `yt-dlp` (`sherpa-onnx`), and the 3 Orca skills. The Orca pins are now the release tag (`v1.4.255`), not the commit SHA. Orca releases about once a day, so the check warns almost every session (owner choice). A new test fails on a pin file missing from the list.
+- CI: a `python-gate` job runs each command of the `.git-promotion.json` gate (`scripts/lint.sh`, then pytest), with `uv sync --frozen` and `astral-sh/setup-uv@v10.4.2`.
+
+### Removed
+- Skills `find-security-vulnerabilities-in-code`, `fix-security-vulnerabilities-with-strix` (and the Strix step of `securitypowers`, now 1.0.2) and `benchmark-checklist`: no call since 2026-08-25 in the skill-usage log.
+- `scripts/verify_transcript_usage.py`, `.cursor/hooks/smoke-probe.sh`, `.cursor/hooks/test-hooks-unit.sh`: wired to nothing, run by nothing.
+
+### Fixed
+- The template denies `git commit --no-verify` and `git commit -n`, like `git push --no-verify`: they skipped the pre-commit secret scan.
+- `git-commit-check.sh` reads `scopes.json` next to itself (`readlink -f`), not under `$HOME/ai-dotfiles`: without that clone (CI, an old commit replayed) the scope check passed every message.
+- `check-pitfalls-budget.sh` exited 2 in silence when `config/brain.env` was missing, even with a file argument (`grep` under `set -euo pipefail`).
+- The pre-push hook that `local-ci install` writes runs the `local-ci` that installed it, not `$HOME/ai-dotfiles/bin/local-ci` (exit 127 without that clone).
+- `local-ci-runner` image: git is built into `/usr` (was `/usr/local`), as on GitHub's runner: hook tests run with `PATH=/usr/bin:/bin`. Rebuild it with `scripts/build-ci-runner.sh`.
+- 14 Python scripts with a shebang get the executable bit (ruff `EXE001`; ruff skips this rule under WSL, so only CI saw it).
+- `test_install_shell_init.py` puts a stub `zsh` on `PATH`: the `.zshenv` line depends on zsh being installed.
 
 ## [0.32.0] - 2026-12-17
 

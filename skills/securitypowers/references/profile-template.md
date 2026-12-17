@@ -27,7 +27,7 @@ sources:
 sources_sha256: <output of profile-check.py --hash>
 baseline: anssi_bp28_intermediary   # SSG profile id suffix: anssi_bp28_minimal|intermediary|enhanced|high, cis_server_l1, cis (server L2), cis_workstation_l1, cis_workstation_l2, none
 asvs_level: L2                       # L1 | L2 | L3
-external_data_allowed: false         # true lets code or project data reach an external service (Strix LLM, cloud scanner)
+external_data_allowed: false         # true lets code or project data reach an external service (LLM, cloud scanner)
 ---
 
 # Security profile — <project>

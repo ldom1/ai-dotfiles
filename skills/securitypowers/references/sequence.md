@@ -11,8 +11,7 @@ The ordered playbook for a full security pass. Each step names what it needs and
 | 5 | `iac-scan` | Profile (expected ports) | IaC findings, firewall diffs | No IaC, Docker or CI |
 | 6 | `host-hardening` (remote) | Profile (baseline, authorized targets), SSH access | Pass / fail counts, Ansible fixes | No deployed host, or owner says no |
 | 7 | `exposure-scan` (remote) | Profile (expected ports, authorized targets), outside machine | Open vs expected ports, TLS issues | No Internet-facing host, or owner says no |
-| 8 | Strix (remote, LLM) | `external_data_allowed: true`, running app | Proven findings | `external_data_allowed: false` |
-| 9 | `audit-report` | Everything above | Report + learning notes | Never |
+| 8 | `audit-report` | Everything above | Report + learning notes | Never |
 
 ## Why this order
 
