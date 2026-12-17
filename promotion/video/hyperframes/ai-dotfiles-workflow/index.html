@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --bg: #1b1925;
+        --surf: #22273b;
+        --bar: #202337;
+        --acc: #bd9cf9;
+        --txt: #c3c9f4;
+        --mut: #50567a;
+        --grn: #8fc06b;
+        --org: #e3a95a;
+        --red: #ee6b80;
+        --mono: "JetBrains Mono", monospace;
+        --sans: "Inter", sans-serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+      #root { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; font-family: var(--sans); color: var(--txt); }
+      #bg { position: absolute; inset: 0; background: radial-gradient(ellipse 900px 520px at 1700px 0px, rgba(110, 96, 170, 0.13), rgba(110, 96, 170, 0) 100%), var(--bg); }
+      #progress { position: absolute; left: 0; top: 0; width: 1920px; height: 6px; background: #b997f6; transform-origin: 0 50%; }
+      .scene, .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      .stage { opacity: 0; }
+      .h { opacity: 0; }
+      .abs { position: absolute; }
+      .mono { font-family: var(--mono); }
+      .acc { color: var(--acc); }
+
+      /* captions */
+      .cap { position: absolute; left: 0; width: 1920px; text-align: center; font: 600 52px/66px var(--sans); color: var(--txt); }
+      .cap b { font-weight: 600; color: var(--acc); }
+      .cap1 { top: 953px; }
+      .cap2 { top: 887px; }
+
+      /* title */
+      .grad-a { color: #c3caf6; }
+      .grad-b { color: #bb98fa; }
+      #t-title { position: absolute; left: 0; width: 1920px; top: 345px; text-align: center; font: 700 150px/180px var(--mono); }
+      #t-under { position: absolute; left: 710px; top: 530px; width: 500px; height: 6px; border-radius: 3px; background: #b997f8; transform-origin: 50% 50%; }
+      #t-sub { position: absolute; left: 0; width: 1920px; top: 580px; text-align: center; font: 600 60px/70px var(--sans); color: #c0c6f3; }
+      #t-tag { position: absolute; left: 0; width: 1920px; top: 702px; text-align: center; font: 400 44px/54px var(--mono); color: #4f567a; }
+      #t-tag b { color: #b997f8; font-weight: 700; }
+
+      /* windows */
+      .win { position: absolute; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.06); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+      .term { background: var(--surf); }
+      .tbar { position: absolute; left: 0; top: 0; right: 0; height: 47px; background: var(--bar); }
+      .dot { position: absolute; top: 17px; width: 13px; height: 13px; border-radius: 50%; }
+      .d1 { left: 19px; background: #ff5f57; }
+      .d2 { left: 43px; background: #febc2e; }
+      .d3 { left: 67px; background: #28c840; }
+      .ttl { position: absolute; left: 104px; top: 0; height: 47px; line-height: 47px; font: 400 20px var(--mono); line-height: 47px; color: #4c5273; }
+      .ln { position: absolute; height: 40px; line-height: 40px; white-space: pre; font: 400 26px var(--mono); line-height: 40px; color: #c8cdee; }
+      .mu { color: #565c80; }
+      .gr { color: var(--grn); }
+      .pu { color: #b997f8; }
+      .or { color: var(--org); }
+      .rd { color: var(--red); }
+      .wh { color: #d4d8f2; }
+      .bl { color: #7aa2f7; }
+      .pill { position: absolute; height: 34px; border: 2px solid #b997f8; border-radius: 17px; background: rgba(185, 151, 248, 0.10); color: #b997f8; font: 600 20px/30px var(--sans); text-align: center; }
+
+      /* session start scene */
+      #w3 { left: 210px; top: 60px; width: 1500px; height: 780px; }
+      #w3box { position: absolute; left: 41px; top: 128px; width: 774px; height: 146px; border: 2px solid #d97a54; border-radius: 9px; }
+      #w3bar { position: absolute; left: 44px; top: 337px; width: 4px; height: 320px; background: #b997f8; transform-origin: 50% 0; }
+      #w3prompt { position: absolute; left: 41px; top: 675px; width: 1418px; height: 58px; border: 1px solid #353b58; border-radius: 9px; background: rgba(10, 10, 30, 0.12); }
+      #w3cur { position: absolute; left: 92px; top: 686px; width: 15px; height: 28px; background: #b6bbf0; }
+
+      /* Orca scene */
+      #w4 { left: 80px; top: 70px; width: 1760px; height: 790px; background: #1b1925; }
+      #o-side { position: absolute; left: 0; top: 47px; width: 640px; height: 708px; background: var(--surf); border-right: 2px solid #171727; }
+      #o-head { position: absolute; left: 24px; top: 14px; font: 600 23px/34px var(--sans); color: #d2d7f4; }
+      #o-head i { font-style: normal; color: var(--mut); font-weight: 600; }
+      #o-new { position: absolute; right: 24px; top: 14px; font: 500 20px/34px var(--mono); color: #b997f8; }
+      #o-line { position: absolute; left: 14px; right: 14px; top: 62px; height: 2px; background: #323a58; }
+      .row { position: absolute; left: 14px; width: 610px; height: 170px; border-radius: 10px; background: rgba(255, 255, 255, 0.035); border: 2px solid transparent; }
+      .row .nm { position: absolute; left: 22px; top: 16px; font: 600 26px/36px var(--sans); color: #d6dbf6; }
+      .row .ag { position: absolute; right: 18px; top: 18px; height: 32px; padding: 0 14px; border-radius: 16px; background: #2e3553; font: 500 19px/32px var(--sans); color: #a4acdd; }
+      .row .st { position: absolute; left: 22px; width: 560px; white-space: pre; font: 400 21px/34px var(--mono); color: #7f87b3; }
+      .row .st b { font-weight: 700; letter-spacing: 0.02em; }
+      .row .q { position: absolute; left: 22px; font: 400 22px/34px var(--mono); color: #c8cdee; white-space: pre; }
+      .row .keys { position: absolute; left: 22px; font: 400 22px/34px var(--mono); color: #565c80; white-space: pre; }
+      .row .keys u { text-decoration: none; color: var(--grn); }
+      .rowwait { position: absolute; left: -2px; top: -2px; width: 610px; height: 170px; border-radius: 10px; border: 2px solid var(--org); background: rgba(227, 169, 90, 0.09); }
+      .rowrun { position: absolute; left: -2px; top: -2px; width: 610px; height: 170px; border-radius: 10px; border: 2px solid rgba(143, 192, 107, 0.55); background: rgba(143, 192, 107, 0.07); }
+      #o-key1 { position: absolute; left: 20px; top: 118px; width: 98px; height: 34px; border-radius: 6px; background: rgba(143, 192, 107, 0.85); }
+      #o-main { position: absolute; left: 642px; top: 47px; right: 0; height: 708px; background: #1b1925; }
+      #o-tab { position: absolute; left: 28px; top: 16px; font: 400 22px/34px var(--mono); color: #50567a; }
+      #o-status { position: absolute; left: 0; bottom: 0; width: 1760px; height: 35px; padding-left: 16px; background: var(--bar); font: 400 18px/35px var(--mono); color: #50567a; }
+      #o-cursor { position: absolute; left: 0; top: 0; width: 26px; height: 34px; opacity: 0; }
+
+      /* check scene */
+      #w5 { left: 210px; top: 70px; width: 1500px; height: 790px; }
+      .chk { position: absolute; left: 41px; width: 1418px; height: 76px; border: 2px solid #343b5a; border-radius: 12px; background: rgba(10, 10, 30, 0.12); }
+      .chk .cl { position: absolute; left: 26px; top: 0; font: 600 27px/72px var(--sans); color: #d4d8f2; }
+      .chk .cd { position: absolute; left: 330px; top: 0; font: 400 22px/72px var(--mono); color: #565c80; }
+      .chk .ok { position: absolute; right: 24px; top: 17px; height: 38px; padding: 0 18px; border-radius: 19px; background: rgba(143, 192, 107, 0.16); border: 2px solid var(--grn); color: var(--grn); font: 600 21px/34px var(--sans); }
+      .chk .pe { position: absolute; right: 24px; top: 17px; height: 38px; padding: 0 18px; border-radius: 19px; border: 2px solid #3f4668; color: #8087b0; font: 500 21px/34px var(--sans); }
+      .chkok { position: absolute; left: -2px; top: -2px; width: 1418px; height: 76px; border: 2px solid var(--grn); border-radius: 12px; background: rgba(143, 192, 107, 0.06); }
+
+      /* capture scene */
+      .lab { position: absolute; top: 70px; width: 880px; text-align: center; font: 600 38px/70px var(--sans); color: #c3c9f4; }
+      .lab i { font-style: normal; color: #4d5478; }
+      #w6 { left: 60px; top: 150px; width: 880px; height: 650px; }
+      #w6 .tbar { height: 47px; }
+      #w6 .ttl { font-size: 18px; left: 104px; }
+      #w6 .ln { font-size: 22px; height: 38px; line-height: 38px; }
+
+      /* obsidian */
+      .obs { position: absolute; border-radius: 16px; overflow: hidden; background: #1e1e1e; border: 1px solid rgba(255, 255, 255, 0.06); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); font-family: var(--sans); color: #dadada; }
+      .obs .tb { position: absolute; left: 0; top: 0; right: 0; background: #131313; text-align: center; color: #9b9b9b; }
+      .obs .rail { position: absolute; left: 0; bottom: 0; background: #161616; }
+      .obs .side { position: absolute; bottom: 0; background: #1a1a1a; border-right: 1px solid #2a2a2a; }
+      .obs .main { position: absolute; right: 0; bottom: 0; background: #1e1e1e; }
+      .obs .tabs { position: absolute; left: 0; top: 0; right: 0; background: #161616; }
+      .obs .tab { position: absolute; top: 0; background: #1e1e1e; color: #cfcfcf; border-radius: 8px 8px 0 0; white-space: nowrap; }
+      .obs .crumb { position: absolute; left: 0; right: 0; text-align: center; color: #8a8a8a; border-bottom: 1px solid #2a2a2a; }
+      .obs .crumb b { font-weight: 500; color: #dcdcdc; }
+      .obs .tr { position: absolute; left: 0; right: 0; white-space: nowrap; color: #d3d3d3; }
+      .obs .tr i { position: absolute; font-style: normal; color: #8a8a8a; }
+      .obs .tr span { position: absolute; }
+      .obs .selbox { position: absolute; background: #353535; border-radius: 6px; }
+      .obs .hlbox { position: absolute; background: rgba(205, 172, 40, 0.55); border-radius: 6px; }
+      .obs .foot { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid #2a2a2a; color: #cfcfcf; }
+      .obs .pk { position: absolute; color: #8a8a8a; white-space: nowrap; }
+      .obs .pv { position: absolute; background: #2f2f2f; color: #dedede; border-radius: 99px; white-space: nowrap; text-align: center; }
+      .obs .h1 { position: absolute; font-weight: 700; color: #fff; white-space: nowrap; }
+      .obs .bu { position: absolute; color: #dadada; white-space: nowrap; }
+      .obs .bd { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #8a8a8a; }
+      .obs code { font-family: var(--mono); background: #2e2e2e; color: #e0b055; border-radius: 5px; padding: 0 7px; font-size: 0.86em; }
+      .obs u { text-decoration: underline; color: #a688fb; text-underline-offset: 3px; }
+      .obs .mk { background: rgba(205, 172, 40, 0.45); color: #f2e6a6; border-radius: 4px; padding: 0 3px; }
+
+      /* main obsidian geometry */
+      #w2 { left: 100px; top: 70px; width: 1720px; height: 770px; }
+      #w2 .tb { height: 42px; font-size: 17.4px; line-height: 42px; }
+      #w2 .rail { top: 42px; width: 55px; }
+      #w2 .side { left: 55px; top: 42px; width: 300px; }
+      #w2 .main { top: 42px; width: 1365px; }
+      #w2 .tabs { height: 48px; }
+      #w2 .tab { left: 13px; width: 146px; height: 48px; font-size: 18.5px; line-height: 48px; padding-left: 44px; }
+      #w2 .crumb { top: 48px; height: 33px; font-size: 17.2px; line-height: 31px; }
+      #w2 .tr { height: 35.8px; font-size: 20.5px; line-height: 35.8px; }
+      #w2 .foot { height: 43px; font-size: 19.3px; line-height: 43px; padding-left: 49px; }
+      #w2 .pk { font-size: 19px; }
+      #w2 .pv { font-size: 19px; height: 28px; line-height: 28px; padding: 0 14px; }
+      #w2 .h1 { font-size: 47px; line-height: 56px; }
+      #w2 .bu { font-size: 24px; line-height: 42px; }
+      #w2 .bd { left: 63px; }
+
+      /* capture obsidian geometry */
+      #w6o { left: 980px; top: 150px; width: 880px; height: 650px; }
+      #w6o .tb { height: 30px; font-size: 13px; line-height: 30px; }
+      #w6o .rail { top: 30px; width: 40px; }
+      #w6o .side { left: 40px; top: 30px; width: 212px; }
+      #w6o .main { top: 30px; width: 628px; }
+      #w6o .tabs { height: 30px; }
+      #w6o .tab { height: 30px; font-size: 13px; line-height: 30px; padding-left: 28px; }
+      #w6o .crumb { top: 30px; height: 20px; font-size: 12px; line-height: 20px; }
+      #w6o .tr { height: 25.3px; font-size: 15px; line-height: 25.3px; }
+      #w6o .foot { height: 30px; font-size: 14px; line-height: 30px; padding-left: 33px; }
+      #w6o .pk { font-size: 14px; line-height: 16px; }
+      #w6o .pv { font-size: 13px; height: 19px; line-height: 19px; padding: 0 10px; }
+      #w6o .h1 { font-size: 34px; line-height: 40px; }
+      #w6o .bu { font-size: 19px; line-height: 30px; }
+      #w6o .bd { left: 44px; width: 6px; height: 6px; }
+
+      /* loop */
+      .node { position: absolute; top: 476px; width: 280px; height: 128px; border-radius: 16px; background: var(--surf); border: 2px solid #272d47; text-align: center; }
+      .node .nt { position: absolute; left: 0; right: 0; font: 700 32px/40px var(--mono); color: #c3c9f4; }
+      .node .ns { position: absolute; left: 0; right: 0; font: 400 22px/26px var(--sans); color: #5a6187; }
+      #n1 { left: 120px; border-color: #bd9cf9; }
+      #n2 { left: 480px; }
+      #n3 { left: 840px; }
+      #n4 { left: 1200px; }
+      #n5 { left: 1560px; }
+      .arr { position: absolute; top: 523px; width: 80px; height: 34px; }
+      #audit { position: absolute; left: 120px; top: 150px; width: 640px; height: 130px; border: 2px dashed rgba(227, 169, 90, 0.8); border-radius: 12px; background: #262329; text-align: center; }
+      #audit .at { position: absolute; left: 0; right: 0; top: 28px; font: 700 34px/44px var(--mono); color: #e3a95a; }
+      #audit .as { position: absolute; left: 0; right: 0; top: 82px; font: 400 27px/36px var(--sans); color: #c3c9f4; }
+      #loopsvg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      #back { position: absolute; left: 0; width: 1920px; top: 776px; text-align: center; font: 400 22px/28px var(--sans); color: #50567a; }
+
+      /* end card */
+      #e-title { position: absolute; left: 0; width: 1920px; top: 255px; text-align: center; font: 700 130px/160px var(--mono); }
+      #e-cmd { position: absolute; left: 270px; top: 470px; width: 1380px; height: 110px; border-radius: 16px; background: var(--surf); border: 2px solid rgba(189, 156, 249, 0.55); }
+      #e-cmdtxt { position: absolute; left: 48px; top: 0; height: 106px; line-height: 106px; white-space: pre; font: 600 50px/106px var(--mono); color: #d4d8f2; }
+      #e-sub { position: absolute; left: 0; width: 1920px; top: 650px; text-align: center; font: 600 50px/64px var(--sans); color: #c0c6f3; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="50" data-width="1920" data-height="1080">
+      <div id="bg" data-layout-ignore></div>
+      <div id="progress" data-layout-ignore></div>
+
+      <!-- Beat 1: title, 0-4 s -->
+      <section id="s1" class="clip scene" data-start="0" data-duration="4" data-track-index="1">
+        <div class="stage" id="g1">
+          <div id="t-title"><span class="grad-a">ai-</span><span class="grad-b">dotfiles</span></div>
+          <div id="t-under" class="h"></div>
+          <div id="t-sub" class="h">The outer harness for AI coding agents</div>
+          <div id="t-tag" class="h">Model + <b>harness</b> = agent</div>
+        </div>
+      </section>
+
+      <!-- Beat 2: Obsidian vault, 4-11 s -->
+      <section id="s2" class="clip scene" data-start="4" data-duration="7" data-track-index="1">
+        <div class="stage" id="g2">
+          <div id="w2" class="obs" data-layout-allow-overflow>
+            <div class="tb">pitfalls - Local Brain - Obsidian</div>
+            <div class="dot d1" style="top:14px"></div><div class="dot d2" style="top:14px"></div><div class="dot d3" style="top:14px"></div>
+            <div class="rail">
+              <svg class="abs" style="left:16px;top:20px" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c9c9c9" stroke-width="1.8"><path d="M3 6h7l2 2h9v11H3z"/></svg>
+              <svg class="abs" style="left:16px;top:63px" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8d8d8d" stroke-width="1.8"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg>
+              <svg class="abs" style="left:16px;top:107px" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8d8d8d" stroke-width="1.8"><circle cx="6" cy="18" r="2.5"/><circle cx="12" cy="5" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 8v4M10 14l-3 2M14 14l3 2"/></svg>
+              <svg class="abs" style="left:16px;top:150px" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8d8d8d" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
+              <svg class="abs" style="left:16px;top:194px" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8d8d8d" stroke-width="1.8"><path d="M6 3h12v18l-6-5-6 5z"/></svg>
+            </div>
+            <div class="side">
+              <div class="abs" style="left:19px;top:11px;font:600 20.5px/42px var(--sans);color:#ececec">Files</div>
+              <div class="abs" style="left:225px;top:7px;font:400 20px/42px var(--sans);color:#8a8a8a">+</div>
+              <div class="abs" style="left:262px;top:7px;font:400 20px/42px var(--sans);color:#8a8a8a">↓↑</div>
+              <div class="abs" style="left:0;right:0;top:43px;height:1px;background:#2a2a2a"></div>
+              <div class="selbox h" id="v-sel" style="left:13px;top:304px;width:275px;height:36px"></div>
+              <div class="tr h" id="v-r0" style="top:55px"><i style="left:27px;font-size:14px">▾</i><span style="left:46px">projects</span></div>
+              <div class="tr h" id="v-r1" style="top:90.8px"><span style="left:69px">api</span></div>
+              <div class="tr h" id="v-r2" style="top:126.6px"><span style="left:69px">blog</span></div>
+              <div class="tr h" id="v-r3" style="top:162.4px"><span style="left:69px">main</span></div>
+              <div class="tr h" id="v-r4" style="top:198.2px"><i style="left:27px;font-size:14px">▾</i><span style="left:46px">resources</span></div>
+              <div class="tr h" id="v-r5" style="top:234px"><i style="left:51px;font-size:14px">▾</i><span style="left:69px">operational</span></div>
+              <div class="tr h" id="v-r6" style="top:269.8px"><i style="left:75px;font-size:14px">▾</i><span style="left:92px">ai-agents</span></div>
+              <div class="tr h" id="v-r7" style="top:305.6px"><span style="left:116px;color:#ececec">pitfalls</span></div>
+              <div class="tr h" id="v-r8" style="top:341.4px"><i style="left:51px;font-size:14px">▸</i><span style="left:69px">knowledge</span></div>
+              <div class="tr h" id="v-r9" style="top:377.2px"><i style="left:27px;font-size:14px">▾</i><span style="left:46px">inbox</span></div>
+              <div class="tr h" id="v-r10" style="top:413px"><i style="left:51px;font-size:14px">▾</i><span style="left:69px">daily</span></div>
+              <div class="tr h" id="v-r11" style="top:448.8px"><span style="left:92px">2026-11-05-api</span></div>
+              <div class="tr h" id="v-r12" style="top:484.6px"><span style="left:92px">2026-11-05-blog</span></div>
+              <div class="foot"><svg class="abs" style="left:19px;top:11px" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#a688fb" stroke-width="2"><path d="M3 6h7l2 2h9v11H3z"/></svg>Local Brain</div>
+            </div>
+            <div class="main">
+              <div class="tabs">
+                <div class="tab"><svg class="abs" style="left:18px;top:14px" width="18" height="20" viewBox="0 0 24 24" fill="none" stroke="#bdbdbd" stroke-width="2"><path d="M6 2h8l5 5v15H6z"/></svg>pitfalls<span class="abs" style="left:116px;font-size:17px;color:#8a8a8a">×</span></div>
+                <div class="abs" style="left:182px;top:0;font:400 22px/48px var(--sans);color:#8a8a8a">+</div>
+              </div>
+              <div class="crumb">resources / operational / ai-agents / <b>pitfalls</b></div>
+              <div class="h" id="v-props">
+                <div class="pk" style="left:53px;top:120px;font-weight:600;line-height:24px">▾ Properties</div>
+                <div class="pk" style="left:86px;top:160px;line-height:24px">type</div><div class="pv" style="left:197px;top:158px">pitfalls</div>
+                <div class="pk" style="left:86px;top:196px;line-height:24px">updated</div><div class="pv" style="left:197px;top:194px">2026-11-05</div>
+                <div class="pk" style="left:86px;top:233px;line-height:24px">tags</div><div class="pv" style="left:197px;top:231px">ai-agents</div><div class="pv" style="left:317px;top:231px">rules</div>
+              </div>
+              <div class="h1 h" id="v-h1" style="left:54px;top:285px">Pitfalls (constraints)</div>
+              <div class="bd h" id="v-d1" style="top:380px;left:61px"></div><div class="bu h" id="v-b1" style="left:85px;top:363px">Use <code>uv</code>, never pip. See <u>[[python-patterns]]</u></div>
+              <div class="bd h" id="v-d2" style="top:422px;left:61px"></div><div class="bu h" id="v-b2" style="left:85px;top:405px">Verify a fix from the user's side: curl the endpoint, not the config.</div>
+              <div class="bd h" id="v-d3" style="top:464px;left:61px"></div><div class="bu h" id="v-b3" style="left:85px;top:447px">Find the live nginx config before editing it. <u>[[nginx-patterns]]</u></div>
+              <div class="bd h" id="v-d4" style="top:506px;left:61px"></div><div class="bu h" id="v-b4" style="left:85px;top:489px">Write specs in the vault, never in the repo <code>docs/</code>.</div>
+              <div class="abs h" id="v-graph" style="left:1045px;top:480px;width:288px;height:216px;border:1px solid #343434;border-radius:12px;background:#1b1b1b">
+                <div class="abs" style="left:12px;top:8px;font:400 16px/20px var(--sans);color:#9a9a9a">Graph view</div>
+                <svg class="abs" style="left:0;top:0" width="288" height="216" viewBox="0 0 288 216"><g stroke="#666" stroke-width="1.6" fill="none"><path d="M61 75L144 114M144 114L224 69M144 114L209 161M144 114L90 167M61 75L90 167M224 69L209 161"/></g><g fill="#8a8a8a"><circle cx="61" cy="75" r="7"/><circle cx="224" cy="69" r="7"/><circle cx="90" cy="167" r="7"/><circle cx="209" cy="161" r="7"/></g><circle cx="144" cy="114" r="12" fill="#a688fb"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="cap cap1" id="c2">Memory lives in an <b>Obsidian vault</b></div>
+        </div>
+      </section>
+
+      <!-- Beat 3: SessionStart, 11-19 s -->
+      <section id="s3" class="clip scene" data-start="11" data-duration="8" data-track-index="1">
+        <div class="stage" id="g3">
+          <div id="w3" class="win term">
+            <div class="tbar"></div><div class="dot d1"></div><div class="dot d2"></div><div class="dot d3"></div><div class="ttl">~/projects/api</div>
+            <div class="pill h" id="p3" style="left:1156px;top:8px;width:325px">SessionStart hook · automatic</div>
+            <div class="ln" id="a0" style="left:42px;top:73px"><span class="gr">$</span> claude</div>
+            <div id="w3box" class="h"></div>
+            <div class="ln h" id="a1" style="left:70px;top:141px;color:#e07a50;font-weight:700">✻ Welcome to Claude Code!</div>
+            <div class="ln h" id="a2" style="left:70px;top:181px;color:#565c80">/help for help, /status for your current setup</div>
+            <div class="ln h" id="a3" style="left:70px;top:221px;color:#565c80">cwd: ~/projects/api</div>
+            <div class="ln" id="a4" style="left:42px;top:293px;color:#4d5375">SessionStart hook</div>
+            <div id="w3bar"></div>
+            <div class="ln" id="a5" style="left:73px;top:337px"><span class="pu">[brain-sync]</span> <span class="gr">vault pulled</span></div>
+            <div class="ln" id="a6" style="left:73px;top:377px"><span class="or">--- PROJECT NOTE: api ---</span></div>
+            <div class="ln" id="a7" style="left:73px;top:417px"><span class="mu">status: active · last: rate limiting merged</span></div>
+            <div class="ln" id="a8" style="left:73px;top:457px"><span class="rd">--- PITFALLS (constraints) ---</span></div>
+            <div class="ln" id="a9" style="left:73px;top:497px">- use uv, never pip</div>
+            <div class="ln" id="a10" style="left:73px;top:537px">- verify a fix from the user's side</div>
+            <div class="ln" id="a11" style="left:73px;top:577px"><span class="bl">--- DOMAIN MAP: api ---</span></div>
+            <div class="ln" id="a12" style="left:73px;top:617px"><span class="mu">api/ · routes · limits · auth · models</span></div>
+            <div id="w3prompt" class="h"></div>
+            <div class="ln h" id="a13" style="left:62px;top:684px"><span class="gr">&gt;</span></div>
+            <div id="w3cur" class="h"></div>
+          </div>
+          <div class="cap cap2" id="c3">Loaded <b>automatically</b> at session start:<br />project note, pitfalls, domain map</div>
+        </div>
+      </section>
+
+      <!-- Beat 4: Orca, 19-28 s -->
+      <section id="s4" class="clip scene" data-start="19" data-duration="9" data-track-index="1">
+        <div class="stage" id="g4">
+          <div id="w4" class="win">
+            <div class="tbar"></div><div class="dot d1"></div><div class="dot d2"></div><div class="dot d3"></div>
+            <div class="ttl" style="font-family:var(--sans);font-weight:600;color:#aab2e3;font-size:20px">Orca</div>
+            <div id="o-side">
+              <div id="o-head">Workspaces <i>3</i></div>
+              <div id="o-new">+ New workspace</div>
+              <div id="o-line"></div>
+
+              <div class="row h" id="r1" style="top:76px">
+                <div class="rowwait h" id="r1w"></div>
+                <div class="rowrun h" id="r1r"></div>
+                <div class="nm">add-rate-limit</div><div class="ag">Claude Code</div>
+                <div class="st" id="r1a" style="top:58px"><b class="gr">● RUNNING</b>  editing api/limits.py</div>
+                <div class="st h" id="r1b" style="top:58px"><b class="or">● WAITING</b>  question for you</div>
+                <div class="q h" id="r1q" style="top:90px">Run `uv run pytest`?</div>
+                <div class="keys h" id="r1k" style="top:124px"><u>[1 Yes]</u> <u>[2 Always]</u> [i Reply…]</div>
+                <div id="o-key1" class="h" style="left:19px;top:122px;width:92px;height:28px"></div>
+                <div class="st h" id="r1c" style="top:58px"><b class="gr">● RUNNING</b>  uv run pytest</div>
+                <div class="st h" id="r1d" style="top:58px"><b class="pu">✓ DONE</b>  12 passed · ready to review</div>
+              </div>
+
+              <div class="row h" id="r2" style="top:258px">
+                <div class="rowrun" id="r2r"></div>
+                <div class="nm">fix-login-redirect</div><div class="ag">Cursor</div>
+                <div class="st" style="top:58px"><b class="gr">● RUNNING</b>  editing auth/login.py</div>
+                <div class="st" style="top:92px;color:#565c80">3 files · 2 tests to write</div>
+              </div>
+
+              <div class="row h" id="r3" style="top:440px">
+                <div class="nm">update-changelog</div><div class="ag">Vibe</div>
+                <div class="st" style="top:58px"><b class="pu">✓ DONE</b>  3 files changed</div>
+                <div class="st" style="top:92px;color:#565c80">ready to review</div>
+              </div>
+            </div>
+            <div id="o-main">
+              <div id="o-tab">add-rate-limit · claude</div>
+              <div class="ln h" id="m1" style="left:28px;top:70px"><span class="gr">&gt;</span> add rate limiting to /v1/items</div>
+              <div class="ln h" id="m2" style="left:28px;top:114px"><span class="pu">●</span> I'll add a limiter and a test.</div>
+              <div class="ln h" id="m3" style="left:28px;top:158px"><span class="pu">●</span> Edit(<span class="mu">api/limits.py</span>)  <span class="gr">+24</span> <span class="rd">-2</span></div>
+              <div class="ln h" id="m4" style="left:28px;top:202px"><span class="pu">●</span> Bash(<span class="mu">uv run pytest</span>)</div>
+              <div class="ln h" id="m5" style="left:28px;top:246px;color:#e3a95a">  ⚠ waiting for approval…</div>
+              <div class="ln h" id="m6" style="left:28px;top:246px;color:#8fc06b">  ✓ 12 passed in 1.4s</div>
+            </div>
+            <div id="o-status">  Orca · 3 workspaces</div>
+            <svg id="o-cursor" viewBox="0 0 26 34"><path d="M2 2v26l7-6 5 11 5-2-5-11h9z" fill="#e8ebff" stroke="#1b1925" stroke-width="2"/></svg>
+          </div>
+          <div class="cap cap2" id="c4"><b>Orca</b>: one workspace per task.<br />See every agent, its state and its questions</div>
+        </div>
+      </section>
+
+      <!-- Beat 5: steer, then check, 28-34 s -->
+      <section id="s5" class="clip scene" data-start="28" data-duration="6" data-track-index="1">
+        <div class="stage" id="g5">
+          <div id="w5" class="win term">
+            <div class="tbar"></div><div class="dot d1"></div><div class="dot d2"></div><div class="dot d3"></div><div class="ttl">~/projects/api · git</div>
+            <div class="ln" id="k1" style="left:42px;top:73px"><span class="gr">$</span> git commit -m "update stuff"</div>
+            <div class="h" id="k-ref" style="position:absolute;left:30px;top:113px;width:1430px;height:132px;border-left:4px solid #ee6b80;border-radius:6px;background:rgba(238,107,128,0.09)"></div>
+            <div class="ln h" id="k2" style="left:42px;top:119px;font-weight:700"><span class="rd">✗ commit-msg: refused by the scope check</span></div>
+            <div class="ln h" id="k3" style="left:74px;top:159px"><span class="mu">"update stuff" is not type(scope): description</span></div>
+            <div class="ln h" id="k4" style="left:74px;top:199px"><span class="mu">scopes of this project: api, auth, docs, ci</span></div>
+            <div class="ln" id="k5" style="left:42px;top:259px"><span class="gr">$</span> git commit -m "feat(api): add rate limiting"</div>
+            <div class="ln h" id="k6" style="left:42px;top:299px"><span class="gr">✓ commit-msg: scope ok</span></div>
+            <div class="chk h" id="k7" style="top:384px">
+              <div class="chkok h" id="k7g"></div>
+              <div class="cl">Stop check</div><div class="cd">ruff · pytest</div>
+              <div class="pe" id="k7p">running…</div><div class="ok h" id="k7o">✓ passed</div>
+            </div>
+            <div class="chk h" id="k8" style="top:484px">
+              <div class="chkok h" id="k8g"></div>
+              <div class="cl">local CI before push</div><div class="cd" style="left:390px">ruff · pytest · gitleaks</div>
+              <div class="pe" id="k8p">running…</div><div class="ok h" id="k8o">✓ passed</div>
+            </div>
+          </div>
+          <div class="cap cap2" id="c5"><b>Steer, then check</b>:<br />commit scope, Stop check, local CI before push</div>
+        </div>
+      </section>
+
+      <!-- Beat 6: /capture, 34-42 s -->
+      <section id="s6" class="clip scene" data-start="34" data-duration="8" data-track-index="1">
+        <div class="stage" id="g6">
+          <div class="lab" style="left:60px">Claude Code</div>
+          <div class="lab" style="left:980px">Obsidian <i>vault</i></div>
+          <div id="w6" class="win term">
+            <div class="tbar"></div><div class="dot d1"></div><div class="dot d2"></div><div class="dot d3"></div><div class="ttl">~/projects/api · end of session</div>
+            <div class="ln" id="p1" style="left:32px;top:72px"><span class="gr">&gt;</span> <span class="pu">/capture</span></div>
+            <div class="ln h" id="p2" style="left:32px;top:126px"><span class="pu">●</span> Skill(<span class="pu">capture</span>)</div>
+            <div class="ln h" id="p3a" style="left:60px;top:164px"><span class="mu">└</span> Write  <span class="gr">inbox/daily/2026-11-06-api.md</span></div>
+            <div class="ln h" id="p3b" style="left:60px;top:202px"><span class="mu">└</span> Update <span class="gr">projects/api.md</span></div>
+            <div class="ln h" id="p3c" style="left:60px;top:240px"><span class="mu">└</span> Update <span class="gr">pitfalls.md</span></div>
+            <div class="ln h" id="p4" style="left:32px;top:304px;color:#4d5375">SessionEnd hook</div>
+            <div class="ln h" id="p5" style="left:32px;top:342px"><span class="pu">[brain-sync]</span> vault commit + push</div>
+            <div class="ln h" id="p6" style="left:32px;top:380px"><span class="gr">✓ pushed</span></div>
+          </div>
+          <div id="w6o" class="obs" data-layout-allow-overflow>
+            <div class="tb">2026-11-06-api - Local Brain - Obsidian</div>
+            <div class="dot d1" style="top:9px;left:13px;width:10px;height:10px"></div><div class="dot d2" style="top:9px;left:30px;width:10px;height:10px"></div><div class="dot d3" style="top:9px;left:48px;width:10px;height:10px"></div>
+            <div class="rail">
+              <svg class="abs" style="left:11px;top:9px" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c9c9c9" stroke-width="2"><path d="M3 6h7l2 2h9v11H3z"/></svg>
+              <svg class="abs" style="left:11px;top:40px" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8d8d8d" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg>
+              <svg class="abs" style="left:11px;top:71px" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8d8d8d" stroke-width="2"><circle cx="6" cy="18" r="2.5"/><circle cx="12" cy="5" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 8v4M10 14l-3 2M14 14l3 2"/></svg>
+              <svg class="abs" style="left:11px;top:102px" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8d8d8d" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
+              <svg class="abs" style="left:11px;top:133px" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8d8d8d" stroke-width="2"><path d="M6 3h12v18l-6-5-6 5z"/></svg>
+            </div>
+            <div class="side">
+              <div class="abs" style="left:13px;top:0;font:600 15px/30px var(--sans);color:#ececec">Files</div>
+              <div class="selbox" style="left:9px;top:165px;width:194px;height:25px"></div>
+              <div class="hlbox h" id="q-hl" style="left:9px;top:63px;width:194px;height:25px"></div>
+              <div class="tr" style="top:38.4px"><i style="left:15px;font-size:9px">▾</i><span style="left:31px">projects</span></div>
+              <div class="tr" style="top:61.3px"><span style="left:48px">api</span></div>
+              <div class="tr" style="top:86.6px"><i style="left:15px;font-size:9px">▾</i><span style="left:31px">resources</span></div>
+              <div class="tr" style="top:111.9px"><i style="left:32px;font-size:9px">▾</i><span style="left:48px">operational</span></div>
+              <div class="tr" style="top:137.2px"><i style="left:49px;font-size:9px">▾</i><span style="left:65px">ai-agents</span></div>
+              <div class="tr" style="top:162.5px"><span style="left:81px;color:#ececec">pitfalls</span></div>
+              <div class="tr" style="top:187.8px"><i style="left:15px;font-size:9px">▾</i><span style="left:31px">inbox</span></div>
+              <div class="tr" style="top:213.1px"><i style="left:32px;font-size:9px">▾</i><span style="left:48px">daily</span></div>
+              <div class="tr" style="top:238.4px"><span style="left:65px">2026-11-05-api</span></div>
+              <div class="selbox h" id="q-newsel" style="left:9px;top:263.7px;width:194px;height:25px;background:rgba(205,172,40,0.0)"></div>
+              <div class="tr h" id="q-newrow" style="top:263.7px"><span style="left:65px;color:#ececec">2026-11-06-api</span></div>
+              <div class="foot"><svg class="abs" style="left:12px;top:7px" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a688fb" stroke-width="2"><path d="M3 6h7l2 2h9v11H3z"/></svg>Local Brain</div>
+            </div>
+            <div class="main">
+              <div class="tabs">
+                <div class="tab" style="left:10px;width:106px"><svg class="abs" style="left:10px;top:8px" width="12" height="14" viewBox="0 0 24 24" fill="none" stroke="#bdbdbd" stroke-width="2"><path d="M6 2h8l5 5v15H6z"/></svg>pitfalls</div>
+                <div class="tab h" id="q-tab2" style="left:122px;width:146px"><svg class="abs" style="left:10px;top:8px" width="12" height="14" viewBox="0 0 24 24" fill="none" stroke="#bdbdbd" stroke-width="2"><path d="M6 2h8l5 5v15H6z"/></svg>2026-11-06-api</div>
+              </div>
+              <div class="crumb" id="q-crumb1">resources / operational / ai-agents / <b>pitfalls</b></div>
+
+              <!-- pitfalls page -->
+              <div id="q-pit" class="h">
+                <div class="pk" style="left:38px;top:84px;font-weight:600">▾ Properties</div>
+                <div class="pk" style="left:60px;top:112px">type</div><div class="pv" style="left:140px;top:110px">pitfalls</div>
+                <div class="pk" style="left:60px;top:137px">updated</div><div class="pv" style="left:140px;top:135.5px" id="q-upd">2026-11-05</div><div class="pv h" style="left:140px;top:135.5px" id="q-upd2">2026-11-06</div>
+                <div class="pk" style="left:60px;top:163px">tags</div><div class="pv" style="left:140px;top:161.5px">ai-agents</div>
+                <div class="h1" style="left:38px;top:199px">Pitfalls (constraints)</div>
+                <div class="bd" style="top:266px"></div><div class="bu" style="left:60px;top:254px">Use <code>uv</code>, never pip.</div>
+                <div class="bd" style="top:296px"></div><div class="bu" style="left:60px;top:284px">Verify a fix from the user's side.</div>
+                <div class="bd" style="top:326px"></div><div class="bu" style="left:60px;top:314px">Find the live nginx config before editing.</div>
+                <div class="bd" style="top:356px"></div><div class="bu" style="left:60px;top:343px">Write specs in the vault, not in the repo.</div>
+                <div class="bd h" id="q-d5" style="top:386px"></div><div class="bu h" id="q-b5" style="left:60px;top:373px"><span class="mk">Run tests before every git commit.</span></div>
+              </div>
+
+              <!-- new session log -->
+              <div id="q-log" class="h">
+                <div class="pk" style="left:38px;top:84px;font-weight:600">▾ Properties</div>
+                <div class="pk" style="left:60px;top:112px">type</div><div class="pv" style="left:140px;top:110px">session-log</div>
+                <div class="pk" style="left:60px;top:137px">updated</div><div class="pv" style="left:140px;top:135.5px">2026-11-06</div>
+                <div class="pk" style="left:60px;top:163px">tags</div><div class="pv" style="left:140px;top:161.5px">api</div>
+                <div class="h1" style="left:38px;top:199px">api · 2026-11-06</div>
+                <div class="bd" style="top:266px"></div><div class="bu" style="left:60px;top:254px">Added rate limiting to <code>/v1/items</code></div>
+                <div class="bd" style="top:296px"></div><div class="bu" style="left:60px;top:284px">12 tests pass</div>
+                <div class="bd" style="top:326px"></div><div class="bu" style="left:60px;top:314px">New rule in <u>[[pitfalls]]</u></div>
+                <div class="bd" style="top:356px"></div><div class="bu" style="left:60px;top:343px">Project note <u>[[api]]</u> updated</div>
+              </div>
+            </div>
+          </div>
+          <div class="cap cap1" id="c6"><b>/capture</b> is a skill: Claude writes the session into your vault</div>
+        </div>
+      </section>
+
+      <!-- Beat 7: loop, 42-46 s -->
+      <section id="s7" class="clip scene" data-start="42" data-duration="4" data-track-index="1">
+        <div class="stage" id="g7">
+          <svg id="loopsvg" viewBox="0 0 1920 1080" data-layout-ignore>
+            <g fill="#b997f8" stroke="none">
+              <g id="ar1" class="h"><rect x="402" y="538" width="46" height="5"/><path d="M448 524l32 17-32 17z"/></g>
+              <g id="ar2" class="h"><rect x="762" y="538" width="46" height="5"/><path d="M808 524l32 17-32 17z"/></g>
+              <g id="ar3" class="h"><rect x="1122" y="538" width="46" height="5"/><path d="M1168 524l32 17-32 17z"/></g>
+              <g id="ar4" class="h"><rect x="1482" y="538" width="46" height="5"/><path d="M1528 524l32 17-32 17z"/></g>
+            </g>
+            <path id="fb" class="h" d="M1700 610 V700 Q1700 730 1670 730 H290 Q260 730 260 700 V650" fill="none" stroke="#b997f8" stroke-width="5" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/>
+            <path id="fbh" class="h" d="M260 612 l18 36 h-36 z" fill="#b997f8"/>
+            <g id="oar" class="h"><rect x="257" y="314" width="5" height="154" fill="#e3a95a"/><path d="M259 282 l16 34 h-32 z" fill="#e3a95a" transform="translate(0 0)"/></g>
+          </svg>
+          <div class="node h" id="n1"><div class="nt" style="top:30px">Vault</div><div class="ns" style="top:76px">rules · memory</div></div>
+          <div class="node h" id="n2"><div class="nt" style="top:30px">brain-load</div><div class="ns" style="top:76px">session start</div></div>
+          <div class="node h" id="n3"><div class="nt" style="top:26px">Orca</div><div class="ns" style="top:76px">Claude · Cursor · Vibe</div></div>
+          <div class="node h" id="n4"><div class="nt" style="top:30px">/capture</div><div class="ns" style="top:76px">log + new rules</div></div>
+          <div class="node h" id="n5"><div class="nt" style="top:30px">brain-sync</div><div class="ns" style="top:76px">commit + push</div></div>
+          <div id="audit" class="h"><div class="at">weekly /brain-audit</div><div class="as">pitfalls → sensors (hooks, checks)</div></div>
+          <div id="back" class="h">back to the vault: the next session starts here</div>
+          <div class="cap cap1" id="c7">Each session starts where the last one <b>ended</b></div>
+        </div>
+      </section>
+
+      <!-- Beat 8: end card, 46-50 s -->
+      <section id="s8" class="clip scene" data-start="46" data-duration="4" data-track-index="1">
+        <div class="stage" id="g8">
+          <div id="e-title"><span class="grad-a">ai-</span><span class="grad-b">dotfiles</span></div>
+          <div id="e-cmd" class="h"><div id="e-cmdtxt"><span class="gr">&gt;</span> /plugin marketplace add <span class="grad-b">ldom1</span>/ai-dotfiles</div></div>
+          <div id="e-sub" class="h">Install one skill alone</div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const $ = (s) => document.querySelector(s);
+      const show = (sel, t, d = 0.25) => tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: d, ease: "none" }, t);
+      const hide = (sel, t, d = 0.2) => tl.to(sel, { opacity: 0, duration: d, ease: "none" }, t);
+      const type = (sel, t, cps = 60) => {
+        const n = $(sel).textContent.length;
+        tl.set(sel, { opacity: 1 }, 0);
+        tl.fromTo(sel, { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: n / cps, ease: "steps(" + n + ")" }, t);
+        return t + n / cps;
+      };
+      const fade = (g, a, b) => {
+        tl.fromTo(g, { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, a);
+        tl.to(g, { opacity: 0, duration: 0.3, ease: "power1.in" }, b - 0.3);
+      };
+
+      tl.fromTo("#progress", { scaleX: 0 }, { scaleX: 1, duration: 50, ease: "none" }, 0);
+
+      /* Beat 1: 0-4 */
+      tl.set("#g1", { opacity: 1 }, 0);
+      tl.to("#g1", { opacity: 0, duration: 0.3, ease: "power1.in" }, 3.7);
+      tl.fromTo("#t-under", { opacity: 0, scaleX: 0 }, { opacity: 1, scaleX: 1, duration: 0.6, ease: "power2.out" }, 0.9);
+      show("#t-sub", 1.0, 0.5);
+      show("#t-tag", 2.0, 0.5);
+
+      /* Beat 2: 4-11 */
+      fade("#g2", 4, 11);
+      tl.fromTo("#w2", { opacity: 0.0 }, { opacity: 1, duration: 0.35 }, 4.0);
+      for (let i = 0; i <= 12; i++) show("#v-r" + i, 4.5 + i * 0.07, 0.2);
+      show("#v-sel", 5.2, 0.2);
+      show("#v-props", 5.6, 0.4);
+      show("#v-h1", 6.1, 0.3);
+      [1, 2, 3, 4].forEach((k, i) => { show("#v-d" + k, 6.5 + i * 0.5, 0.2); show("#v-b" + k, 6.5 + i * 0.5, 0.35); });
+      show("#v-graph", 8.8, 0.5);
+      show("#c2", 4.5, 0.45);
+
+      /* Beat 3: 11-19 */
+      fade("#g3", 11, 19);
+      show("#c3", 11.5, 0.45);
+      show("#w3box", 11.6, 0.3); show("#a1", 11.7, 0.3); show("#a2", 11.7, 0.3); show("#a3", 11.7, 0.3);
+      show("#p3", 12.1, 0.3);
+      let t3 = type("#a4", 12.4, 50);
+      tl.fromTo("#w3bar", { scaleY: 0 }, { scaleY: 1, duration: 4.6, ease: "none" }, 12.8);
+      t3 = 12.8;
+      ["#a5", "#a6", "#a7", "#a8", "#a9", "#a10", "#a11", "#a12"].forEach((s) => { t3 = type(s, t3, 62) + 0.12; });
+      show("#w3prompt", t3 + 0.1, 0.25); show("#a13", t3 + 0.1, 0.25); show("#w3cur", t3 + 0.1, 0.01);
+      tl.to("#w3cur", { opacity: 0, duration: 0.01, repeat: 6, repeatDelay: 0.5, yoyo: true }, t3 + 0.6);
+      tl.set("#w3cur", { opacity: 1 }, 18.5);
+
+      /* Beat 4: 19-28 */
+      fade("#g4", 19, 28);
+      show("#c4", 19.5, 0.45);
+      show("#r1", 19.6, 0.3); show("#r1r", 19.7, 0.2); show("#r2", 19.85, 0.3); show("#r3", 20.1, 0.3);
+      [["#m1", 19.9], ["#m2", 20.5], ["#m3", 21.0], ["#m4", 21.6]].forEach(([s, t]) => show(s, t, 0.2));
+      // row 1: running -> waiting
+      tl.set("#r1a", { opacity: 0 }, 22.3);
+      tl.set("#r1r", { opacity: 0 }, 22.3);
+      show("#r1w", 22.3, 0.25); show("#r1b", 22.3, 0.2); show("#r1q", 22.4, 0.2); show("#r1k", 22.5, 0.2); show("#m5", 22.5, 0.2);
+      // cursor to [1 Yes] and click
+      tl.set("#o-cursor", { x: 520, y: 640, opacity: 0 }, 0);
+      tl.fromTo("#o-cursor", { opacity: 0, x: 500, y: 700 }, { opacity: 1, x: 500, y: 700, duration: 0.2 }, 23.1);
+      tl.to("#o-cursor", { x: 118, y: 440, duration: 1.0, ease: "power2.inOut" }, 23.3);
+      show("#o-key1", 24.45, 0.1);
+      hide("#o-key1", 24.7, 0.15);
+      // row 1: waiting -> running
+      tl.set(["#r1b", "#r1q", "#r1k"], { opacity: 0 }, 24.7);
+      tl.set("#r1w", { opacity: 0 }, 24.7);
+      show("#r1r", 24.7, 0.2); show("#r1c", 24.7, 0.2);
+      tl.set("#m5", { opacity: 0 }, 24.7);
+      tl.set("#o-cursor", { opacity: 0 }, 24.75);
+      show("#m6", 25.5, 0.2);
+      // row 1: running -> done
+      tl.set("#r1c", { opacity: 0 }, 26.3); tl.set("#r1r", { opacity: 0 }, 26.3);
+      show("#r1d", 26.3, 0.25);
+
+      /* Beat 5: 28-34 */
+      fade("#g5", 28, 34);
+      show("#c5", 28.4, 0.4);
+      tl.set("#k1", { opacity: 1 }, 0);
+      tl.fromTo("#k1", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.55, ease: "steps(30)" }, 28.5);
+      show("#k-ref", 29.15, 0.12); show("#k2", 29.15, 0.12); show("#k3", 29.35, 0.15); show("#k4", 29.55, 0.15);
+      tl.set("#k5", { opacity: 1 }, 0);
+      tl.fromTo("#k5", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.7, ease: "steps(40)" }, 30.0);
+      show("#k6", 30.8, 0.15);
+      show("#k7", 31.0, 0.2);
+      tl.set("#k7p", { opacity: 0 }, 31.7); show("#k7o", 31.7, 0.12); show("#k7g", 31.7, 0.12);
+      show("#k8", 31.95, 0.2);
+      tl.set("#k8p", { opacity: 0 }, 32.7); show("#k8o", 32.7, 0.12); show("#k8g", 32.7, 0.12);
+
+      /* Beat 6: 34-42 */
+      fade("#g6", 34, 42);
+      show("#c6", 34.4, 0.4);
+      tl.set("#q-pit", { opacity: 1 }, 34.0);
+      tl.set("#q-pit", { opacity: 0 }, 0);
+      show("#q-pit", 34.6, 0.3);
+      tl.set("#p1", { opacity: 1 }, 0);
+      tl.fromTo("#p1", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "steps(10)" }, 34.5);
+      show("#p2", 35.0, 0.15);
+      show("#p3a", 35.35, 0.15);
+      show("#q-newrow", 35.6, 0.2); show("#q-tab2", 35.6, 0.2);
+      tl.to("#q-pit", { opacity: 0, duration: 0.15 }, 35.6); show("#q-log", 35.8, 0.25);
+      show("#p3b", 36.5, 0.15);
+      show("#q-hl", 36.6, 0.15); hide("#q-hl", 37.4, 0.2);
+      show("#p3c", 37.5, 0.15);
+      tl.to("#q-log", { opacity: 0, duration: 0.15 }, 37.6); tl.to("#q-pit", { opacity: 1, duration: 0.25 }, 37.8);
+      tl.set("#q-upd", { opacity: 0 }, 38.3); show("#q-upd2", 38.3, 0.2); show("#q-d5", 38.3, 0.2); show("#q-b5", 38.3, 0.2);
+      show("#p4", 38.9, 0.15);
+      show("#p5", 39.3, 0.15);
+      show("#p6", 40.2, 0.15);
+
+      /* Beat 7: 42-46 */
+      fade("#g7", 42, 46);
+      show("#c7", 42.35, 0.3);
+      ["#n1", "#ar1", "#n2", "#ar2", "#n3", "#ar3", "#n4", "#ar4", "#n5"].forEach((s, i) => show(s, 42.35 + i * 0.14, 0.15));
+      tl.set("#fb", { opacity: 1 }, 43.6);
+      tl.fromTo("#fb", { strokeDashoffset: 1.1 }, { strokeDashoffset: 0, duration: 0.6, ease: "power1.inOut" }, 43.6);
+      show("#fbh", 44.15, 0.12);
+      show("#back", 44.2, 0.25);
+      show("#audit", 44.4, 0.25);
+      show("#oar", 44.6, 0.2);
+
+      /* Beat 8: 46-50 */
+      tl.fromTo("#g8", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out" }, 46);
+      tl.set("#e-cmdtxt", { opacity: 1 }, 0);
+      show("#e-cmd", 46.45, 0.2);
+      tl.fromTo("#e-cmdtxt", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 1.0, ease: "steps(42)" }, 46.6);
+      show("#e-sub", 47.7, 0.3);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
