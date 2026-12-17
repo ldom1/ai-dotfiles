@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-17
+
 ### Changed
 - SessionStart runs four context hooks, each with its own output limit: Claude Code caps the output of one hook at about 10,000 characters, not of the session. `brain-session-start.sh` keeps the vault pull, the review line, the Friday alerts and the pitfalls (9,500 B), and no longer prints the project note. New `project-note.sh` prints the note up to `PROJECT_NOTE_MAX_BYTES` (6,000 B, was 3,000 B shared with the pitfalls). New `ontologie-map.sh` prints the project's ontology (`meta/ontologie-maps/<slug>-ontologie.md`, up to 4,000 B). `domain-map.sh` is unchanged but waits like the others. The readers wait for the pull through a marker per session (`brain_sync_done`, `brain_wait_for_sync` in `scripts/brain-context-lib.sh`, `BRAIN_SYNC_WAIT`, 110 s): hooks of one event run in parallel, and Claude Code waits for all of them, so the wait costs nothing while the pull runs (about a minute on `/mnt/c`). Timeouts 120 s in `settings.json.tpl`, also for `brain-session-start.sh`, which had none: run `scripts/install.sh`. Cursor CLI and Vibe keep `scripts/brain-context.sh` (note and pitfalls in 9,500 B). Lifts the non-goal « ontologie at session start » of the 2026-11-20 ontologie spec.
 - `architecture/overview.svg` (README copy of the vault overview): GitHub and the public page https://www.dombot.tech/ai-dotfiles/ get their own nodes; the SessionStart arrow names pitfalls, note, domaine and ontologie.
