@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# SessionStart: brain-sync start (startup/resume only) + brain-load; export BRAIN_PATH for Bash tools.
-# BRAIN_LOAD_SLIM=1 — skip project note for fast/throwaway sessions.
+# SessionStart: brain-sync start (startup/resume only), review line, maintenance alerts, pitfalls;
+# export BRAIN_PATH for Bash tools. The project note, the domain map and the ontology have their own
+# hooks (project-note.sh, domain-map.sh, ontologie-map.sh): Claude Code caps each hook's output at
+# about 10,000 characters. They read the vault this hook pulls: brain_sync_done tells them it is over.
 set -euo pipefail
 
 AI_DOTFILES="${AI_DOTFILES:-$HOME/ai-dotfiles}"
@@ -20,7 +22,8 @@ source "$AI_DOTFILES/scripts/brain-context-lib.sh"
 # last) get whatever budget the rest leaves.
 OUT_BUF=$(mktemp)
 exec 3>&1 >"$OUT_BUF"
-trap 'exec 1>&3; cat "$OUT_BUF"; rm -f "$OUT_BUF"' EXIT
+# On any exit, also release the reader hooks (brain_sync_done is a no-op before INPUT is read).
+trap 'brain_sync_done "${INPUT:-}"; exec 1>&3; cat "$OUT_BUF"; rm -f "$OUT_BUF"' EXIT
 
 # ── Settings drift (e.g. after a git pull that changed settings.json.tpl).
 # merge-settings.py --dry-run lists what install.sh would add. Plugin and
@@ -94,26 +97,13 @@ if [[ "$SOURCE" == "startup" || "$SOURCE" == "resume" ]]; then
   "$SYNC" start >>"$LOG_FILE" 2>&1 || true
   bash "$AI_DOTFILES/scripts/log-skill-usage.sh" brain-sync "claude:sessionStart" 2>/dev/null || true
 fi
+# Also with no pull (clear, compact): the readers wait for this marker.
+brain_sync_done "$INPUT"
 
 # Always emit BRAIN_PATH so Bash tool processes can use it
 echo "BRAIN_PATH=${BRAIN_PATH:-unset}"
 
-# BRAIN_LOAD_SLIM=1: skip project note entirely (fast sessions, throwaway work)
-if [[ "${BRAIN_LOAD_SLIM:-0}" == "1" ]]; then
-  echo "[brain-load] slim mode — project note skipped"
-  exit 0
-fi
-
-# Rule: pitfalls outrank the project note. The 900 B reserve covers what prints after the note.
-# Redirect verbose stderr to log. Claude Code already @-imports .claude/memory/ via the project CLAUDE.md.
 PITFALLS="${BRAIN_PATH}/resources/operational/ai-agents/pitfalls.md"
-NOTE_MAX_BYTES=$(brain_note_max_bytes "$BRAIN_CONTEXT_MAX_BYTES" "$PITFALLS" "$(wc -c <"$OUT_BUF")")
-if (( NOTE_MAX_BYTES > 0 )); then
-  BRAIN_LOAD_SKIP_MEMORY=1 "$LOAD" --max-bytes "$NOTE_MAX_BYTES" 2>>"$LOG_FILE" || true
-else
-  echo "[brain-load] note skipped: no room left for it after pitfalls"
-fi
-bash "$AI_DOTFILES/scripts/log-skill-usage.sh" brain-load "claude:sessionStart" 2>/dev/null || true
 
 # Maintenance alerts wait for one day a week, so a session does not open on side tasks.
 # BRAIN_MAINT_DAY: ISO weekday (1 = Monday … 7 = Sunday), default 5 (Friday); "all" = every day.

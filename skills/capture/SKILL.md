@@ -176,11 +176,12 @@ Run it at every capture, also when nothing seems to apply (only a lookup-only lo
 - Never create a note in `ontologie/` that the owner did not accept. Never write `level`: only the owner states a level of mastery.
 - New elements go to one review item for the session (`type: arbitrage`): the list of proposed elements, each with its level, its French title, one definition line and its links. The owner accepts, renames or rejects in `answer`.
 - When an answered item accepts elements, create these notes with the header of an existing note of the same level. Then close the item.
-- Then run both commands. Fix each `FAIL` line: correct the link or the line of the project note. Never fix a `FAIL` by creating a note or by writing `level`:
+- Then run the three commands. Fix each `FAIL` line: correct the link or the line of the project note. Never fix a `FAIL` by creating a note or by writing `level`. `maps` rewrites `meta/ontologie-maps/<project>-ontologie.md`, the map that the SessionStart hook `ontologie-map.sh` injects in the next session:
 
 ```bash
 uv run --script ~/ai-dotfiles/scripts/ontologie.py activity
 uv run --script ~/ai-dotfiles/scripts/ontologie.py check
+uv run --script ~/ai-dotfiles/scripts/ontologie.py maps
 ```
 
 ## 3b. Harness (always check)
