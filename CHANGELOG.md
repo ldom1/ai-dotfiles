@@ -23,6 +23,7 @@
 - `scripts/verify_transcript_usage.py`, `.cursor/hooks/smoke-probe.sh`, `.cursor/hooks/test-hooks-unit.sh`: wired to nothing, run by nothing.
 
 ### Fixed
+- `.gitignore` ignores the links to the skills that the HyperFrames CLI installs: `media-use`, `reverse-any-video` and `style-sampling` in `skills/`, and these plus `hyperframes*` in `.vibe/skills/` (made by `install.sh`). `git status` stays clean after an install.
 - The template denies `git commit --no-verify` and `git commit -n`, like `git push --no-verify`: they skipped the pre-commit secret scan.
 - `git-commit-check.sh` reads `scopes.json` next to itself (`readlink -f`), not under `$HOME/ai-dotfiles`: without that clone (CI, an old commit replayed) the scope check passed every message.
 - `check-pitfalls-budget.sh` exited 2 in silence when `config/brain.env` was missing, even with a file argument (`grep` under `set -euo pipefail`).

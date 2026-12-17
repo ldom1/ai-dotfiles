@@ -92,6 +92,14 @@ skills/coe-*
 .claude/skills/style-sampling
 # `hyperframes init` also links its skills into ~/skills, which is this repo's skills/ under WSL
 /skills/hyperframes*
+/skills/media-use
+/skills/reverse-any-video
+/skills/style-sampling
+# install.sh links every skills/ entry into .vibe/skills/, these included
+.vibe/skills/hyperframes*
+.vibe/skills/media-use
+.vibe/skills/reverse-any-video
+.vibe/skills/style-sampling
 
 # Python
 __pycache__/
