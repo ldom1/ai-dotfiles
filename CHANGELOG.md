@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.31.0] - 2026-12-16
+## [0.31.0] - 2026-12-17
 
 ### Added
 - Site sync: a local `git push` to `main` starts `scripts/site-sync.sh` in the background (`git-hooks/pre-push.local`, run first by the `local-ci` pre-push hook; `SITE_SYNC=0` turns it off). It waits until `origin/main` holds the pushed sha, then runs an unattended `claude -p` (Sonnet, at most $5, one run at a time with `flock`) with the `update-ai-dotfiles-page` skill of `dombot-landing`. The agent rewrites the sections of https://www.dombot.tech/ai-dotfiles/ that the new commits touch, checks the page and publishes it to `main` of `dombot-landing`. `scripts/site-sync.sh --status` prints the last run. The root `CLAUDE.md` comes back with this rule only: it tells the session to report the run. Tests: `tests/site-sync-hook.bats`.
@@ -13,6 +13,9 @@
   - A vault domain whose `index.md` has `inventory:` runs `domain.py inventory <d>` before `check`. Each `not covered` element goes into the `covers:` of its family note, with why it exists (`Inconnu` when unknown).
   - New item 4: a repo with `promotion/video/hyperframes/*/manifest.yaml` gets one line per film, `vidéo : à jour` or `vidéo : périmée (<scene>: <reason>)` (staleness rule of `website-to-hyperframes-core`), and a review item when stale. It never renders.
 - `capture` Architecture views, new step 5: for a `vault:` views folder, a repo that tracks `architecture/<view>.svg` gets the vault SVG copied over it when the bytes differ (`copie repo :` line), never redrawn in the repo.
+
+### Fixed
+- Site sync: `git-hooks/pre-push.local` and `scripts/site-sync.sh` use `~/ai-dotfiles`, not the checkout that pushes. A release pushed from a temporary worktree no longer runs the job in a folder that is removed next, without `config/brain.env`.
 
 ## [0.30.0] - 2026-12-14
 

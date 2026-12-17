@@ -61,3 +61,15 @@ run_hook() { # <url> <stdin>
   [ "$status" -eq 0 ]
   [ ! -e "$CALLS" ]
 }
+
+@test "without SITE_SYNC_SCRIPT, runs ~/ai-dotfiles/scripts/site-sync.sh, not the pushing worktree's copy" {
+  unset SITE_SYNC_SCRIPT
+  export HOME="$BATS_TEST_TMPDIR/home"
+  mkdir -p "$HOME/ai-dotfiles/scripts" "$BATS_TEST_TMPDIR/worktree"
+  printf '#!/bin/sh\necho "home-site-sync $*" >> "$CALLS"\n' > "$HOME/ai-dotfiles/scripts/site-sync.sh"
+  git -C "$BATS_TEST_TMPDIR/worktree" init -q
+  cd "$BATS_TEST_TMPDIR/worktree"
+  run_hook https://github.com/ldom1/ai-dotfiles.git "refs/heads/main $SHA refs/heads/main $ZERO"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$CALLS")" = "home-site-sync $SHA" ]
+}

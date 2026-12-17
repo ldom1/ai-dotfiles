@@ -25,7 +25,7 @@ sha="${1:?usage: site-sync.sh <sha> | --status}"
 # A git hook exports GIT_DIR and friends: they would point every git call below at ai-dotfiles.
 while IFS= read -r v; do unset "$v"; done < <(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*/\1/p')
 
-DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DOTFILES="$HOME/ai-dotfiles" # the installed harness: holds config/brain.env, outlives release worktrees
 # shellcheck source=/dev/null
 [[ -f "$DOTFILES/config/brain.env" ]] && source "$DOTFILES/config/brain.env"
 SITE_REPO="${SITE_REPO:-${LAB_ROOT:-$HOME/lab_perso}/dombot-landing}"
