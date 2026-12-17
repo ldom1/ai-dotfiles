@@ -1,0 +1,8 @@
+{
+  "name": "ai-dotfiles-video",
+  "private": true,
+  "description": "Pins the HyperFrames CLI for the films in hyperframes/ (skill website-to-hyperframes-core).",
+  "devDependencies": {
+    "hyperframes": "0.10.46"
+  }
+}

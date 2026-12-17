@@ -25,3 +25,16 @@ def test_template_denies_hook_bypasses_through_git_options():
     deny = json.loads(TPL.read_text())["permissions"]["deny"]
     assert "Bash(git -C * push*--no-verify*)" in deny
     assert "Bash(git -c core.hooksPath*)" in deny
+
+
+def test_template_denies_no_verify_commit():
+    """`git commit --no-verify` (or `-n`) skips the pre-commit secret scan: deny it too."""
+    deny = json.loads(TPL.read_text())["permissions"]["deny"]
+    for rule in (
+        "Bash(git commit --no-verify*)",
+        "Bash(git commit * --no-verify*)",
+        "Bash(git -C * commit*--no-verify*)",
+        "Bash(git commit -n *)",
+        "Bash(git commit * -n *)",
+    ):
+        assert rule in deny, rule

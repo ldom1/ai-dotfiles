@@ -11,9 +11,16 @@
       print FAIL <file>: <reason> per problem (exit 1), WARN lines, or OK <n> elements (exit 0)
   mentions [VAULT]
       write the last section `## Dans le vault` of each element
+  map [VAULT]
+      print the ontology of the project $ONTOLOGIE_PROJECT: its elements by level, with titles,
+      and the concepts they reach
+  maps [VAULT]
+      write that map for every project to meta/ontologie-maps/<project>-ontologie.md, read by the
+      SessionStart hook ontologie-map.sh (one file: the vault can sit on a slow disk)
 
 VAULT defaults to $BRAIN_PATH.
 $ONTOLOGIE_SHOWN sets how many notes a group of `## Dans le vault` shows (10).
+$ONTOLOGIE_MAP_MAX_BYTES caps the output of `map` in bytes, whole lines (6000).
 
 A project uses an element when the last section `## Ontologie` of its note in `projects/`
 links it.
@@ -48,6 +55,10 @@ from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 LEVELS = ("concepts", "sujets", "technologies")
+MAPS_DIR = Path("meta/ontologie-maps")
+MAP_HEADER = (
+    "<!-- Généré par ontologie.py maps depuis projects/*.md et ontologie/. Ne pas éditer. -->\n"
+)
 ASKED_BY = ("moi", "clients", "prospects")
 MASTERY = ("maîtrise", "pratique", "notion")
 FRONTMATTER = re.compile(r"\A---\n(.*?\n)---\n", re.DOTALL)
@@ -69,6 +80,8 @@ class Settings(BaseSettings):
 
     brain_path: Path | None = None
     ontologie_shown: int = 10
+    ontologie_project: str | None = None
+    ontologie_map_max_bytes: int = 6000
 
 
 def _yaml() -> YAML:
@@ -411,10 +424,123 @@ def check(vault: Path) -> int:
 COMMANDS = {"activity": activity, "check": check, "mentions": mentions}
 
 
+def title_of(path: Path, data: dict) -> str:
+    """The title of an element, with the owner's level of mastery when set."""
+    title = str(data.get("title") or path.stem)
+    level = data.get("level")
+    return f"{title} ({level})" if level in MASTERY else title
+
+
+def classify(targets: list[str], by_level: dict[str, dict[str, Path]]) -> dict[str, list[str]]:
+    """The targets that have an ontologie note, by level, in the order of the section."""
+    return {level: [t for t in targets if t in by_level[level]] for level in LEVELS}
+
+
+def reach_concepts(
+    found: dict[str, list[str]], by_level: dict[str, dict[str, Path]], data: dict[str, dict]
+) -> None:
+    """Add to found["concepts"] the concepts of the linked sujets and technologies."""
+    for level in ("sujets", "technologies"):
+        for stem in found[level]:
+            for concept in links(data[stem].get("concepts")):
+                if concept in by_level["concepts"] and concept not in found["concepts"]:
+                    found["concepts"].append(concept)
+
+
+LEVEL_NAMES = {"concepts": "Concepts", "sujets": "Sujets", "technologies": "Technologies"}
+
+
+@dataclass
+class Ontology:
+    """The vault read once: project links, element notes by level and their headers."""
+
+    projects: dict[str, list[str]]
+    by_level: dict[str, dict[str, Path]]
+    data: dict[str, dict]
+
+
+def read_ontology(vault: Path) -> Ontology:
+    """Read every project section and element header once: the vault can be on a slow disk."""
+    by_level = elements(vault)
+    data = {
+        stem: frontmatter(path.read_text(encoding="utf-8")) or {}
+        for level in LEVELS
+        for stem, path in by_level[level].items()
+    }
+    return Ontology(project_links(vault), by_level, data)
+
+
+def map_lines(onto: Ontology, project: str) -> list[str]:
+    """The ontology of one project: one line per level, then the links with no note."""
+    targets = onto.projects.get(project)
+    if not targets:
+        return []
+    by_level, data = onto.by_level, onto.data
+    found = classify(targets, by_level)
+    reach_concepts(found, by_level, data)
+    lines = [f"--- ONTOLOGIE: {project} ({len(targets)} éléments liés) ---"]
+    lines += [
+        f"- {LEVEL_NAMES[level]} : "
+        + ", ".join(f"{title_of(by_level[level][s], data[s])} [[{s}]]" for s in found[level])
+        for level in LEVELS
+        if found[level]
+    ]
+    known = {stem for level in LEVELS for stem in found[level]}
+    if missing := [t for t in targets if t not in known]:
+        lines.append("- Sans note : " + " ".join(f"[[{t}]]" for t in missing))
+    return lines
+
+
+def render_map(lines: list[str], max_bytes: int) -> str:
+    """The map text in at most max_bytes bytes, whole lines; a cut names what it kept."""
+    end = "--- END ONTOLOGIE ---"
+    body, used, total = [], 0, len(lines)
+    reserve = len(f"{end}\n[ontologie-map] cut: {total} of {total} lines\n".encode())
+    for line in lines:
+        size = len(f"{line}\n".encode())
+        if used + size + reserve > max_bytes:
+            break
+        body.append(line)
+        used += size
+    if len(body) < total:
+        body.append(f"[ontologie-map] cut: {len(body)} of {total} lines")
+    return "\n".join([*body, end]) + "\n"
+
+
+def ontology_map(vault: Path, project: str, max_bytes: int) -> int:
+    """Print the ontology of a project in at most max_bytes bytes, whole lines only."""
+    lines = map_lines(read_ontology(vault), project)
+    if lines:
+        sys.stdout.write(render_map(lines, max_bytes))
+    return 0
+
+
+def write_maps(vault: Path, max_bytes: int) -> int:
+    """Write meta/ontologie-maps/<project>-ontologie.md for each project with a section."""
+    out_dir = vault / MAPS_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    kept = set()
+    onto = read_ontology(vault)
+    for project in onto.projects:
+        lines = map_lines(onto, project)
+        if not lines:
+            continue
+        path = out_dir / f"{project}-ontologie.md"
+        text = MAP_HEADER + render_map(lines, max_bytes)
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            path.write_text(text, encoding="utf-8")
+        kept.add(path.name)
+    for path in out_dir.glob("*-ontologie.md"):
+        if path.name not in kept:
+            path.unlink()
+    print(f"OK {len(kept)} maps")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Run the activity, check or mentions command."""
+    """Run the activity, check, mentions, map or maps command."""
     args = sys.argv[1:] if argv is None else argv
-    if not args or args[0] not in COMMANDS or len(args) > 2:
+    if not args or args[0] not in (*COMMANDS, "map", "maps") or len(args) > 2:
         print(__doc__, file=sys.stderr)
         return 2
     settings = Settings()
@@ -425,9 +551,21 @@ def main(argv: list[str] | None = None) -> int:
     if not (root / "ontologie").is_dir():
         logger.error("no ontologie/ folder in {}", root)
         return 2
-    if args[0] == "mentions":
+    return run(args[0], root, settings)
+
+
+def run(command: str, root: Path, settings: Settings) -> int:
+    """Run one command on a checked vault."""
+    if command == "mentions":
         return mentions(root, settings.ontologie_shown)
-    return COMMANDS[args[0]](root)
+    if command == "maps":
+        return write_maps(root, settings.ontologie_map_max_bytes)
+    if command == "map":
+        if not settings.ontologie_project:
+            logger.error("map needs ONTOLOGIE_PROJECT")
+            return 2
+        return ontology_map(root, settings.ontologie_project, settings.ontologie_map_max_bytes)
+    return COMMANDS[command](root)
 
 
 if __name__ == "__main__":

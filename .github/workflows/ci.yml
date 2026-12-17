@@ -52,6 +52,22 @@ jobs:
           print(f'OK: {path}')
           "
 
+  python-gate:
+    name: Python lint and tests (promotion gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install the dev environment
+        run: uv sync --frozen
+      - name: Run each gate command of .git-promotion.json (lint.sh, then pytest)
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, sys
+          gate = json.load(open(".git-promotion.json"))["gate"]
+          sys.exit(max(subprocess.call(cmd) for cmd in gate))
+          PY
+
   validate-skills:
     name: Skill structure
     runs-on: ubuntu-latest

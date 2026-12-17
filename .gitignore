@@ -2,6 +2,8 @@
 .claude/daemon/
 .claude/daemon.log
 .claude/skill-usage.log
+# Live Claude Code settings: generated from settings.json.tpl by install.sh (merge-settings.py); Orca adds machine-local hooks to it.
+.claude/settings.json
 .claude/settings.json.bak
 .claude/jobs/
 .claude/projects/
@@ -86,6 +88,10 @@ skills/coe-*
 # Skills installed by the HyperFrames CLI (`hyperframes skills`) — upstream-managed, not tracked (.cursor/ side: .cursor/.gitignore)
 .claude/skills/hyperframes*
 .claude/skills/media-use
+.claude/skills/reverse-any-video
+.claude/skills/style-sampling
+# `hyperframes init` also links its skills into ~/skills, which is this repo's skills/ under WSL
+/skills/hyperframes*
 
 # Python
 __pycache__/
@@ -112,3 +118,9 @@ articles/
 
 # uv dev environment (pyproject.toml)
 .venv/
+
+# HyperFrames films (skill website-to-hyperframes-core): CLI install and render outputs
+promotion/video/node_modules/
+promotion/video/hyperframes/*/out.mp4
+promotion/video/hyperframes/*/out.gif
+promotion/video/hyperframes/*/snapshots/

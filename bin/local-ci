@@ -370,11 +370,12 @@ def run(args) -> int:
 
 HOOK = """#!/usr/bin/env bash
 # Installed by `local-ci install`. Runs the previous pre-push hook (pre-push.local), then `local-ci pre-push`.
+# The exec line names the local-ci that installed the hook (no fixed $HOME/ai-dotfiles: CI has none).
 set -euo pipefail
 input=$(cat)
 dir=$(dirname "$0")
 if [[ -x "$dir/pre-push.local" ]]; then "$dir/pre-push.local" "$@" <<<"$input"; fi
-exec "$HOME/ai-dotfiles/bin/local-ci" pre-push "$@" <<<"$input"
+exec "__LOCAL_CI__" pre-push "$@" <<<"$input"
 """
 
 
@@ -385,7 +386,7 @@ def install(args) -> int:
     hook = hooks / "pre-push"
     if hook.exists() and "local-ci pre-push" not in hook.read_text():
         hook.rename(hooks / "pre-push.local")
-    hook.write_text(HOOK)
+    hook.write_text(HOOK.replace("__LOCAL_CI__", str(Path(__file__).resolve())))
     hook.chmod(0o755)
     for key, value in (("enabled", "true"), ("workflows", args.workflows), ("fast-jobs", args.fast_jobs),
                        ("deploy-branches", args.deploy_branches)):

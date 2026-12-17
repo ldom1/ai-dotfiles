@@ -25,12 +25,25 @@ def block(start: str) -> str:
 
 
 def run_block(start: str, home: Path, dotfiles: Path = REPO, shell: str = "/bin/zsh"):
-    """Run one install.sh block in bash with a fake home and return the process."""
+    """Run one install.sh block in bash with a fake home and return the process.
+
+    A stub `zsh` on PATH: the block adds `.zshenv` only when zsh is installed, and a CI
+    runner may lack it.
+    """
+    stub = home.parent / f"{home.name}-bin"
+    stub.mkdir(exist_ok=True)
+    (stub / "zsh").write_text("#!/bin/sh\n")
+    (stub / "zsh").chmod(0o755)
     return subprocess.run(
         ["bash", "-c", PRELUDE + block(start)],
         capture_output=True,
         text=True,
-        env={"PATH": "/usr/bin:/bin", "HOME": str(home), "DOTFILES": str(dotfiles), "SHELL": shell},
+        env={
+            "PATH": f"{stub}:/usr/bin:/bin",
+            "HOME": str(home),
+            "DOTFILES": str(dotfiles),
+            "SHELL": shell,
+        },
         check=False,
     )
 

@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Write-time budget gate for pitfalls.md: size cap + stable rule ids (^v3).
-# Usage: check-pitfalls-budget.sh [FILE] [MAX_BYTES]   defaults: vault pitfalls.md, 6000
+# Usage: check-pitfalls-budget.sh [FILE] [MAX_BYTES]   defaults: vault pitfalls.md, $PITFALLS_MAX_BYTES (7000)
 # Exit 0 ok · 1 over budget or id problem · 2 file missing. /capture and compile run it.
 set -euo pipefail
 
 AI_DOTFILES="${AI_DOTFILES:-$HOME/ai-dotfiles}"
-if [[ -z "${BRAIN_PATH:-}" ]]; then
-  BRAIN_PATH=$(grep '^BRAIN_PATH=' "$AI_DOTFILES/config/brain.env" 2>/dev/null | head -1 | cut -d= -f2)
+if [[ -z "${1:-}" && -z "${BRAIN_PATH:-}" ]]; then
+  # No brain.env (CI, new machine): grep fails; the file check below reports it.
+  BRAIN_PATH=$(grep '^BRAIN_PATH=' "$AI_DOTFILES/config/brain.env" 2>/dev/null | head -1 | cut -d= -f2) || true
 fi
 FILE="${1:-${BRAIN_PATH:-}/resources/operational/ai-agents/pitfalls.md}"
-MAX="${2:-6000}"
+MAX="${2:-${PITFALLS_MAX_BYTES:-7000}}"
 [[ -f "$FILE" ]] || { echo "no such file: $FILE" >&2; exit 2; }
 
 exec python3 - "$FILE" "$MAX" <<'PY'

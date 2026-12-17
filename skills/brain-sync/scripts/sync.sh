@@ -241,7 +241,7 @@ cmd_end() {
       export PATH="$NVM_BIN:$PATH"
     fi
 
-    # Detached: Claude Code cancels the SessionEnd hook ~20 s after exit, which killed qmd mid-update.
+    # Detached: Claude Code cancels the SessionEnd hook at the end of its budget (60 s at most), which killed qmd mid-update.
     # No inherited stdio, or the hook's pipe stays open until qmd ends.
     _info "qmd" "updating brain index and embeddings in the background (log: $LOG)…"
     local detach=(nohup); command -v setsid &>/dev/null && detach=(setsid nohup)

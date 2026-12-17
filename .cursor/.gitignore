@@ -57,3 +57,5 @@ rules/brain-hooks-session-inject.mdc
 # Skills installed by the HyperFrames CLI (symlinks to .claude/skills/) — upstream-managed, not tracked
 skills/hyperframes*
 skills/media-use
+skills/reverse-any-video
+skills/style-sampling

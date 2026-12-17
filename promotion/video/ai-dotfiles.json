@@ -1,0 +1,9 @@
+{
+  "name": "ai-dotfiles",
+  "tagline": "The outer harness for AI coding agents",
+  "palette": { "primary": "#bda1fa", "accent": "#bda1fa", "bg": "#1a1925", "surface": "#21263a", "text": "#ece9f5" },
+  "typography": { "heading": "system sans-serif", "body": "system sans-serif", "mono": "system monospace" },
+  "tone": "minimal",
+  "cta": "/plugin marketplace add ldom1/ai-dotfiles",
+  "duration": 50
+}

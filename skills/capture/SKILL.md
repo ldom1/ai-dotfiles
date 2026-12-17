@@ -118,6 +118,7 @@ First, S6, only when `refresh:` is empty: no `views:`, or no `.mmd` in its folde
    - `relevé : <taken_at>` (runbook), `relevé : commande OK` (command) or `relevé : session` (no `refresh:`).
    - `source : <n> vues modifiées` or `source : inchangée`.
    - `doc : <n> à jour, <m> redessinées, <k> indéterminées, <o> orphelines`.
+5. **Repo copy** (a `vault:` folder only). A repo that tracks `architecture/<view>.svg` keeps a copy of the vault view for its README. For each such file, `cmp -s` it with `<slug>-<view>.svg`. If they differ, copy the vault SVG over the repo file; never redraw it in the repo. Do not commit. Report `copie repo : <n> à jour, <m> copiées`.
 
 Freshness rule of an SVG. Run git from the root of the repo that holds the views (the vault for `vault:`). The first match wins:
 - `<view>.svg` with no `<view>.mmd` file: orphan; propose its deletion.
@@ -175,16 +176,17 @@ Run it at every capture, also when nothing seems to apply (only a lookup-only lo
 - Never create a note in `ontologie/` that the owner did not accept. Never write `level`: only the owner states a level of mastery.
 - New elements go to one review item for the session (`type: arbitrage`): the list of proposed elements, each with its level, its French title, one definition line and its links. The owner accepts, renames or rejects in `answer`.
 - When an answered item accepts elements, create these notes with the header of an existing note of the same level. Then close the item.
-- Then run both commands. Fix each `FAIL` line: correct the link or the line of the project note. Never fix a `FAIL` by creating a note or by writing `level`:
+- Then run the three commands. Fix each `FAIL` line: correct the link or the line of the project note. Never fix a `FAIL` by creating a note or by writing `level`. `maps` rewrites `meta/ontologie-maps/<project>-ontologie.md`, the map that the SessionStart hook `ontologie-map.sh` injects in the next session:
 
 ```bash
 uv run --script ~/ai-dotfiles/scripts/ontologie.py activity
 uv run --script ~/ai-dotfiles/scripts/ontologie.py check
+uv run --script ~/ai-dotfiles/scripts/ontologie.py maps
 ```
 
 ## 3b. Harness (always check)
 
-A session can have up to three harnesses. Check each one in this order.
+A session can have up to three harnesses. Check each one in this order, then the promo video (4).
 
 **1. Workspace harness** (built from `harness-template`, for example `achpc-harness`, `coe-harness`):
 
@@ -197,12 +199,17 @@ It prints each root that holds `harness.yaml` and `.claude/skills/harness-save/S
 - Several roots: ask the user which one, in one question.
 - No root: go on.
 
-**2. Vault domain harness** (the project note has `domain: <d>`, for example `homelab`, `lenovo-workstation`): step 3 already wrote the durable facts to `resources/knowledge/<d>/`. If this capture created, renamed or removed a domain note, update the `map:` header of `resources/knowledge/<d>/index.md`. Then run both commands and fix each `FAIL`:
+**2. Vault domain harness** (the project note has `domain: <d>`, for example `homelab`, `lenovo-workstation`, `ai-dotfiles`): step 3 already wrote the durable facts to `resources/knowledge/<d>/`. If this capture created, renamed or removed a domain note, update the `map:` header of `resources/knowledge/<d>/index.md`. Then run the commands and fix each `FAIL`:
 
 ```bash
 uv run --script ~/ai-dotfiles/scripts/domain.py map <d>
+uv run --script ~/ai-dotfiles/scripts/domain.py inventory <d>   # only when index.md has `inventory:`
 uv run --script ~/ai-dotfiles/scripts/domain.py check <d>
 ```
+
+- Run `inventory` before `check`: `check` fails on an `inventory.md` that does not match the repo. Never edit `inventory.md` by hand.
+- An element with no note (`not covered`): add its id to the `covers:` of the note of its family, with one line on why it exists and when it runs. Unknown why: write `Inconnu`, never a guess.
+- An id in `covers:` that the repo no longer has: remove it from `covers:` and the note's text.
 
 **3. Repo files** (always, also with a harness above): update the files that agents read at start when this session made them stale:
 - `AGENTS.md` `## Description` and `## Key Files`: a folder, script or command added, renamed or removed.
@@ -210,9 +217,11 @@ uv run --script ~/ai-dotfiles/scripts/domain.py check <d>
 
 Rewrite in place, keep `AGENTS.md` with its imports under 200 lines (longer files cost context and adherence; move rules that matter for part of the code to path-scoped rules), and add a `CHANGELOG.md` line. If nothing is stale, write nothing.
 
+**4. Promo video** (the repo has `promotion/video/hyperframes/*/manifest.yaml`): apply the staleness rule of `website-to-hyperframes-core` to each manifest. Compare its scenes' `features` and `sources` with `git diff <reference.commit>..HEAD`. Report one line per film in the log and the final message: `vidéo : à jour` or `vidéo : périmée (<scene>: <reason>)`. A stale film gets one review item in `inbox/review/` (the scenes, the reasons, the commit range). Never render: the owner decides when to re-render.
+
 ## 4. Pitfalls & lessons (only if cross-project)
 
-`$BRAIN_PATH/resources/operational/ai-agents/pitfalls.md` is injected into every session, so it holds rules, not incidents. It has a 6,000 B cap. It covers both kinds: a **pitfall** (mistake to avoid) and a **lesson** (approach that worked, worth repeating). Add one only if it would apply in a *different* project on any stack. A rule tied to one tool or platform goes to the `## Rules` list of the matching `resources/knowledge/patterns/*-patterns.md`; a rule tied to this project is a Gotcha or Decision (step 3).
+`$BRAIN_PATH/resources/operational/ai-agents/pitfalls.md` is injected into every session, so it holds rules, not incidents. It has a 7,000 B cap. It covers both kinds: a **pitfall** (mistake to avoid) and a **lesson** (approach that worked, worth repeating). Add one only if it would apply in a *different* project on any stack. A rule tied to one tool or platform goes to the `## Rules` list of the matching `resources/knowledge/patterns/*-patterns.md`; a rule tied to this project is a Gotcha or Decision (step 3).
 
 - Search the file first, then `pitfalls-archive.md` next to it. An archived rule that covers it gets **Absorb**: cite it as `[[pitfalls-archive#^<id>]]` and do not add a new rule; `/brain-audit` then proposes to restore it. Before writing, pick one verdict and state it to the user:
   - **Absorb into <existing rule>** — a rule already covers it: sharpen that rule. This is the default.

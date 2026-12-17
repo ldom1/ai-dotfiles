@@ -4,9 +4,54 @@
 
 ### Added
 - `scripts/domain.py inventory <domain>`: writes `resources/knowledge/<domain>/inventory.md` from the repo that the `inventory:` header of the domain index names. One row per git-tracked file (ignored local files, such as private skills, stay out): id `<kind>/<name>`, what it does (SKILL.md description or first header line), when it runs (Claude Code, Cursor and Vibe hook configs, with event and matcher), status (`vendored` when the folder holds a `.<x>_version` pin file, `off:claude` from `skillOverrides`) and the domain note whose `covers:` lists it. The repo clone is `$LAB_ROOT/<path>` of its `repos:` entry. For a domain with `inventory:`, `check` also fails on an element that no note covers, on a `covers:` id not in the repo, and on a stale `inventory.md`; a missing clone prints a `WARN`, not a failure.
+- `promotion/video/`: the README video is a versioned HyperFrames project (`hyperframes/ai-dotfiles-workflow/`: `BRIEF.md`, `manifest.yaml`, `index.html`), with the CLI pinned in `package.json` (0.10.46). It was rebuilt from the v0.17.0 MP4 (its composition was lost) and updated for v0.30.0: Orca replaces ai-dotdeck, the session start shows the domain map, a new beat "Steer, then check", and an end card with `/plugin marketplace add ldom1/ai-dotfiles`. The owner reviewed the render; `docs/media/ai-dotfiles-workflow.{mp4,gif}` (50 s, GIF 3.6 MB) replace the v0.17.0 files, and the README caption says 50 seconds.
 
 ### Changed
 - `LocalBrain.md`: a repo without `.claude/memory/` keeps its memory in the vault `projects/<slug>/` only. ai-dotfiles is such a repo, because it is public.
+- SessionStart: the pitfalls get their own hook, `pitfalls.sh` (maintenance alerts, review line, pitfalls). `brain-session-start.sh` keeps the settings drift check, the last-exit line, the vault pull and `BRAIN_PATH`. Five hooks now, each under the per-hook limit of Claude Code (10,000 characters, measured on 2.1.351: per hook, characters not bytes). Run `scripts/install.sh` to add `pitfalls.sh` to the live settings.
+- Caps: `pitfalls.md` 7,000 B at write time and when printed (`PITFALLS_MAX_BYTES`, was 6,000 B written, 9,500 B printed); ontologie map 6,000 B (`ONTOLOGIE_MAP_MAX_BYTES` and `ontologie.py maps`, was 4,000 B); domain map 6,000 B (`DOMAIN_MAP_MAX_BYTES`, was 4,000 B); domain `overview.mmd` 2,000 B (`ARCH_OVERVIEW_MAX_BYTES`, was 1,500 B). Cursor and Vibe (`scripts/brain-context.sh`): the pitfalls stop at 7,000 B, and the note gets the room they leave. `capture` 1.8.1, `brain-audit` 2.5.1, `brain-load` 1.0.2.
+- `website-to-hyperframes-core` 1.1.0 holds the video conventions of every project: layout, pinned CLI, `BRIEF.md`, `manifest.yaml` (scenes → features → doc sections), `hyperframes check` at 0 errors before a render, MP4 and GIF delivery (GIF size cap), staleness rule and owner review before the delivered files change.
+- `.gitignore`: the skills that `hyperframes init` installs (`reverse-any-video`, `style-sampling`, `skills/hyperframes*`) and the film outputs (`node_modules/`, `out.mp4`, `out.gif`, `snapshots/`).
+- `.claude/settings.json` leaves git (decision of 2026-12-01 in the vault `DECISIONS.md`): Orca writes machine-local hooks into it, so the tree was never clean. `install.sh` generates it from `.claude/settings.json.tpl`. The template now holds `skillOverrides`, `syncClaudeAiSkills` and `syncClaudeAiPlugins`; `merge-settings.py` owns these keys.
+  - **Upgrade on a machine that has the tracked file:** before the pull, `cp .claude/settings.json /tmp/settings.json.keep`. After the pull (git deletes the file), `cp /tmp/settings.json.keep .claude/settings.json`, then run `scripts/install.sh`.
+- The SessionEnd hook `brain-session-end.sh` has `timeout: 60`, not 120. Claude Code docs: the SessionEnd budget is 1.5 s by default, raised by a per-hook `timeout` up to 60 s. Comments that said "about 20 s" are corrected. `install.sh` reports the old live value as a CONFLICT: set the live timeout to 60.
+- `config/vendored-skills.json` lists every pin file under `skills/`: `obsidian-bases`, `yt-dlp` (`sherpa-onnx`), and the 3 Orca skills. The Orca pins are now the release tag (`v1.4.255`), not the commit SHA. Orca releases about once a day, so the check warns almost every session (owner choice). A new test fails on a pin file missing from the list.
+- CI: a `python-gate` job runs each command of the `.git-promotion.json` gate (`scripts/lint.sh`, then pytest), with `uv sync --frozen` and `astral-sh/setup-uv@v10.4.2`.
+
+### Removed
+- Skills `find-security-vulnerabilities-in-code`, `fix-security-vulnerabilities-with-strix` (and the Strix step of `securitypowers`, now 1.0.2) and `benchmark-checklist`: no call since 2026-08-25 in the skill-usage log.
+- `scripts/verify_transcript_usage.py`, `.cursor/hooks/smoke-probe.sh`, `.cursor/hooks/test-hooks-unit.sh`: wired to nothing, run by nothing.
+
+### Fixed
+- The template denies `git commit --no-verify` and `git commit -n`, like `git push --no-verify`: they skipped the pre-commit secret scan.
+- `git-commit-check.sh` reads `scopes.json` next to itself (`readlink -f`), not under `$HOME/ai-dotfiles`: without that clone (CI, an old commit replayed) the scope check passed every message.
+- `check-pitfalls-budget.sh` exited 2 in silence when `config/brain.env` was missing, even with a file argument (`grep` under `set -euo pipefail`).
+- The pre-push hook that `local-ci install` writes runs the `local-ci` that installed it, not `$HOME/ai-dotfiles/bin/local-ci` (exit 127 without that clone).
+- `local-ci-runner` image: git is built into `/usr` (was `/usr/local`), as on GitHub's runner: hook tests run with `PATH=/usr/bin:/bin`. Rebuild it with `scripts/build-ci-runner.sh`.
+- 14 Python scripts with a shebang get the executable bit (ruff `EXE001`; ruff skips this rule under WSL, so only CI saw it).
+- `test_install_shell_init.py` puts a stub `zsh` on `PATH`: the `.zshenv` line depends on zsh being installed.
+
+## [0.32.0] - 2026-12-17
+
+### Changed
+- SessionStart runs four context hooks, each with its own output limit: Claude Code caps the output of one hook at about 10,000 characters, not of the session. `brain-session-start.sh` keeps the vault pull, the review line, the Friday alerts and the pitfalls (9,500 B), and no longer prints the project note. New `project-note.sh` prints the note up to `PROJECT_NOTE_MAX_BYTES` (6,000 B, was 3,000 B shared with the pitfalls). New `ontologie-map.sh` prints the project's ontology (`meta/ontologie-maps/<slug>-ontologie.md`, up to 4,000 B). `domain-map.sh` is unchanged but waits like the others. The readers wait for the pull through a marker per session (`brain_sync_done`, `brain_wait_for_sync` in `scripts/brain-context-lib.sh`, `BRAIN_SYNC_WAIT`, 110 s): hooks of one event run in parallel, and Claude Code waits for all of them, so the wait costs nothing while the pull runs (about a minute on `/mnt/c`). Timeouts 120 s in `settings.json.tpl`, also for `brain-session-start.sh`, which had none: run `scripts/install.sh`. Cursor CLI and Vibe keep `scripts/brain-context.sh` (note and pitfalls in 9,500 B). Lifts the non-goal « ontologie at session start » of the 2026-11-20 ontologie spec.
+- `architecture/overview.svg` (README copy of the vault overview): GitHub and the public page https://www.dombot.tech/ai-dotfiles/ get their own nodes; the SessionStart arrow names pitfalls, note, domaine and ontologie.
+- `scripts/ontologie.py`: new commands `map` (the ontology of `$ONTOLOGIE_PROJECT`) and `maps` (writes it for every project to `meta/ontologie-maps/`, removes stale ones). `capture` 1.8.0 (step 3a) and `brain-audit` 2.5.0 (`connect`) run `maps`.
+
+## [0.31.0] - 2026-12-17
+
+### Added
+- Site sync: a local `git push` to `main` starts `scripts/site-sync.sh` in the background (`git-hooks/pre-push.local`, run first by the `local-ci` pre-push hook; `SITE_SYNC=0` turns it off). It waits until `origin/main` holds the pushed sha, then runs an unattended `claude -p` (Sonnet, at most $5, one run at a time with `flock`) with the `update-ai-dotfiles-page` skill of `dombot-landing`. The agent rewrites the sections of https://www.dombot.tech/ai-dotfiles/ that the new commits touch, checks the page and publishes it to `main` of `dombot-landing`. `scripts/site-sync.sh --status` prints the last run. The root `CLAUDE.md` comes back with this rule only: it tells the session to report the run. Tests: `tests/site-sync-hook.bats`.
+
+### Changed
+- Architecture views move to the vault domain `ai-dotfiles` (`resources/knowledge/ai-dotfiles/architecture/`): an overview and six detail views (session loop, hooks by event, projection into Claude Code / Cursor / Vibe, guides and sensors, `install.sh` steps, skill families), drawn by `diagram-design`. The overview now shows Orca. The repo keeps only `architecture/overview.svg`, a copy of the vault overview for this README; `architecture/overview.mmd` and the root `CLAUDE.md` (its only line imported the overview) are removed. `domain-map.sh` injects the vault overview at SessionStart instead.
+- `capture` 1.7.0, step 3b:
+  - A vault domain whose `index.md` has `inventory:` runs `domain.py inventory <d>` before `check`. Each `not covered` element goes into the `covers:` of its family note, with why it exists (`Inconnu` when unknown).
+  - New item 4: a repo with `promotion/video/hyperframes/*/manifest.yaml` gets one line per film, `vidéo : à jour` or `vidéo : périmée (<scene>: <reason>)` (staleness rule of `website-to-hyperframes-core`), and a review item when stale. It never renders.
+- `capture` Architecture views, new step 5: for a `vault:` views folder, a repo that tracks `architecture/<view>.svg` gets the vault SVG copied over it when the bytes differ (`copie repo :` line), never redrawn in the repo.
+
+### Fixed
+- Site sync: `git-hooks/pre-push.local` and `scripts/site-sync.sh` use `~/ai-dotfiles`, not the checkout that pushes. A release pushed from a temporary worktree no longer runs the job in a folder that is removed next, without `config/brain.env`.
 
 ## [0.30.0] - 2026-12-14
 
