@@ -2,19 +2,21 @@
 # SessionStart: inject the map of the current project's vault domain.
 # The project note (`projects/<slug>.md`) names the domain in its frontmatter (`domain: homelab`).
 # The map is `resources/knowledge/<domain>/map.md`, written by `scripts/domain.py map <domain>`.
-# A separate hook from brain-session-start.sh: that one fills its own 9,500 B budget with the
-# note and the pitfalls, and Claude Code caps each hook's output at about 10,000 characters.
-# DOMAIN_MAP_MAX_BYTES (default 4000) cuts the map at the last full line.
-# After the map, `architecture/overview.mmd` prints whole when <= ARCH_OVERVIEW_MAX_BYTES (default 1500),
+# A separate hook from pitfalls.sh and project-note.sh: Claude Code caps each hook's output at
+# 10,000 characters.
+# DOMAIN_MAP_MAX_BYTES (default 6000) cuts the map at the last full line.
+# After the map, `architecture/overview.mmd` prints whole when <= ARCH_OVERVIEW_MAX_BYTES (default 2000),
 # else as a one-line pointer (never a cut Mermaid block). Fail-open: always exit 0.
 set -uo pipefail
 
 AI_DOTFILES="${AI_DOTFILES:-$HOME/ai-dotfiles}"
 LOAD="$AI_DOTFILES/skills/brain-load/scripts/load.sh"
-MAX_BYTES="${DOMAIN_MAP_MAX_BYTES:-4000}"
-ARCH_MAX_BYTES="${ARCH_OVERVIEW_MAX_BYTES:-1500}"
+MAX_BYTES="${DOMAIN_MAP_MAX_BYTES:-6000}"
+ARCH_MAX_BYTES="${ARCH_OVERVIEW_MAX_BYTES:-2000}"
 
-cat >/dev/null 2>&1 || true  # hook JSON on stdin: unused
+INPUT=$(cat 2>/dev/null || true)
+# shellcheck source=../../scripts/brain-context-lib.sh
+source "$AI_DOTFILES/scripts/brain-context-lib.sh" 2>/dev/null || true
 
 INFO="$(bash "$LOAD" --slug-only 2>/dev/null || true)"
 DOMAIN="$(sed -n 's/^domain=//p' <<<"$INFO" | head -1)"
@@ -23,6 +25,8 @@ DOMAIN="$(sed -n 's/^domain=//p' <<<"$INFO" | head -1)"
 ENV_FILE="${BRAIN_ENV_FILE:-$AI_DOTFILES/config/brain.env}"
 # shellcheck source=/dev/null
 [[ -f "$ENV_FILE" ]] && source "$ENV_FILE"
+# Read the vault once brain-session-start.sh has pulled it (BRAIN_SYNC_WAIT, default 110 s).
+declare -F brain_wait_for_sync >/dev/null && brain_wait_for_sync "$INPUT"
 MAP="${BRAIN_PATH:-}/resources/knowledge/$DOMAIN/map.md"
 
 echo "--- DOMAIN MAP: $DOMAIN (LAB_ROOT=${LAB_ROOT:-unset}) ---"

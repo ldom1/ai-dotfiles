@@ -644,3 +644,111 @@ def test_brain_audit_connect_runs_the_check_and_never_merges_alone():
         "that the owner did not accept" in section
         and "Never fix a `FAIL` by creating a note" in section
     )
+
+
+def test_map_lists_the_project_elements_by_level_with_titles_and_reached_concepts(
+    tmp_path, capsys, monkeypatch
+):
+    """Map lists the project elements by level, with titles, owner levels and reached concepts."""
+    vault = vault_ok(tmp_path)
+    monkeypatch.setenv("ONTOLOGIE_PROJECT", "hpc")
+    code, out = run(capsys, "map", str(vault))
+    assert code == 0
+    assert out.splitlines() == [
+        "--- ONTOLOGIE: hpc (3 éléments liés) ---",
+        "- Concepts : Orchestration [[orchestration]]",
+        "- Sujets : Monte-Carlo ? [[monte-carlo]]",
+        "- Technologies : Slurm (maîtrise) [[slurm]], Python [[python]]",
+        "--- END ONTOLOGIE ---",
+    ]
+
+
+def test_map_names_a_link_with_no_ontologie_note(tmp_path, capsys, monkeypatch):
+    """A link of the section with no note in ontologie/ is listed, not dropped."""
+    vault = vault_ok(tmp_path)
+    project(vault, "web", "[[python]] [[ghost]]")
+    monkeypatch.setenv("ONTOLOGIE_PROJECT", "web")
+    code, out = run(capsys, "map", str(vault))
+    assert code == 0
+    assert "- Sans note : [[ghost]]" in out.splitlines()
+    assert "- Technologies : Python [[python]]" in out.splitlines()
+
+
+def test_map_keeps_whole_lines_within_the_byte_cap(tmp_path, capsys, monkeypatch):
+    """The cap counts bytes and keeps whole lines; a cut says what it dropped."""
+    vault = vault_ok(tmp_path)
+    names = [f"tech-{i:02d}" for i in range(40)]
+    for name in names:
+        write(vault, f"ontologie/technologies/{name}.md", element("technologie", name.upper()))
+    for i in range(10):
+        write(
+            vault,
+            f"ontologie/sujets/q{i}.md",
+            element("sujet", f"Question {i} " + "é" * 40, 'concepts:\n  - "[[orchestration]]"\n'),
+        )
+    project(vault, "big", " ".join(f"[[{n}]]" for n in names + [f"q{i}" for i in range(10)]))
+    monkeypatch.setenv("ONTOLOGIE_PROJECT", "big")
+    monkeypatch.setenv("ONTOLOGIE_MAP_MAX_BYTES", "700")
+    code, out = run(capsys, "map", str(vault))
+    assert code == 0
+    assert len(out.encode()) <= 700
+    assert out.endswith("--- END ONTOLOGIE ---\n")
+    assert any(line.startswith("[ontologie-map] cut:") for line in out.splitlines())
+
+
+def test_map_project_without_section_prints_nothing(tmp_path, capsys, monkeypatch):
+    """A project note with no `## Ontologie` section prints nothing and exits 0."""
+    vault = vault_ok(tmp_path)
+    write(vault, "projects/bare.md", "---\ntitle: bare\n---\n\n# bare\n")
+    monkeypatch.setenv("ONTOLOGIE_PROJECT", "bare")
+    assert run(capsys, "map", str(vault)) == (0, "")
+
+
+def test_map_without_a_project_is_an_error(tmp_path, monkeypatch):
+    """Map needs ONTOLOGIE_PROJECT."""
+    vault = vault_ok(tmp_path)
+    monkeypatch.delenv("ONTOLOGIE_PROJECT", raising=False)
+    assert onto.main(["map", str(vault)]) == 2
+
+
+def test_maps_writes_one_generated_map_per_project_and_check_stays_ok(tmp_path, capsys):
+    """Maps writes meta/ontologie-maps/<project>-ontologie.md, the same text as map, idempotent."""
+    vault = vault_ok(tmp_path)
+    project(vault, "web", "[[python]]")
+    write(vault, "projects/bare.md", "---\ntitle: bare\n---\n\n# bare\n")
+    code, _ = run(capsys, "maps", str(vault))
+    assert code == 0
+    out_dir = vault / "meta/ontologie-maps"
+    assert sorted(p.name for p in out_dir.iterdir()) == ["hpc-ontologie.md", "web-ontologie.md"]
+    text = (out_dir / "hpc-ontologie.md").read_text(encoding="utf-8")
+    assert text.splitlines()[0].startswith("<!-- Généré par ontologie.py maps")
+    assert "- Technologies : Slurm (maîtrise) [[slurm]], Python [[python]]" in text
+    first = {p.name: p.read_bytes() for p in out_dir.iterdir()}
+    assert run(capsys, "maps", str(vault))[0] == 0
+    assert {p.name: p.read_bytes() for p in out_dir.iterdir()} == first
+    assert run(capsys, "check", str(vault))[0] == 0
+
+
+def test_maps_removes_the_map_of_a_project_that_lost_its_section(tmp_path, capsys):
+    """A project whose section is gone loses its stale map."""
+    vault = vault_ok(tmp_path)
+    run(capsys, "maps", str(vault))
+    write(vault, "projects/hpc.md", "---\ntitle: hpc\n---\n\n# hpc\n")
+    run(capsys, "maps", str(vault))
+    assert not (vault / "meta/ontologie-maps/hpc-ontologie.md").exists()
+
+
+def test_maps_default_cap_keeps_a_5000_byte_map_whole(tmp_path, capsys, monkeypatch):
+    """The default cap of `maps` is 6,000 B, the cap of the SessionStart hook."""
+    monkeypatch.delenv("ONTOLOGIE_MAP_MAX_BYTES", raising=False)
+    vault = vault_ok(tmp_path)
+    names = [f"tech-{i:03d}" for i in range(150)]
+    for name in names:
+        write(
+            vault, f"ontologie/technologies/{name}.md", element("technologie", f"Technology {name}")
+        )
+    project(vault, "big", " ".join(f"[[{n}]]" for n in names))
+    assert run(capsys, "maps", str(vault))[0] == 0
+    text = (vault / "meta/ontologie-maps/big-ontologie.md").read_text(encoding="utf-8")
+    assert 4500 < len(text.encode()) < 6000
+    assert "[ontologie-map] cut" not in text and "[[tech-149]]" in text

@@ -20,6 +20,8 @@ Local Medium/blog drafts belong in `articles/` (gitignored).
 
 `install.sh` symlinks `~/.claude` and `~/.cursor` to this repo, generates `settings.json` from the template, and creates `settings.local.json` if missing. Skills are wired automatically — no plugin install needed for your own machine. It also sets `git config core.hooksPath git-hooks` so the versioned [pre-commit hook](../git-hooks/pre-commit) runs (blocks accidental commits under Cursor runtime dirs under `.cursor/` and scans staged diffs for secrets). If you clone without running `install.sh`, run `bash scripts/install-git-hooks.sh` once from the repo root.
 
+`git-hooks/pre-push.local` runs only on a machine where `bin/local-ci install` wrote `git-hooks/pre-push`, which calls it first. On a push to `main` of `ldom1/ai-dotfiles`, it starts `scripts/site-sync.sh`. That script needs the `claude` CLI, `docker`, `gh` and a clone of `dombot-landing` under `$LAB_ROOT`. Turn it off for one push with `SITE_SYNC=0 git push`.
+
 On WSL, Windows apps (Orca's agent session history) read `~/.claude/projects` over `\\wsl.localhost`. Windows cannot follow a WSL symlink there, so they see no Claude session. Replace the symlink with a bind mount, once:
 
 1. Close every Claude session: `~/.claude` is missing for a moment during the switch.
@@ -82,7 +84,11 @@ ai-dotfiles/
 │   ├── settings.json.tpl            # Settings template (HOME placeholder)
 │   ├── settings.local.json.example  # Machine-specific permissions template
 │   └── hooks/
-│       ├── brain-session-start.sh   # SessionStart: vault pull, project note, pitfalls (≤ 9.5 KB)
+│       ├── brain-session-start.sh   # SessionStart: vault pull, BRAIN_PATH
+│       ├── pitfalls.sh              # SessionStart: alerts, review line, pitfalls (≤ 7,000 B)
+│       ├── project-note.sh          # SessionStart: project note (≤ 6,000 B)
+│       ├── ontologie-map.sh         # SessionStart: project ontology (≤ 6,000 B)
+│       ├── domain-map.sh            # SessionStart: domain map (≤ 6,000 B) + overview.mmd (≤ 2,000 B)
 │       ├── brain-session-end.sh     # SessionEnd: vault commit + push, session-log warning
 │       ├── hardline-check.py        # PreToolUse: deny/ask tripwire for destructive commands
 │       ├── hardline-rules.json      # Rules for hardline-check.py

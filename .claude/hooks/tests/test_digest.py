@@ -38,7 +38,7 @@ def test_digest_writes_only_the_clock(tmp_path):
 
 def test_clock_format_feeds_the_session_start_nudge(tmp_path):
     """The clock file keeps the epoch format that the session start nudge extracts."""
-    # Same extraction as .claude/hooks/brain-session-start.sh (maintenance nudge).
+    # Same extraction as .claude/hooks/pitfalls.sh (maintenance nudge).
     _, vault = run_digest(tmp_path)
     r = subprocess.run(
         [

@@ -128,3 +128,15 @@ def test_overview_without_trailing_newline_keeps_end_marker_on_its_own_line(tmp_
     """An overview without a final newline still gets its end marker on its own line."""
     out = run_hook(tmp_path, "domain: homelab\n", overview=OVERVIEW.rstrip("\n"))
     assert "\n  a[host] --> b[nginx]\n--- END DOMAIN ARCHITECTURE ---\n" in out
+
+
+def test_default_caps_keep_a_5000_byte_map_and_a_1800_byte_overview_whole(tmp_path):
+    """Default caps: map 6,000 B, overview 2,000 B."""
+    long_map = "".join(f"- topic {i:03d} line of the map, padded {'x' * 20}\n" for i in range(100))
+    overview = "flowchart LR\n" + "".join(
+        f"  n{i:03d}[node {i:03d} label] --> m{i:03d}\n" for i in range(55)
+    )
+    assert 4500 < len(long_map.encode()) < 6000 and 1500 < len(overview.encode()) < 2000
+    out = run_hook(tmp_path, "domain: homelab\n", long_map, overview=overview)
+    assert "[domain-map] truncated" not in out and "- topic 099 " in out
+    assert "n054[node 054 label]" in out and "read it on demand" not in out

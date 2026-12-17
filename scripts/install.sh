@@ -273,6 +273,9 @@ chmod +x \
   "$DOTFILES/.claude/hooks/rtk-rewrite.sh" \
   "$DOTFILES/.claude/hooks/brain-session-start.sh" \
   "$DOTFILES/.claude/hooks/domain-map.sh" \
+  "$DOTFILES/.claude/hooks/pitfalls.sh" \
+  "$DOTFILES/.claude/hooks/project-note.sh" \
+  "$DOTFILES/.claude/hooks/ontologie-map.sh" \
   "$DOTFILES/.claude/hooks/brain-session-end.sh" \
   "$DOTFILES/.claude/hooks/log-skill-usage.sh" \
   "$DOTFILES/.claude/hooks/git-commit-check.sh" \

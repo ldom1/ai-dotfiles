@@ -39,7 +39,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.claude/hooks/brain-session-start.sh"
+            "command": "__HOME__/.claude/hooks/brain-session-start.sh",
+            "timeout": 120
           }
         ]
       },
@@ -57,7 +58,34 @@
           {
             "type": "command",
             "command": "__HOME__/.claude/hooks/domain-map.sh",
-            "timeout": 10
+            "timeout": 120
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.claude/hooks/project-note.sh",
+            "timeout": 120
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.claude/hooks/pitfalls.sh",
+            "timeout": 120
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.claude/hooks/ontologie-map.sh",
+            "timeout": 120
           }
         ]
       },

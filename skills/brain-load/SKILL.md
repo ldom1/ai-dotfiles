@@ -8,7 +8,7 @@ user-invocable: true
 
 Print the current project's vault one-pager (`projects/<slug>.md`) plus its repo memory files (`.claude/memory/`), or create the note if the project is new.
 
-**When to run:** Claude Code (`brain-session-start.sh`) and Cursor Agent CLI (`.cursor/hooks/session-start.sh`) already run it at session start and inject stdout, so re-run only when the user asks, `/brain-load` is invoked, or the hook reported `PROJECT_NOTE_MISSING`. Cursor IDE Agent has no hooks by design: run it only on request. Mistral Vibe: `/brain-load` loads this skill; the script still needs a bash step.
+**When to run:** Claude Code (`project-note.sh`) and Cursor Agent CLI (`.cursor/hooks/session-start.sh`) already run it at session start and inject stdout, so re-run only when the user asks, `/brain-load` is invoked, or the hook reported `PROJECT_NOTE_MISSING`. Cursor IDE Agent has no hooks by design: run it only on request. Mistral Vibe: `/brain-load` loads this skill; the script still needs a bash step.
 
 ```bash
 bash ~/ai-dotfiles/skills/brain-load/scripts/load.sh              # from the project git root
