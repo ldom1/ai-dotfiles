@@ -11,7 +11,7 @@
 |---|---|---|---|
 | 1 | 0–4 s | Title: `ai-dotfiles` — The outer harness for AI coding agents | same |
 | 2 | 4–11 s | Memory lives in an Obsidian vault: project notes, pitfalls | same |
-| 3 | 11–19 s | Loaded automatically at session start: project note, pitfalls, domain map | adds the domain map line |
+| 3 | 11–19 s | Loaded automatically at session start, one hook per block: pitfalls, project note, ontology, domain map | v0.33.0: one hook per block, ontology line added |
 | 4 | 19–28 s | Orca: one workspace per task. See every agent (Claude Code, Cursor, Vibe), its state and its questions | replaces ai-dotdeck (tmux sidebar) |
 | 5 | 28–34 s | Steer, then check: commit scope, Stop check, local CI before push | new |
 | 6 | 34–42 s | `/capture` writes the session into your vault | same |

@@ -1,8 +1,8 @@
 film: ai-dotfiles-workflow
 hyperframes: 0.10.46
 reference:
-  version: v0.30.0
-  commit: "185b26238132"
+  version: v0.33.0
+  commit: "4927ad12a7a0"
 duration_s: 50
 outputs:
   mp4: docs/media/ai-dotfiles-workflow.mp4
@@ -24,8 +24,8 @@ scenes:
   - id: session-start
     start_s: 11
     end_s: 19
-    shows: "Claude Code terminal: the SessionStart hook prints the vault pull, the project note, the pitfalls and the domain map"
-    features: [SessionStart hook, brain-sync, project note, pitfalls, domain map]
+    shows: "Claude Code terminal: the SessionStart hooks print the vault pull, the pitfalls, the project note, the ontology and the domain map"
+    features: [SessionStart hooks, brain-sync, pitfalls, project note, ontology map, domain map]
     sources: ["README.md#the-loop", "README.md#what-is-inside"]
   - id: orca
     start_s: 19
