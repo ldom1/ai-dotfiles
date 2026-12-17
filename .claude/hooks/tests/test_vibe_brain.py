@@ -198,10 +198,13 @@ def vault(tmp_path: Path, pitfalls_size: int) -> dict:
 
 
 @pytest.mark.parametrize(
-    "size, note_kept", [(1000, True), (6000, True), (8700, False), (12000, False)]
+    "size, note_kept", [(1000, True), (6000, True), (7000, True), (8700, True), (12000, True)]
 )
 def test_brain_context_stays_within_budget_and_pitfalls_win(tmp_path, size, note_kept):
-    """Brain context stays within budget and pitfalls win."""
+    """Brain context stays within budget and pitfalls win, up to their 7,000 B cap.
+
+    Over the cap, pitfalls are cut to whole sections and the note keeps the room they leave.
+    """
     env = vault(tmp_path, size)
     out = subprocess.run(
         ["bash", str(CONTEXT)],
@@ -214,7 +217,7 @@ def test_brain_context_stays_within_budget_and_pitfalls_win(tmp_path, size, note
     assert len(out.encode()) <= BUDGET
     assert "--- AI-AGENTS PITFALLS (constraints) ---" in out and "--- END PITFALLS ---" in out
     assert ("note line 000" in out) == note_kept
-    if size <= 8700:  # whole whenever they fit
+    if size <= 7000:  # whole up to PITFALLS_MAX_BYTES
         assert "[truncated" not in out
         assert (
             Path(env["BRAIN_ENV_FILE"])

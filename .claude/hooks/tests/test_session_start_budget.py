@@ -1,6 +1,8 @@
-"""brain-session-start.sh keeps its whole output under the 9,500 B budget.
+"""SessionStart output budgets: pitfalls.sh (review line, alerts, pitfalls) and project-note.sh.
 
-It drops no pitfalls rule silently.
+pitfalls.sh prints pitfalls.md within PITFALLS_MAX_BYTES (7,000 B) and its whole output within
+9,500 B. It drops no pitfalls rule silently. brain-session-start.sh pulls the vault and prints no
+pitfalls.
 
 Dependencies of the hook (sync, load, vendored check) are stubs with realistic output sizes
 (measured 2026-10-06: project note 2,099 B, vendored warnings 375 B).
@@ -14,6 +16,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 HOOK = REPO / ".claude" / "hooks" / "brain-session-start.sh"
 NOTE_HOOK = REPO / ".claude" / "hooks" / "project-note.sh"
+PITFALLS_HOOK = REPO / ".claude" / "hooks" / "pitfalls.sh"
+PITFALLS_CAP = 7000
 BUDGET = 9500
 E = "\x1b"
 EXIT_LOG = (
@@ -228,11 +232,12 @@ def test_last_line_without_newline(tmp_path):
 
 
 def test_full_budget_case_fits_without_truncation(tmp_path):
-    """Full budget case fits without truncation."""
-    text = pitfalls(6000)
-    out = run_hook(env_for(tmp_path, text, EXIT_LOG, review=ITEM))
+    """Pitfalls at the 7,000 B cap, the review line and the alerts fit without truncation."""
+    text = pitfalls(PITFALLS_CAP)
+    assert len(text.encode()) > PITFALLS_CAP - 500
+    out = run_hook(env_for(tmp_path, text, EXIT_LOG, review=ITEM), hook=PITFALLS_HOOK)
     assert len(out.encode()) < BUDGET
-    assert REVIEW_LINE in out
+    assert REVIEW_LINE in out and "w" * 374 in out
     assert "[truncated" not in out
     assert text.rstrip().splitlines()[-1] in out
     assert "--- END PITFALLS ---" in out
@@ -262,8 +267,9 @@ def test_non_startup_source_leaves_the_exit_log(tmp_path):
 
 def test_oversized_pitfalls_names_dropped_sections_and_keeps_whole_rules(tmp_path):
     """Oversized pitfalls names dropped sections and keeps whole rules."""
-    out = run_hook(env_for(tmp_path, pitfalls(12_000), EXIT_LOG))
+    out = run_hook(env_for(tmp_path, pitfalls(12_000), EXIT_LOG), hook=PITFALLS_HOOK)
     assert len(out.encode()) < BUDGET
+    assert len(pitfalls_block(out).encode()) <= PITFALLS_CAP
     note = [line for line in out.splitlines() if line.startswith("[truncated:")]
     assert len(note) == 1 and "sections dropped: Section" in note[0]
     printed = out.split("--- AI-AGENTS PITFALLS (constraints) ---", 1)[1]
@@ -273,19 +279,19 @@ def test_oversized_pitfalls_names_dropped_sections_and_keeps_whole_rules(tmp_pat
 
 def test_review_line_printed_before_pitfalls(tmp_path):
     """Review line printed before pitfalls."""
-    out = run_hook(env_for(tmp_path, pitfalls(1000), EXIT_LOG, review=ITEM))
+    out = run_hook(env_for(tmp_path, pitfalls(1000), EXIT_LOG, review=ITEM), hook=PITFALLS_HOOK)
     assert out.count(REVIEW_LINE) == 1
     assert out.index(REVIEW_LINE) < out.index("--- AI-AGENTS PITFALLS")
 
 
 def test_no_review_dir_output_unchanged(tmp_path):
     """No review dir output unchanged."""
-    missing = run_hook(env_for(tmp_path / "a", pitfalls(1000), EXIT_LOG)).replace(
-        str(tmp_path / "a"), "T"
-    )
-    empty = run_hook(env_for(tmp_path / "b", pitfalls(1000), EXIT_LOG, review="")).replace(
-        str(tmp_path / "b"), "T"
-    )
+    missing = run_hook(
+        env_for(tmp_path / "a", pitfalls(1000), EXIT_LOG), hook=PITFALLS_HOOK
+    ).replace(str(tmp_path / "a"), "T")
+    empty = run_hook(
+        env_for(tmp_path / "b", pitfalls(1000), EXIT_LOG, review=""), hook=PITFALLS_HOOK
+    ).replace(str(tmp_path / "b"), "T")
     assert "[review]" not in missing
     assert missing == empty
 
@@ -296,7 +302,7 @@ def test_failing_review_script_adds_no_line_and_logs_stderr(tmp_path):
     script = Path(env["AI_DOTFILES"]) / "scripts/tasks-review.py"
     script.unlink()
     script.write_text("import sys\nprint('boom', file=sys.stderr)\nsys.exit(2)\n")
-    out = run_hook(env)
+    out = run_hook(env, hook=PITFALLS_HOOK)
     assert "[review]" not in out and "--- END PITFALLS ---" in out
     assert "boom" in (Path(env["AI_DOTFILES"]) / ".claude/logs/brain-load.log").read_text()
 
@@ -313,11 +319,11 @@ def test_missing_note_exits_2_inside_the_hook(tmp_path):
     assert "--- PROJECT NOTE" not in out
 
 
-def test_session_start_hook_prints_no_note_and_keeps_real_size_pitfalls_whole(tmp_path):
-    """The note has its own hook: brain-session-start.sh prints the pitfalls whole, no note."""
+def test_pitfalls_hook_prints_no_note_and_keeps_real_size_pitfalls_whole(tmp_path):
+    """The note has its own hook: pitfalls.sh prints the pitfalls whole, no note."""
     text = real_size_pitfalls()
     note = ("".join(f"line {i:02d} ".ljust(59, "x") + "\n" for i in range(51))).encode()
-    out = run_real_load(tmp_path, note, text, EXIT_LOG, ITEM, hook=HOOK)
+    out = run_real_load(tmp_path, note, text, EXIT_LOG, ITEM, hook=PITFALLS_HOOK)
     assert "--- PROJECT NOTE" not in out
     assert pitfalls_block(out) == text
     assert REVIEW_LINE in out
@@ -374,8 +380,8 @@ def test_maintenance_alerts_wait_for_their_weekday(tmp_path):
     """Maintenance alerts wait for their weekday."""
     env = env_for(tmp_path, pitfalls(1000), None)
     today = int(subprocess.run(["date", "+%u"], capture_output=True, text=True, check=True).stdout)
-    assert "w" * 374 in run_hook({**env, "BRAIN_MAINT_DAY": str(today)})
-    other = run_hook({**env, "BRAIN_MAINT_DAY": str(today % 7 + 1)})
+    assert "w" * 374 in run_hook({**env, "BRAIN_MAINT_DAY": str(today)}, hook=PITFALLS_HOOK)
+    other = run_hook({**env, "BRAIN_MAINT_DAY": str(today % 7 + 1)}, hook=PITFALLS_HOOK)
     assert "w" * 374 not in other
     assert "maintenance due" not in other
 
@@ -396,3 +402,21 @@ def test_session_start_hook_writes_the_sync_marker_for_the_reader_hooks(tmp_path
             env=env,
         )
         assert marker.exists(), source
+
+
+def test_session_start_hook_prints_brain_path_and_no_pitfalls_review_or_alerts(tmp_path):
+    """brain-session-start.sh pulls and prints BRAIN_PATH: the pitfalls hook prints the rest."""
+    env = env_for(tmp_path, pitfalls(1000), EXIT_LOG, review=ITEM)
+    out = run_hook(env)
+    assert f"BRAIN_PATH={tmp_path / 'vault'}" in out
+    assert "[last exit]" in out
+    for absent in ("--- AI-AGENTS PITFALLS", "[review]", "w" * 374):
+        assert absent not in out, absent
+
+
+def test_pitfalls_max_bytes_sets_the_cap(tmp_path):
+    """PITFALLS_MAX_BYTES lowers the cap: whole sections are dropped and named."""
+    env = env_for(tmp_path, pitfalls(PITFALLS_CAP), None)
+    out = run_hook({**env, "PITFALLS_MAX_BYTES": "2000"}, hook=PITFALLS_HOOK)
+    assert len(pitfalls_block(out).encode()) <= 2000
+    assert "sections dropped: Section" in out

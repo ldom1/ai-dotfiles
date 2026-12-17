@@ -84,7 +84,11 @@ ai-dotfiles/
 │   ├── settings.json.tpl            # Settings template (HOME placeholder)
 │   ├── settings.local.json.example  # Machine-specific permissions template
 │   └── hooks/
-│       ├── brain-session-start.sh   # SessionStart: vault pull, project note, pitfalls (≤ 9.5 KB)
+│       ├── brain-session-start.sh   # SessionStart: vault pull, BRAIN_PATH
+│       ├── pitfalls.sh              # SessionStart: alerts, review line, pitfalls (≤ 7,000 B)
+│       ├── project-note.sh          # SessionStart: project note (≤ 6,000 B)
+│       ├── ontologie-map.sh         # SessionStart: project ontology (≤ 6,000 B)
+│       ├── domain-map.sh            # SessionStart: domain map (≤ 6,000 B) + overview.mmd (≤ 2,000 B)
 │       ├── brain-session-end.sh     # SessionEnd: vault commit + push, session-log warning
 │       ├── hardline-check.py        # PreToolUse: deny/ask tripwire for destructive commands
 │       ├── hardline-rules.json      # Rules for hardline-check.py

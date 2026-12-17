@@ -20,7 +20,7 @@
 
 VAULT defaults to $BRAIN_PATH.
 $ONTOLOGIE_SHOWN sets how many notes a group of `## Dans le vault` shows (10).
-$ONTOLOGIE_MAP_MAX_BYTES caps the output of `map` in bytes, whole lines (4000).
+$ONTOLOGIE_MAP_MAX_BYTES caps the output of `map` in bytes, whole lines (6000).
 
 A project uses an element when the last section `## Ontologie` of its note in `projects/`
 links it.
@@ -81,7 +81,7 @@ class Settings(BaseSettings):
     brain_path: Path | None = None
     ontologie_shown: int = 10
     ontologie_project: str | None = None
-    ontologie_map_max_bytes: int = 4000
+    ontologie_map_max_bytes: int = 6000
 
 
 def _yaml() -> YAML:

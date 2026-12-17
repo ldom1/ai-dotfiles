@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SessionStart: inject the project note (`projects/<slug>.md`), cut at the last whole line within
 # PROJECT_NOTE_MAX_BYTES (default 6000).
-# A hook of its own: Claude Code caps each hook's output at about 10,000 characters, and
-# brain-session-start.sh fills its 9,500 B with the pitfalls. Spec: 2026-12-17-session-start-split-design.
+# A hook of its own: Claude Code caps each hook's output at 10,000 characters, and pitfalls.sh
+# fills most of its own with the pitfalls. Spec: 2026-12-17-session-start-split-design.
 # Waits for the vault pull of brain-session-start.sh (BRAIN_SYNC_WAIT, default 110 s), then reads anyway.
 # BRAIN_LOAD_SLIM=1 skips the note. Fail-open: always exit 0.
 set -uo pipefail

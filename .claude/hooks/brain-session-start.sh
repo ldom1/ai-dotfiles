@@ -1,29 +1,25 @@
 #!/usr/bin/env bash
-# SessionStart: brain-sync start (startup/resume only), review line, maintenance alerts, pitfalls;
-# export BRAIN_PATH for Bash tools. The project note, the domain map and the ontology have their own
-# hooks (project-note.sh, domain-map.sh, ontologie-map.sh): Claude Code caps each hook's output at
-# about 10,000 characters. They read the vault this hook pulls: brain_sync_done tells them it is over.
+# SessionStart: settings drift check, last-exit summary, brain-sync start (startup/resume only);
+# export BRAIN_PATH for Bash tools. The pitfalls, the project note, the domain map and the ontology
+# have their own hooks (pitfalls.sh, project-note.sh, domain-map.sh, ontologie-map.sh): Claude Code
+# caps each hook's output at 10,000 characters. They read the vault this hook pulls:
+# brain_sync_done tells them it is over.
 set -euo pipefail
 
 AI_DOTFILES="${AI_DOTFILES:-$HOME/ai-dotfiles}"
 SYNC="$AI_DOTFILES/skills/brain-sync/scripts/sync.sh"
-LOAD="$AI_DOTFILES/skills/brain-load/scripts/load.sh"
 LOG_DIR="$AI_DOTFILES/.claude/logs"
 LOG_FILE="$LOG_DIR/brain-load.log"
 
 mkdir -p "$LOG_DIR"
 
-# Budget rules and the 9,500 B limit: scripts/brain-context-lib.sh, shared with scripts/brain-context.sh.
 # shellcheck source=../../scripts/brain-context-lib.sh
 source "$AI_DOTFILES/scripts/brain-context-lib.sh"
 
-# Claude Code swaps hook output over ~10,000 characters for a file path and a
-# 2 KB preview, so none of it reaches the model. Buffer stdout; pitfalls (printed
-# last) get whatever budget the rest leaves.
-OUT_BUF=$(mktemp)
-exec 3>&1 >"$OUT_BUF"
-# On any exit, also release the reader hooks (brain_sync_done is a no-op before INPUT is read).
-trap 'brain_sync_done "${INPUT:-}"; exec 1>&3; cat "$OUT_BUF"; rm -f "$OUT_BUF"' EXIT
+# Hook JSON is on stdin; do not rely on jq (may be missing in hook PATH).
+INPUT=$(cat || true)
+# On any exit, release the reader hooks.
+trap 'brain_sync_done "$INPUT"' EXIT
 
 # ── Settings drift (e.g. after a git pull that changed settings.json.tpl).
 # merge-settings.py --dry-run lists what install.sh would add. Plugin and
@@ -63,8 +59,6 @@ if [[ -f "$ENV_FILE" ]]; then
   source "$ENV_FILE"
 fi
 
-# Hook JSON is on stdin; do not rely on jq (may be missing in hook PATH).
-INPUT=$(cat || true)
 SID=""
 if [[ "$INPUT" =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]]; then
   SID="${BASH_REMATCH[1]}"
@@ -102,36 +96,3 @@ brain_sync_done "$INPUT"
 
 # Always emit BRAIN_PATH so Bash tool processes can use it
 echo "BRAIN_PATH=${BRAIN_PATH:-unset}"
-
-PITFALLS="${BRAIN_PATH}/resources/operational/ai-agents/pitfalls.md"
-
-# Maintenance alerts wait for one day a week, so a session does not open on side tasks.
-# BRAIN_MAINT_DAY: ISO weekday (1 = Monday … 7 = Sunday), default 5 (Friday); "all" = every day.
-MAINT_DAY="${BRAIN_MAINT_DAY:-5}"
-if [[ "$MAINT_DAY" == all || "$MAINT_DAY" == "$(date +%u)" ]]; then
-  # Vendored skill pins vs GitHub latest (cached ≤24h, fail-open)
-  bash "$AI_DOTFILES/scripts/check-vendored-skill-updates.sh" --inject 2>>"$LOG_FILE" || true
-
-  # local-ci runner manifest vs latest ubuntu24 release (cached 7d, report only, fail-open)
-  bash "$AI_DOTFILES/scripts/check-ci-runner-drift.sh" 2>/dev/null || true
-
-  # Maintenance nudge: /brain-audit is manual; its digest step writes meta/last-maintenance.md.
-  LAST_MAINT=$(grep -oP '\*\*Epoch Seconds:\*\* \K[0-9]+' "${BRAIN_PATH}/meta/last-maintenance.md" 2>/dev/null || echo 0)
-  if (( $(date +%s) - LAST_MAINT > 7 * 86400 )); then
-    echo "[brain] maintenance due — last /brain-audit: $(date -d "@$LAST_MAINT" +%F 2>/dev/null || echo never). Offer it to the user."
-  fi
-fi
-
-# Open review items of this project (one line ≤ 300 B, empty when none; fail-open).
-# Printed before the pitfalls block, which takes the remaining budget.
-REVIEW_SLUG=$("$LOAD" --slug-only 2>>"$LOG_FILE" | sed -n 's/^slug=//p' | head -1 || true)
-if [[ -n "$REVIEW_SLUG" ]]; then
-  # uv: PATH, else ~/.local/bin (Claude Code's PATH can lack that folder); a missing uv stays fail-open
-  uv=$(command -v uv || echo "$HOME/.local/bin/uv")
-  timeout 3 "$uv" run --script "$AI_DOTFILES/scripts/tasks-review.py" summary --project "$REVIEW_SLUG" \
-    "${BRAIN_PATH}/inbox/review" 2>>"$LOG_FILE" | head -c 300 || true
-fi
-
-# pitfalls.md is a distilled rule list (lessons-learned merged into it).
-# Write-time gate: scripts/check-pitfalls-budget.sh. The last-resort cut keeps whole sections only.
-brain_print_pitfalls "$PITFALLS" "$BRAIN_CONTEXT_MAX_BYTES" "$(wc -c <"$OUT_BUF")"

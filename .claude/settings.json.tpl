@@ -70,6 +70,15 @@
         "hooks": [
           {
             "type": "command",
+            "command": "__HOME__/.claude/hooks/pitfalls.sh",
+            "timeout": 120
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
             "command": "__HOME__/.claude/hooks/ontologie-map.sh",
             "timeout": 120
           }

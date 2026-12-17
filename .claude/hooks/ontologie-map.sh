@@ -3,12 +3,12 @@
 # technologies), with titles. The map is `meta/ontologie-maps/<slug>-ontologie.md`, written by
 # `scripts/ontologie.py maps` in /capture and /brain-audit: one file to read, because the vault can
 # sit on a slow disk (/mnt/c under WSL). Spec: 2026-12-17-session-start-split-design.
-# ONTOLOGIE_MAP_MAX_BYTES (default 4000) cuts the map at the last whole line.
+# ONTOLOGIE_MAP_MAX_BYTES (default 6000) cuts the map at the last whole line.
 # Waits for the vault pull of brain-session-start.sh (BRAIN_SYNC_WAIT, default 110 s). Fail-open: always exit 0.
 set -uo pipefail
 
 AI_DOTFILES="${AI_DOTFILES:-$HOME/ai-dotfiles}"
-MAX_BYTES="${ONTOLOGIE_MAP_MAX_BYTES:-4000}"
+MAX_BYTES="${ONTOLOGIE_MAP_MAX_BYTES:-6000}"
 # shellcheck source=../../scripts/brain-context-lib.sh
 source "$AI_DOTFILES/scripts/brain-context-lib.sh" || exit 0
 

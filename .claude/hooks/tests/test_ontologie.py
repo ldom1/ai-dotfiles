@@ -736,3 +736,19 @@ def test_maps_removes_the_map_of_a_project_that_lost_its_section(tmp_path, capsy
     write(vault, "projects/hpc.md", "---\ntitle: hpc\n---\n\n# hpc\n")
     run(capsys, "maps", str(vault))
     assert not (vault / "meta/ontologie-maps/hpc-ontologie.md").exists()
+
+
+def test_maps_default_cap_keeps_a_5000_byte_map_whole(tmp_path, capsys, monkeypatch):
+    """The default cap of `maps` is 6,000 B, the cap of the SessionStart hook."""
+    monkeypatch.delenv("ONTOLOGIE_MAP_MAX_BYTES", raising=False)
+    vault = vault_ok(tmp_path)
+    names = [f"tech-{i:03d}" for i in range(150)]
+    for name in names:
+        write(
+            vault, f"ontologie/technologies/{name}.md", element("technologie", f"Technology {name}")
+        )
+    project(vault, "big", " ".join(f"[[{n}]]" for n in names))
+    assert run(capsys, "maps", str(vault))[0] == 0
+    text = (vault / "meta/ontologie-maps/big-ontologie.md").read_text(encoding="utf-8")
+    assert 4500 < len(text.encode()) < 6000
+    assert "[ontologie-map] cut" not in text and "[[tech-149]]" in text

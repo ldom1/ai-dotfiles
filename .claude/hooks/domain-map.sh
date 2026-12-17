@@ -2,17 +2,17 @@
 # SessionStart: inject the map of the current project's vault domain.
 # The project note (`projects/<slug>.md`) names the domain in its frontmatter (`domain: homelab`).
 # The map is `resources/knowledge/<domain>/map.md`, written by `scripts/domain.py map <domain>`.
-# A separate hook from brain-session-start.sh (pitfalls, 9,500 B) and project-note.sh (note): Claude
-# Code caps each hook's output at about 10,000 characters.
-# DOMAIN_MAP_MAX_BYTES (default 4000) cuts the map at the last full line.
-# After the map, `architecture/overview.mmd` prints whole when <= ARCH_OVERVIEW_MAX_BYTES (default 1500),
+# A separate hook from pitfalls.sh and project-note.sh: Claude Code caps each hook's output at
+# 10,000 characters.
+# DOMAIN_MAP_MAX_BYTES (default 6000) cuts the map at the last full line.
+# After the map, `architecture/overview.mmd` prints whole when <= ARCH_OVERVIEW_MAX_BYTES (default 2000),
 # else as a one-line pointer (never a cut Mermaid block). Fail-open: always exit 0.
 set -uo pipefail
 
 AI_DOTFILES="${AI_DOTFILES:-$HOME/ai-dotfiles}"
 LOAD="$AI_DOTFILES/skills/brain-load/scripts/load.sh"
-MAX_BYTES="${DOMAIN_MAP_MAX_BYTES:-4000}"
-ARCH_MAX_BYTES="${ARCH_OVERVIEW_MAX_BYTES:-1500}"
+MAX_BYTES="${DOMAIN_MAP_MAX_BYTES:-6000}"
+ARCH_MAX_BYTES="${ARCH_OVERVIEW_MAX_BYTES:-2000}"
 
 INPUT=$(cat 2>/dev/null || true)
 # shellcheck source=../../scripts/brain-context-lib.sh
