@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+- SessionStart: the pitfalls get their own hook, `pitfalls.sh` (maintenance alerts, review line, pitfalls). `brain-session-start.sh` keeps the settings drift check, the last-exit line, the vault pull and `BRAIN_PATH`. Five hooks now, each under the per-hook limit of Claude Code (10,000 characters, measured on 2.1.351: per hook, characters not bytes). Run `scripts/install.sh` to add `pitfalls.sh` to the live settings.
+- Caps: `pitfalls.md` 7,000 B at write time and when printed (`PITFALLS_MAX_BYTES`, was 6,000 B written, 9,500 B printed); ontologie map 6,000 B (`ONTOLOGIE_MAP_MAX_BYTES` and `ontologie.py maps`, was 4,000 B); domain map 6,000 B (`DOMAIN_MAP_MAX_BYTES`, was 4,000 B); domain `overview.mmd` 2,000 B (`ARCH_OVERVIEW_MAX_BYTES`, was 1,500 B). Cursor and Vibe (`scripts/brain-context.sh`): the pitfalls stop at 7,000 B, and the note gets the room they leave. `capture` 1.8.1, `brain-audit` 2.5.1, `brain-load` 1.0.2.
+
 ## [0.32.0] - 2026-12-17
 
 ### Changed

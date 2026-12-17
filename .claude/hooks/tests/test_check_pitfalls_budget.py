@@ -98,3 +98,26 @@ def test_archived_id_stays_reserved(tmp_path):
     r = run(f, 6000)
     assert r.returncode == 1
     assert "retired id reused ^v9" in r.stdout
+
+
+def test_default_cap_is_7000_bytes(tmp_path):
+    """With no cap argument, the cap is PITFALLS_MAX_BYTES, default 7,000 B."""
+    rule = "- " + "r" * 90 + " ^r{}\n"
+    body = "## Rules\n" + "".join(rule.format(i) for i in range(70))
+    f = write(tmp_path, body)
+    assert 6500 < f.stat().st_size < 7000
+    r = subprocess.run(["bash", str(SCRIPT), str(f)], capture_output=True, text=True, check=False)
+    assert r.returncode == 0 and "/ 7,000 B" in r.stdout, r.stdout
+    r = subprocess.run(
+        ["bash", str(SCRIPT), str(f)],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "HOME": str(tmp_path),
+            "BRAIN_PATH": str(tmp_path),
+            "PITFALLS_MAX_BYTES": "6000",
+        },
+    )
+    assert r.returncode == 1 and "/ 6,000 B" in r.stdout, r.stdout

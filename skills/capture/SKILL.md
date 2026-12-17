@@ -221,7 +221,7 @@ Rewrite in place, keep `AGENTS.md` with its imports under 200 lines (longer file
 
 ## 4. Pitfalls & lessons (only if cross-project)
 
-`$BRAIN_PATH/resources/operational/ai-agents/pitfalls.md` is injected into every session, so it holds rules, not incidents. It has a 6,000 B cap. It covers both kinds: a **pitfall** (mistake to avoid) and a **lesson** (approach that worked, worth repeating). Add one only if it would apply in a *different* project on any stack. A rule tied to one tool or platform goes to the `## Rules` list of the matching `resources/knowledge/patterns/*-patterns.md`; a rule tied to this project is a Gotcha or Decision (step 3).
+`$BRAIN_PATH/resources/operational/ai-agents/pitfalls.md` is injected into every session, so it holds rules, not incidents. It has a 7,000 B cap. It covers both kinds: a **pitfall** (mistake to avoid) and a **lesson** (approach that worked, worth repeating). Add one only if it would apply in a *different* project on any stack. A rule tied to one tool or platform goes to the `## Rules` list of the matching `resources/knowledge/patterns/*-patterns.md`; a rule tied to this project is a Gotcha or Decision (step 3).
 
 - Search the file first, then `pitfalls-archive.md` next to it. An archived rule that covers it gets **Absorb**: cite it as `[[pitfalls-archive#^<id>]]` and do not add a new rule; `/brain-audit` then proposes to restore it. Before writing, pick one verdict and state it to the user:
   - **Absorb into <existing rule>** — a rule already covers it: sharpen that rule. This is the default.

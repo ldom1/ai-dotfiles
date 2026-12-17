@@ -158,6 +158,16 @@ def test_template_wires_the_new_hooks_with_room_for_the_wait():
         for h in entry["hooks"]
     }
     wait = int(re.search(r"BRAIN_SYNC_WAIT:-(\d+)", LIB.read_text()).group(1))
-    for name in ("project-note.sh", "ontologie-map.sh", "domain-map.sh"):
+    for name in ("pitfalls.sh", "project-note.sh", "ontologie-map.sh", "domain-map.sh"):
         assert commands[name] > wait, name
     assert commands["brain-session-start.sh"] > wait
+
+
+def test_ontologie_hook_keeps_a_5000_byte_map_whole_by_default(tmp_path):
+    """The default cap is 6,000 B: a 5,000 B map prints whole."""
+    techs = ", ".join(f"Tech {i:03d} [[tech-{i:03d}]]" for i in range(200))
+    big = MAP.replace("Slurm (maîtrise) [[slurm]], Python [[python]]", techs)
+    body = big.split("\n", 1)[1]
+    assert 4500 < len(body.encode()) < 6000
+    env, _ = map_env(tmp_path, big)
+    assert run_map_hook(env) == body
