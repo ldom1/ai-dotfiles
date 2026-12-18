@@ -12,7 +12,8 @@
         "paperless",
         "pascal",
         "voicestudio",
-        "security"
+        "security",
+        "mcp"
       ]
     },
     "nextjs": {
