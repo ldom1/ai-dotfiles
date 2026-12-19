@@ -13,7 +13,8 @@
         "pascal",
         "voicestudio",
         "security",
-        "mcp"
+        "mcp",
+        "updates"
       ]
     },
     "nextjs": {
