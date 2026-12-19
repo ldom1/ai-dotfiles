@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- `AGENTS.md` § Development: structure a project by function, with folder and file names the owner understands without opening them. `^p35` adds: only `config.py`, `cli.py` and `main.py` at the package root, every other module in a folder named after its function, tests mirror it. Owner request of 2026-12-19 (the MCP gateway layout was unreadable).
 - `^p35` (`AGENTS.md` § Python, vault `python-patterns.md`): new Python packages use the PyPA src layout `src/<pkg>/` (wheel `packages = ["src/<pkg>"]`), not `core/<pkg>/`. Existing `core/` projects keep their layout; no migration. Owner decision of 2026-12-19, after a review of the PyPA layout guidance. `.cursor` and `.vibe` rules rebuilt.
 
 ## [0.33.0] - 2026-12-17
