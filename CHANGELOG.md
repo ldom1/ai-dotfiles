@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- `^p35` (`AGENTS.md` § Python, vault `python-patterns.md`): new Python packages use the PyPA src layout `src/<pkg>/` (wheel `packages = ["src/<pkg>"]`), not `core/<pkg>/`. Existing `core/` projects keep their layout; no migration. Owner decision of 2026-12-19, after a review of the PyPA layout guidance. `.cursor` and `.vibe` rules rebuilt.
+
 ## [0.33.0] - 2026-12-17
 
 ### Added
