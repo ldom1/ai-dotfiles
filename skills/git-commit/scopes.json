@@ -14,7 +14,8 @@
         "voicestudio",
         "security",
         "mcp",
-        "updates"
+        "updates",
+        "dashboard"
       ]
     },
     "nextjs": {
