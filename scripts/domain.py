@@ -26,6 +26,12 @@ The header holds one entry per topic: `topic`, `question` and `notes`
 `check` fails on a note that has no file in the vault (`archive/` excluded)
 and on a `map.md` that differs from the header.
 
+`check` also compares the `commits:` anchors of the domain notes with the clones that `repos:` lists.
+It fails on a repo of `source_repos` without a commit, on a repo that `repos:` does not list, and on
+a commit that is not in the repo, even after a `git fetch`. It only warns (`WARN`, exit code
+unchanged) on a commit that is not on the branch, on a note behind the last fetched branch on its
+`key_files`, and on a repo with no clone here.
+
 The `inventory:` header (optional) names a `repo` key of `repos:`, `elements` (one
 `{kind, glob}` per file family), `triggers` (Claude Code, Cursor and Vibe hook configs),
 and `overrides` (Claude Code `skillOverrides`). A folder with a `.<x>_version` pin file is vendored.
@@ -187,11 +193,15 @@ def map_fails(vault: Path, name: str) -> tuple[list[str], int]:
 
 
 def check(vault: Path, name: str, lab_root: Path | None = None) -> int:
-    """Print the problems of one domain map and inventory. Return 1 when there is one."""
+    """Print the problems of one domain (map, inventory, commits). Return 1 when one blocks."""
     fails, count = map_fails(vault, name)
     if inventory_conf(index_path(vault, name).read_text(encoding="utf-8")) is not None:
         fails += inventory_fails(vault, name, lab_root)
+    commit_fails, warnings = commit_problems(vault, name, lab_root)
+    fails += commit_fails
     rel = index_path(vault, name).relative_to(vault).as_posix()
+    if warnings:
+        print("\n".join(f"WARN {warning}" for warning in warnings))
     print("\n".join(f"FAIL {rel}: {reason}" for reason in fails) or f"OK {name}: {count} topics")
     return 1 if fails else 0
 
@@ -220,10 +230,76 @@ def repo_dir(vault: Path, name: str, lab_root: Path | None) -> Path | None:
     head = header(index_path(vault, name).read_text(encoding="utf-8"))
     key = (head.get("inventory") or {}).get("repo")
     entry = next((r for r in head.get("repos") or [] if r.get("key") == key), None)
-    if lab_root is None or entry is None or not entry.get("path"):
+    return clone(lab_root, entry) if entry is not None else None
+
+
+def clone(lab_root: Path | None, entry: dict) -> Path | None:
+    """The clone of one `repos:` entry, or None when it is not on this machine."""
+    if lab_root is None or not entry.get("path"):
         return None
     path = (lab_root / Path(entry["path"]).expanduser()).resolve()
     return path if (path / ".git").exists() else None
+
+
+def git(repo: Path, *args: str) -> tuple[bool, str]:
+    """Run git in a repo; whether it succeeded, and its output."""
+    out = subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
+    )
+    return out.returncode == 0, out.stdout.strip()
+
+
+def anchor_problem(repo: Path, branch: str, sha: str, files: list[str]) -> tuple[str, str]:
+    """Compare one anchor with the repo: ("fail" or "warn", reason), or ("", "") when current."""
+    commit = f"{sha}^{{commit}}"
+    if not git(repo, "cat-file", "-e", commit)[0]:
+        if not git(repo, "fetch", "-q", "origin")[0]:
+            return "warn", f"commit {sha} not checked: not in the clone, and git fetch failed"
+        if not git(repo, "cat-file", "-e", commit)[0]:
+            return "fail", f"commit {sha} is not in the repo (is the SHA quoted in the header?)"
+    ref = f"origin/{branch}"
+    if not git(repo, "merge-base", "--is-ancestor", sha, ref)[0]:
+        return "warn", f"commit {sha} is not on {ref}"
+    ok, count = git(repo, "rev-list", "--count", f"{sha}..{ref}", "--", *files)
+    if not ok:
+        return "warn", f"commit {sha} not compared with {ref}: git rev-list failed"
+    if count != "0":
+        scope = "its key files" if files else "the repo"
+        return "warn", f"{count} commits behind {ref} on {scope}: re-read the note"
+    return "", ""
+
+
+def note_anchors(head: dict) -> dict[str, tuple[str, list[str]]]:
+    """Per repo that a note cites: its commit (empty when missing) and its key files."""
+    commits, files = head.get("commits"), head.get("key_files")
+    commits = commits if isinstance(commits, dict) else {}
+    files = files if isinstance(files, dict) else {}
+    keys = dict.fromkeys([*(head.get("source_repos") or []), *commits])
+    return {k: (str(commits.get(k) or ""), files.get(k) or []) for k in keys}
+
+
+def commit_problems(vault: Path, name: str, lab_root: Path | None) -> tuple[list[str], list[str]]:
+    """The blocking problems and the warnings of the `commits:` anchors of the domain notes."""
+    index = header(index_path(vault, name).read_text(encoding="utf-8"))
+    repos = {r.get("key"): r for r in index.get("repos") or []}
+    found: dict[str, list[str]] = {"fail": [], "warn": []}
+    folder = vault / KNOWLEDGE / name
+    for path in sorted(folder.rglob("*.md")):
+        if SKIPPED_DIRS & set(path.relative_to(folder).parts):
+            continue
+        for key, (sha, files) in note_anchors(header(path.read_text(encoding="utf-8"))).items():
+            repo = clone(lab_root, repos.get(key) or {})
+            if key not in repos:
+                level, reason = "fail", "not in repos: of the index"
+            elif not sha:
+                level, reason = "fail", "no commit in commits:"
+            elif repo is None:
+                level, reason = "warn", f"not checked, no clone under LAB_ROOT={lab_root}"
+            else:
+                level, reason = anchor_problem(repo, repos[key].get("branch") or "main", sha, files)
+            if level:
+                found[level].append(f"[[{path.stem}]] {key}: {reason}")
+    return found["fail"], found["warn"]
 
 
 def first_sentence(text: str) -> str:

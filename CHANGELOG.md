@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- `scripts/domain.py check`: compares the `commits:` anchors of the domain notes with the clones that `repos:` lists. `FAIL`: repo of `source_repos` without a commit, repo that `repos:` does not list, commit that is not in the repo. `WARN` (does not block): note behind its branch on its `key_files`, commit not on the branch, no clone. Before, `check` said `OK` while most homelab anchors were stale (2026-12-22).
+- `/capture` step 3.1: every domain note created or edited is re-read against the diff of its key files, then its `commits` and `last_verified` move. No re-read, no move.
+
 ### Changed
 - `^p43` (`AGENTS.md` § Python, vault `python-patterns.md`): build every CLI with `typer`, never `argparse` or hand-parsed `sys.argv`; test it with `typer.testing.CliRunner`. Owner rule of 2026-12-19.
 - `AGENTS.md` § Development: structure a project by function, with folder and file names the owner understands without opening them. `^p35` adds: only `config.py`, `cli.py` and `main.py` at the package root, every other module in a folder named after its function, tests mirror it. Owner request of 2026-12-19 (the MCP gateway layout was unreadable).

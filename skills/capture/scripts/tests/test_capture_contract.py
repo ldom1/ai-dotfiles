@@ -268,3 +268,14 @@ def test_capture_reports_promo_video_staleness_without_rendering():
     assert "`vidéo : à jour`" in step and "`vidéo : périmée (<scene>: <reason>)`" in step
     assert "website-to-hyperframes-core" in step
     assert "Never render" in step
+
+
+def test_capture_moves_the_commit_anchor_of_a_domain_note_only_after_a_reread():
+    """Every edited domain note gets its commits, and an anchor never moves without a check."""
+    skill = skill_text()
+    section = skill.split("## 3.1 Commits of a domain note", 1)[1].split("\n## ", 1)[0]
+    assert "every domain note this capture creates or edits" in section
+    assert "git log -p <sha>..origin/<branch> -- <key_files>" in section
+    assert "`last_verified`" in section and "quoted" in section
+    assert "leave the old anchor" in section
+    assert skill.index("## 3.1 Commits of a domain note") < skill.index("domain.py check <d>")
