@@ -166,6 +166,16 @@ Where a fact goes, by its reach:
 
 A project note with `domain: <d>` sends every durable fact to the domain, including a fact about one repo or one app: one note per app in `resources/knowledge/<d>/apps/` (create it from an existing app note); hosts go to `hosts/`, procedures to `sops/`. Its repo memory keeps only state and decisions (`Live now`, `In flight`, `Blockers`, `DECISIONS.md`); its `Gotchas` holds one pointer line to the domain notes. Without `domain:`, project-specific traps discovered this session go to `CONTEXT.md` → `Gotchas` (one line each). Ask the user before reversing a decision, removing an architecture claim, or changing roadmap direction.
 
+## 3.1 Commits of a domain note
+
+For every domain note this capture creates or edits, do this for each repo of its `source_repos`:
+
+1. Run `git fetch`, then read `git log -p <sha>..origin/<branch> -- <key_files>` (a new note: read the key files). `<branch>` is in `repos:` of the domain `index.md`.
+2. Correct the note where the diff contradicts it.
+3. Set `commits` to the SHA you read, quoted (`homelab: "6913504"`: YAML reads a bare SHA of digits as a number), and `last_verified` to today. If the note has a `**Commits vérifiés**` line under its title, repeat the same SHAs there as GitHub links: Obsidian hides nested properties.
+
+An anchor claims a check. If you did not re-read the whole note against the diff, leave the old anchor and name the note in `**Follow-ups:**`. Never move an anchor only to silence `domain.py check`.
+
 ## 3a. Ontologie (MANDATORY, every capture)
 
 Run it at every capture, also when nothing seems to apply (only a lookup-only log, one line, has no ontology line): list the technologies and sujets the session used, compare with the `## Ontologie` line of the project note, then write the result in the `**Ontologie:**` line of the log. `check_log.py` fails when that line is missing or empty.
@@ -208,6 +218,7 @@ uv run --script ~/ai-dotfiles/scripts/domain.py check <d>
 ```
 
 - Run `inventory` before `check`: `check` fails on an `inventory.md` that does not match the repo. Never edit `inventory.md` by hand.
+- `check` also reads the `commits:` anchors. `FAIL` (no commit, unknown commit, repo not in `repos:`): fix the note as in step 3.1. `WARN` (stale note, no clone, commit not on the branch): fix the notes this capture edited; for the others, report the count in the log.
 - An element with no note (`not covered`): add its id to the `covers:` of the note of its family, with one line on why it exists and when it runs. Unknown why: write `Inconnu`, never a guess.
 - An id in `covers:` that the repo no longer has: remove it from `covers:` and the note's text.
 
