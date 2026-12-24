@@ -17,7 +17,8 @@
         "mcp",
         "updates",
         "dashboard",
-        "watchdog"
+        "watchdog",
+        "monitoring"
       ]
     },
     "nextjs": {
