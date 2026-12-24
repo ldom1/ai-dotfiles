@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `git-commit` scopes: `kaneo` for `homelab-content` (Kaneo tickets, folder `kaneo/` of the homelab repo).
 - `scripts/domain.py check`: compares the `commits:` anchors of the domain notes with the clones that `repos:` lists. `FAIL`: repo of `source_repos` without a commit, repo that `repos:` does not list, commit that is not in the repo. `WARN` (does not block): note behind its branch on its `key_files`, commit not on the branch, no clone. Before, `check` said `OK` while most homelab anchors were stale (2026-12-22).
 - `/capture` step 3.1: every domain note created or edited is re-read against the diff of its key files, then its `commits` and `last_verified` move. No re-read, no move.
 
